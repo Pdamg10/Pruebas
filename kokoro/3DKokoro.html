@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Corazón de Partículas - Three.js</title>
+    <style>
+      body {
+        margin: 0;
+        background-color: #000;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+      }
+      #text {
+        position: absolute;
+        top: 10%;
+        width: 100%;
+        text-align: center;
+        color: white;
+        font-family: "Arial", sans-serif;
+        letter-spacing: 5px;
+        pointer-events: none;
+        font-size: 2rem;
+        z-index: 10;
+      }
+
+      /* Responsividad para pantallas pequeñas */
+      @media (max-width: 768px) {
+        #text {
+          font-size: 1.5rem;
+          letter-spacing: 3px;
+          top: 15%;
+        }
+      }
+      @media (max-width: 480px) {
+        #text {
+          font-size: 1.2rem;
+          letter-spacing: 2px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="text">PARA TI</div>
+    <script type="module">
+      import * as THREE from "https://cdn.skypack.dev/three@0.136.0";
+
+      // --- TEXTURA DE CORAZÓN (Generada con Canvas) ---
+      function createHeartTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;   // Lienzo más grande para asegurar que no se corte
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        
+        ctx.translate(64, 40); // Centrar en el nuevo lienzo
+        ctx.scale(0.8, 0.8);   // Escala adecuada
+        
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(0, -10, -15, -25, -35, -25);
+        ctx.bezierCurveTo(-65, -25, -65, 10, -65, 10);
+        ctx.bezierCurveTo(-65, 30, -35, 50, 0, 75);
+        ctx.bezierCurveTo(35, 50, 65, 30, 65, 10);
+        ctx.bezierCurveTo(65, 10, 65, -25, 35, -25);
+        ctx.bezierCurveTo(15, -25, 0, -10, 0, 0);
+        
+        ctx.fillStyle = "#ffffff"; 
+        ctx.fill();
+        
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      // --- CONFIGURACIÓN ESCENA ---
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000,
+      );
+      
+      // Ajuste de distancia de cámara según tamaño de pantalla
+      function updateCameraZ() {
+        if (window.innerWidth <= 480) {
+          camera.position.z = 8.5; // Móviles
+        } else if (window.innerWidth <= 768) {
+          camera.position.z = 7;   // Tablets
+        } else {
+          camera.position.z = 5;   // Laptops y Desktop
+        }
+      }
+      updateCameraZ();
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      // --- EL CORAZÓN 3D CENTRAL (EFECTO DIAMANTE FACETADO) ---
+      // Volvemos a la extrusión para garantizar la forma perfecta de corazón,
+      // pero con configuraciones Low-Poly y un bisel pronunciado para el relieve 3D.
+      const heartShape = new THREE.Shape();
+      heartShape.moveTo(0, 0.5);
+      heartShape.bezierCurveTo(1.5, 2, 3, 0.5, 0, -2); // Lado derecho
+      heartShape.bezierCurveTo(-3, 0.5, -1.5, 2, 0, 0.5); // Lado izquierdo
+
+      const extrudeSettings = {
+        depth: 0.3, // Poca profundidad plana
+        bevelEnabled: true,
+        bevelSegments: 2, // 2 pasos de bisel para crear relieve hacia el centro de la cara frontal
+        steps: 1,
+        bevelSize: 0.6, // Bisel amplio que empuja las caras hacia adentro
+        bevelThickness: 0.7, // Grosor del bisel hacia afuera
+        curveSegments: 5, // Segmentos bajos para mantener las caras planas (efecto diamante)
+      };
+      const diamondGeo = new THREE.ExtrudeGeometry(heartShape, extrudeSettings);
+
+      // Centramos la geometría para que rote sobre su propio eje correctamente
+      diamondGeo.computeBoundingBox();
+      const yOffset =
+        -0.5 * (diamondGeo.boundingBox.max.y - diamondGeo.boundingBox.min.y);
+      diamondGeo.translate(0, yOffset + 0.5, -0.8);
+
+      // Lo escalamos para que encaje bien dentro de las partículas
+      diamondGeo.scale(0.35, 0.35, 0.35);
+      
+      // Efecto Diamante Rosa
+      const diamondMat = new THREE.MeshPhongMaterial({
+        color: 0xff4d6d,        // Rosa intenso
+        specular: 0xffffff,     // Reflejo de luz blanca intenso
+        shininess: 150,         // Brillo muy alto
+        transparent: true,      
+        opacity: 0.8,           // Más sólido para que se noten las caras talladas
+        flatShading: true,      // CRUCIAL: Las caras se renderizan planas, dando el efecto tallado de joya
+        side: THREE.DoubleSide  
+      });
+      const diamond = new THREE.Mesh(diamondGeo, diamondMat);
+      scene.add(diamond);
+
+      // Luces para el diamante
+      const light = new THREE.PointLight(0xffffff, 1, 100);
+      light.position.set(5, 5, 5);
+      scene.add(light);
+      scene.add(new THREE.AmbientLight(0x404040));
+
+      // --- CORAZÓN DE PARTÍCULAS (Basado en tu imagen) ---
+      const count = 3500;
+      const positions = new Float32Array(count * 3);
+      const basePositions = new Float32Array(count * 3); // Guardamos la posición original de cada partícula
+      const colors = new Float32Array(count * 3);
+      const speeds = new Float32Array(count);
+      const colorChoices = [0xff0055, 0xff748c, 0xffffff];
+
+      for (let i = 0; i < count; i++) {
+        let px, py, pz;
+
+        if (i < 1500) {
+          // 1500 partículas forman el contorno del corazón (Línea muy delgada y separada)
+          const t = Math.random() * Math.PI * 2;
+          const x = 16 * Math.pow(Math.sin(t), 3);
+          const y =
+            13 * Math.cos(t) -
+            5 * Math.cos(2 * t) -
+            2 * Math.cos(3 * t) -
+            Math.cos(4 * t);
+
+          const factor = 0.15;
+          // Se redujo aún más la aleatoriedad (ruido) a 0.02 para que la línea sea ultra fina
+          px = x * factor + (Math.random() - 0.5) * 0.02;
+          py = y * factor + (Math.random() - 0.5) * 0.02;
+          pz = (Math.random() - 0.5) * 0.02;
+        } else {
+          // 2000 partículas quedan esparcidas por la pantalla como polvo estelar de fondo
+          px = (Math.random() - 0.5) * 25;
+          py = (Math.random() - 0.5) * 25;
+          pz = (Math.random() - 0.5) * 15;
+        }
+
+        // Guardamos tanto en la posición base como en la actual
+        basePositions[i * 3] = px;
+        basePositions[i * 3 + 1] = py;
+        basePositions[i * 3 + 2] = pz;
+
+        positions[i * 3] = px;
+        positions[i * 3 + 1] = py;
+        positions[i * 3 + 2] = pz;
+
+        // Colores (Lógica de la imagen)
+        const colorIndex = Math.floor(Math.random() * colorChoices.length);
+        const color = new THREE.Color(colorChoices[colorIndex]);
+        colors[i * 3] = color.r;
+        colors[i * 3 + 1] = color.g;
+        colors[i * 3 + 2] = color.b;
+
+        speeds[i] = Math.random() * 0.02;
+      }
+
+      const particleGeo = new THREE.BufferGeometry();
+      particleGeo.setAttribute(
+        "position",
+        new THREE.BufferAttribute(positions, 3),
+      );
+      particleGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+      // Generar una única textura para compartirla en todas las partículas
+      const sharedHeartTexture = createHeartTexture();
+
+      const particleMat = new THREE.PointsMaterial({
+        size: 0.08, // Tamaño reducido para que no se saturen de luz al estar juntas
+        map: sharedHeartTexture, // Aplicamos la forma de corazón
+        vertexColors: true,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false, // Evita los "cuadrados negros" cuando se superponen
+      });
+
+      const particles = new THREE.Points(particleGeo, particleMat);
+      scene.add(particles);
+
+      // --- CORAZONCITOS FLOTANTES (Aparecen y desaparecen) ---
+      const numHearts = 60;
+      const heartPositions = new Float32Array(numHearts * 3);
+      const heartColors = new Float32Array(numHearts * 3);
+      const heartPhases = new Float32Array(numHearts);
+
+      for (let i = 0; i < numHearts; i++) {
+        heartPositions[i * 3] = (Math.random() - 0.5) * 20;
+        heartPositions[i * 3 + 1] = (Math.random() - 0.5) * 20;
+        heartPositions[i * 3 + 2] = (Math.random() - 0.5) * 10;
+        
+        heartPhases[i] = Math.random() * Math.PI * 2; // Fase inicial aleatoria
+      }
+
+      const heartPointsGeo = new THREE.BufferGeometry();
+      heartPointsGeo.setAttribute('position', new THREE.BufferAttribute(heartPositions, 3));
+      heartPointsGeo.setAttribute('color', new THREE.BufferAttribute(heartColors, 3));
+
+      const heartPointsMat = new THREE.PointsMaterial({
+        size: 0.25, // Mucho más pequeños como pediste
+        map: sharedHeartTexture, // Reutilizamos la misma textura generada
+        transparent: true,
+        vertexColors: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const heartPoints = new THREE.Points(heartPointsGeo, heartPointsMat);
+      scene.add(heartPoints);
+
+      // --- ANIMACIÓN ---
+      function animate() {
+        requestAnimationFrame(animate);
+
+        // Rotar el corazón central más lentamente
+        diamond.rotation.y += 0.003;
+        diamond.rotation.x += 0.0015;
+
+        // Hacer que las partículas sigan exactamente la misma rotación en 3D
+        particles.rotation.y = diamond.rotation.y;
+        particles.rotation.x = diamond.rotation.x;
+        // Animación sutil de latido para las partículas
+        const time = Date.now() * 0.001; // Tiempo más lento para el latido
+        particles.scale.set(
+          1 + Math.sin(time) * 0.03,
+          1 + Math.sin(time) * 0.03,
+          1,
+        );
+
+        // Hacer que las partículas floten alrededor de su posición original (ida y vuelta)
+        const positionsArr = particles.geometry.attributes.position.array;
+        for (let i = 0; i < count; i++) {
+          // Usamos senos y cosenos con desfases únicos por partícula para que floten caóticamente pero siempre vuelvan
+          positionsArr[i * 3] = basePositions[i * 3] + Math.sin(time * 2 + i) * 0.15;
+          positionsArr[i * 3 + 1] = basePositions[i * 3 + 1] + Math.cos(time * 3 + i) * 0.15;
+          positionsArr[i * 3 + 2] = basePositions[i * 3 + 2] + Math.sin(time * 1.5 + i) * 0.15;
+        }
+        particles.geometry.attributes.position.needsUpdate = true;
+
+        // Animar los corazoncitos (Aparecer y desaparecer + cambiar de posición al desaparecer)
+        const hColors = heartPoints.geometry.attributes.color.array;
+        const hPos = heartPoints.geometry.attributes.position.array;
+        for (let i = 0; i < numHearts; i++) {
+            heartPhases[i] += 0.015; // Velocidad de parpadeo
+            
+            // Usamos seno. Si es negativo, lo hacemos 0 (así desaparecen un rato antes de volver a aparecer)
+            const intensity = Math.max(0, Math.sin(heartPhases[i])); 
+            
+            // Colores entre rosa, rojo y magenta multiplicados por la intensidad
+            hColors[i * 3] = intensity * 1.0;       // Red
+            hColors[i * 3 + 1] = intensity * 0.2;     // Green
+            hColors[i * 3 + 2] = intensity * (0.4 + (i % 2) * 0.3); // Blue variable
+            
+            // Si el corazón acaba de "apagarse" (pasar de positivo a 0), lo movemos a un lugar nuevo aleatorio
+            if (intensity === 0 && Math.sin(heartPhases[i] - 0.015) > 0) {
+                hPos[i * 3] = (Math.random() - 0.5) * 25;
+                hPos[i * 3 + 1] = (Math.random() - 0.5) * 25;
+                hPos[i * 3 + 2] = (Math.random() - 0.5) * 10 - 2;
+                heartPoints.geometry.attributes.position.needsUpdate = true;
+            }
+        }
+        heartPoints.geometry.attributes.color.needsUpdate = true;
+
+        renderer.render(scene, camera);
+      }
+
+      // Ajuste de ventana
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        updateCameraZ(); // Reajustar la cámara si cambia el tamaño
+      });
+
+      animate();
+    </script>
+  </body>
+</html>

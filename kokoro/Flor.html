@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flor Animada - Árbol de Corazón Perfecto</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #B0E0E6; /* Azul pastel */
+            font-family: sans-serif;
+        }
+
+        /* El Sol - Escalable */
+        .sun {
+            position: absolute;
+            top: 5vh;
+            right: 5vw;
+            width: clamp(80px, 12vw, 140px);
+            height: clamp(80px, 12vw, 140px);
+            background: radial-gradient(circle, #fff7b0 0%, #ffdf00 60%, transparent 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 60px 20px rgba(255, 215, 0, 0.4);
+            animation: sunPulse 4s infinite alternate;
+            z-index: 1;
+        }
+
+        @keyframes sunPulse {
+            0% { transform: scale(1); box-shadow: 0 0 6vw 2vw rgba(255, 215, 0, 0.4); }
+            100% { transform: scale(1.1); box-shadow: 0 0 8vw 3vw rgba(255, 215, 0, 0.6); }
+        }
+
+        /* Las Nubes */
+        .clouds {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .cloud {
+            position: absolute;
+            width: 150px;
+            height: 50px;
+            background: white;
+            border-radius: 50px;
+            opacity: 0.85;
+            left: -250px;
+            animation: drift linear infinite;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.05));
+        }
+
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+        }
+
+        .cloud::before {
+            width: 70px;
+            height: 70px;
+            top: -30px;
+            left: 20px;
+        }
+
+        .cloud::after {
+            width: 90px;
+            height: 90px;
+            top: -45px;
+            right: 20px;
+        }
+
+        @keyframes drift {
+            from { left: -300px; }
+            to { left: 120vw; }
+        }
+
+        /* El Pasto (Suelo) */
+        .ground {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 12vh;
+            background: #6ab04c;
+            border-top: clamp(4px, 1vh, 8px) solid #badc58;
+            z-index: 5;
+        }
+
+        .grass-tuft {
+            position: absolute;
+            bottom: 12vh;
+            width: 0; height: 0;
+            border-left: clamp(4px, 1vw, 8px) solid transparent;
+            border-right: clamp(4px, 1vw, 8px) solid transparent;
+            border-bottom: clamp(15px, 4vh, 35px) solid #badc58;
+            z-index: 4;
+        }
+
+        /* Contenedor Responsivo de la Planta */
+        .plant-container {
+            position: absolute;
+            bottom: 10vh; /* Se asienta justo sobre o ligeramente dentro del pasto */
+            left: 0;
+            width: 100vw;
+            height: 85vh; /* Ocupa casi toda la altura visible */
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end; /* Alinea el SVG a la parte inferior del contenedor */
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+            /* Esto permite que las flores en los bordes no se corten abruptamente */
+            overflow: visible; 
+        }
+
+        /* Animación de la semilla */
+        #seed {
+            transform-origin: 500px 780px; 
+            animation: seedDrop 2.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+        }
+
+        @keyframes seedDrop {
+            0% { transform: scale(0) translateY(-1000px); opacity: 0; }
+            15% { transform: scale(1.5) translateY(0); opacity: 1; }
+            20% { transform: scale(2.0, 0.8) translateY(15px); }
+            25% { transform: scale(1.2, 1.4) translateY(-15px); }
+            35% { transform: scale(1.5) translateY(0); opacity: 1; }
+            60% { transform: scale(1.5); opacity: 1; }
+            80% { transform: scale(2.0) translateY(5px); opacity: 1; }
+            100% { transform: scale(3.0); opacity: 0; }
+        }
+
+        /* Animaciones para las ramas y flores */
+        @keyframes growPath {
+            to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes popFlowerHeart {
+            0% { transform: scale(0); opacity: 0; }
+            70% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes fallFlower {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translateY(800px) rotate(180deg); opacity: 0; }
+        }
+
+        /* Mariposas */
+        #butterflies-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .butterfly {
+            position: absolute;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            transition: left 6s cubic-bezier(0.4, 0, 0.2, 1), top 6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.8s;
+            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.2));
+            opacity: 0;
+            animation: fadeIn 2s forwards;
+        }
+
+        .butterfly span {
+            display: inline-block;
+            animation: flutter 0.15s infinite alternate;
+            transform-origin: center;
+        }
+
+        @keyframes flutter {
+            0% { transform: rotateY(0deg) rotate(10deg); }
+            100% { transform: rotateY(70deg) rotate(-10deg); }
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        /* Ajustes extra para móviles muy pequeños */
+        @media (max-width: 480px) {
+            .cloud {
+                transform: scale(0.6);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sky">
+        <div class="sun"></div>
+        <div class="clouds">
+            <div class="cloud" style="top: 15vh; animation-duration: 45s; animation-delay: -10s; transform: scale(1.2)"></div>
+            <div class="cloud" style="top: 30vh; animation-duration: 35s; animation-delay: -25s; transform: scale(0.8)"></div>
+            <div class="cloud" style="top: 10vh; animation-duration: 50s; animation-delay: -40s; transform: scale(1)"></div>
+            <div class="cloud" style="top: 20vh; animation-duration: 40s; animation-delay: -5s; transform: scale(0.9)"></div>
+        </div>
+    </div>
+
+    <div id="grass-container"></div>
+    <div class="ground"></div>
+    <div id="butterflies-container"></div>
+
+    <div class="plant-container">
+        <!-- viewBox ajustado (150 0 700 800) encierra justo el tamaño máximo del árbol 
+             y xMidYMax meet garantiza que NUNCA se corten los bordes, adaptándose a cualquier pantalla -->
+        <svg id="plant-svg" viewBox="150 0 700 800" preserveAspectRatio="xMidYMax meet">
+            <ellipse id="seed" cx="500" cy="780" rx="15" ry="10" fill="#5c3a21" />
+        </svg>
+    </div>
+
+    <script>
+        const grassContainer = document.getElementById('grass-container');
+        for(let i=0; i<35; i++) {
+            const tuft = document.createElement('div');
+            tuft.className = 'grass-tuft';
+            tuft.style.left = `${Math.random() * 100}vw`;
+            tuft.style.transform = `scale(${Math.random() * 0.8 + 0.5})`;
+            tuft.style.borderBottomColor = Math.random() > 0.5 ? '#badc58' : '#8cbf3f';
+            grassContainer.appendChild(tuft);
+        }
+
+        const plantSvg = document.getElementById('plant-svg');
+        
+        // Generar el tronco y las ramas base (Mucho más grandes ahora)
+        const branchData = [
+            { path: "M 500 780 C 490 700, 510 650, 500 630", delay: 2.0, type: 'trunk', width: "45" },
+            { path: "M 500 630 Q 400 500 250 350", delay: 2.5, type: 'branch', width: "22" },
+            { path: "M 500 630 Q 600 500 750 350", delay: 2.5, type: 'branch', width: "22" },
+            { path: "M 500 630 Q 420 350 350 200", delay: 3.0, type: 'branch', width: "16" },
+            { path: "M 500 630 Q 580 350 650 200", delay: 3.0, type: 'branch', width: "16" },
+            { path: "M 500 630 Q 500 450 500 250", delay: 3.2, type: 'branch', width: "14" }
+        ];
+
+        branchData.forEach(data => {
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", data.path);
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", "#6b4226"); // Marrón para que parezca un árbol
+            path.setAttribute("stroke-width", data.width);
+            path.setAttribute("stroke-linecap", "round");
+            
+            plantSvg.appendChild(path);
+            
+            const length = path.getTotalLength();
+            path.style.strokeDasharray = length;
+            path.style.strokeDashoffset = length;
+            path.style.animation = `growPath 1.5s ease-out forwards`;
+            path.style.animationDelay = `${data.delay}s`;
+        });
+
+        // Ecuación paramétrica de un corazón PERFECTO (ya no parecerá un triángulo)
+        function getHeartPoint(scale) {
+            const t = Math.random() * Math.PI * 2;
+            // Usar la raíz cuadrada hace que la distribución sea uniforme en toda el área
+            const r = Math.sqrt(Math.random());
+            
+            // Fórmulas paramétricas exactas del corazón
+            const hx = 16 * Math.pow(Math.sin(t), 3);
+            const hy = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+            
+            return {
+                x: 500 + (hx * scale * r),
+                y: 324 - (hy * scale * r) // Invertir Y para ajustarlo al SVG
+            };
+        }
+
+        const flowerEmojis = ["🌻", "🌻", "🌼", "🏵️"]; 
+        const numFlowers = 850; // ¡Aún más flores para llenar perfectamente los lóbulos curvos!
+        const heartScale = 18;
+
+        for (let i = 0; i < numFlowers; i++) {
+            const pt = getHeartPoint(heartScale);
+            const x = pt.x;
+            const y = pt.y;
+
+            // delay: aparecen desde abajo (y=630) hacia arriba (y=108)
+            const normalizedY = Math.max(0, Math.min(1, (630 - y) / (630 - 108))); 
+            const delay = 3.5 + normalizedY * 3.0 + Math.random() * 0.5; // Entre 3.5s y 7.0s
+            
+            const size = Math.random() * 35 + 35; // 35px a 70px 
+            
+            createFlower(x, y, size, delay);
+        }
+
+        function createFlower(x, y, size, delay) {
+            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            const rot = Math.random() * 360;
+            g.setAttribute("transform", `translate(${x}, ${y}) rotate(${rot})`);
+            
+            const flower = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            flower.setAttribute("x", 0);
+            flower.setAttribute("y", 0);
+            flower.setAttribute("font-size", size);
+            flower.setAttribute("text-anchor", "middle");
+            flower.setAttribute("dominant-baseline", "central");
+            
+            flower.textContent = flowerEmojis[Math.floor(Math.random() * flowerEmojis.length)];
+            
+            flower.style.transformOrigin = `0px 0px`;
+            flower.style.transform = `scale(0)`;
+            flower.style.animation = `popFlowerHeart 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards`;
+            flower.style.animationDelay = `${delay}s`;
+            
+            g.appendChild(flower);
+            plantSvg.appendChild(g);
+        }
+
+        // Flores que caen (También más grandes)
+        for(let i=0; i<15; i++) {
+            setTimeout(() => {
+                const fallingFlower = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                const pt = getHeartPoint(heartScale); // Nacen desde dentro del corazón
+                
+                fallingFlower.setAttribute("x", pt.x);
+                fallingFlower.setAttribute("y", pt.y);
+                fallingFlower.setAttribute("font-size", Math.random() * 20 + 25);
+                fallingFlower.setAttribute("text-anchor", "middle");
+                fallingFlower.textContent = "🌻";
+                
+                fallingFlower.style.animation = `fallFlower ${Math.random() * 5 + 6}s linear forwards`;
+                
+                plantSvg.appendChild(fallingFlower);
+            }, 8000 + Math.random() * 10000);
+        }
+
+        // Mariposas
+        const butterflyContainer = document.getElementById('butterflies-container');
+        for(let i=0; i<8; i++) {
+            const butterfly = document.createElement('div');
+            butterfly.className = 'butterfly';
+            butterfly.innerHTML = '<span>🦋</span>';
+            
+            butterfly.style.left = `${Math.random() * 100}vw`;
+            butterfly.style.top = `${Math.random() * 50 + 10}vh`;
+            butterfly.style.animationDelay = `${6 + Math.random() * 2}s`; 
+            
+            butterflyContainer.appendChild(butterfly);
+            
+            setTimeout(() => {
+                animateButterfly(butterfly);
+            }, 8000 + Math.random() * 2000);
+        }
+
+        function animateButterfly(el) {
+            const tx = Math.random() * 110 - 5; // Pueden salir un poco de la pantalla
+            const ty = Math.random() * 60 + 5; 
+            
+            const duration = Math.random() * 4 + 6; 
+            
+            const currentX = parseFloat(el.style.left) || 50;
+            let scaleX = tx < currentX ? -1 : 1;
+            
+            el.style.transition = `left ${duration}s ease-in-out, top ${duration}s ease-in-out, transform 0.5s`;
+            el.style.transform = `scaleX(${scaleX})`;
+            
+            setTimeout(() => {
+                el.style.left = `${tx}vw`;
+                el.style.top = `${ty}vh`;
+            }, 50);
+            
+            setTimeout(() => {
+                animateButterfly(el);
+            }, duration * 1000 + 200);
+        }
+    </script>
+</body>
+</html>

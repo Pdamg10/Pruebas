@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Para ti ❤️</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: black;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="heartCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('heartCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let puntos = [];
+        const N_PUNTOS = 45;
+
+        // Función para obtener los puntos del corazón con la ecuación paramétrica
+        function getHeartPoint(t) {
+            // Ajustamos el tamaño del corazón según la pantalla (divisor más pequeño = corazón más grande)
+            const scale = Math.min(canvas.width, canvas.height) / 28;
+            const x = 16 * Math.pow(Math.sin(t), 3);
+            const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+            
+            // Invertimos el eje Y para el canvas y lo centramos
+            return {
+                x: canvas.width / 2 + x * scale,
+                y: canvas.height / 2 - y * scale
+            };
+        }
+
+        // Recalcular todos los puntos (ideal para cuando se gira el teléfono o cambia el tamaño)
+        function calculatePoints() {
+            puntos = [];
+            const t_dense = [];
+            const x_dense = [];
+            const y_dense = [];
+            
+            for (let i = 0; i < 2000; i++) {
+                const t = (i / 2000) * 2 * Math.PI;
+                t_dense.push(t);
+                const p = getHeartPoint(t);
+                x_dense.push(p.x);
+                y_dense.push(p.y);
+            }
+
+            const cum_dist = [0];
+            let totalDist = 0;
+            for (let i = 0; i < 1999; i++) {
+                const dx = x_dense[i+1] - x_dense[i];
+                const dy = y_dense[i+1] - y_dense[i];
+                totalDist += Math.sqrt(dx*dx + dy*dy);
+                cum_dist.push(totalDist);
+            }
+
+            for (let i = 0; i < N_PUNTOS; i++) {
+                const target = (i / N_PUNTOS) * totalDist;
+                let idx = 0;
+                for (let j = 0; j < cum_dist.length; j++) {
+                    if (cum_dist[j] >= target) {
+                        idx = j;
+                        break;
+                    }
+                }
+                puntos.push({ x: x_dense[idx], y: y_dense[idx] });
+            }
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            calculatePoints(); // Recalcula si el usuario cambia el tamaño
+        }
+        
+        window.addEventListener('resize', resize);
+        resize();
+
+        const texto = "I Love You";
+        let frame = 0;
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            for (let i = 0; i < N_PUNTOS; i++) {
+                const age = frame - i;
+                const blink = 0.4 + 0.6 * Math.abs(Math.sin(frame * 0.4 + i * 0.2));
+                
+                let alpha = 0;
+                let size = 1;
+
+                if (age >= 0) {
+                    const periodic_age = age % N_PUNTOS;
+                    
+                    if (periodic_age === 0) {
+                        alpha = 0;
+                        size = 1;
+                    } else if (periodic_age <= 5) {
+                        alpha = blink;
+                        size = 1 + 8 * (periodic_age / 5.0);
+                    } else if (periodic_age >= N_PUNTOS - 5) {
+                        const time_until_disappear = N_PUNTOS - periodic_age;
+                        alpha = blink;
+                        size = 1 + 8 * (time_until_disappear / 5.0);
+                    } else {
+                        alpha = blink;
+                        size = 9;
+                    }
+                }
+
+                if (alpha > 0) {
+                    ctx.save();
+                    // Escalado dinámico y fluido de la fuente según el tamaño de la pantalla
+                    const baseFontSize = Math.min(canvas.width, canvas.height) / 450;
+                    const fontSize = Math.max(1, size * 2.5 * baseFontSize); 
+                    
+                    ctx.font = `bold ${fontSize}px Arial`;
+                    ctx.fillStyle = `rgba(255, 105, 180, ${alpha})`;
+                    ctx.fillText(texto, puntos[i].x, puntos[i].y);
+                    ctx.restore();
+                }
+            }
+
+            // Control de velocidad: Incrementamos el frame poco a poco (menor número = más lento)
+            frame += 0.3; 
+            
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>

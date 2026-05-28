@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animación de Amor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #ffebf0 0%, #ffc3d1 100%);
+            height: 100vh;
+            font-family: 'Dancing Script', cursive;
+            position: relative;
+        }
+
+        /* Nubes (Clouds) */
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 50px;
+            animation: moveClouds linear infinite;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            z-index: 1;
+        }
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
+        }
+        
+        .cloud1 {
+            width: 140px; height: 50px;
+            top: 15%; left: -200px;
+            animation-duration: 40s;
+        }
+        .cloud1::before { width: 70px; height: 70px; top: -35px; left: 20px; }
+        .cloud1::after { width: 50px; height: 50px; top: -20px; left: 75px; }
+
+        .cloud2 {
+            width: 180px; height: 60px;
+            top: 45%; left: -250px;
+            animation-duration: 55s;
+            transform: scale(0.8);
+        }
+        .cloud2::before { width: 85px; height: 85px; top: -45px; left: 25px; }
+        .cloud2::after { width: 60px; height: 60px; top: -25px; left: 95px; }
+
+        .cloud3 {
+            width: 120px; height: 40px;
+            top: 75%; left: -150px;
+            animation-duration: 30s;
+            transform: scale(1.2);
+        }
+        .cloud3::before { width: 60px; height: 60px; top: -30px; left: 15px; }
+        .cloud3::after { width: 40px; height: 40px; top: -15px; left: 65px; }
+
+        @keyframes moveClouds {
+            0% { transform: translateX(-250px) scale(var(--s, 1)); }
+            100% { transform: translateX(calc(100vw + 250px)) scale(var(--s, 1)); }
+        }
+
+        /* Corazones Flotantes */
+        .hearts-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0; left: 0;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .floating-heart {
+            position: absolute;
+            width: var(--size);
+            height: var(--size);
+            background: var(--color, #ff4b72);
+            transform: rotate(-45deg);
+            animation: floatUp linear infinite;
+            bottom: -10vh;
+            opacity: 0.6;
+            box-shadow: 0 0 10px rgba(255, 75, 114, 0.4);
+        }
+        .floating-heart::before, .floating-heart::after {
+            content: '';
+            position: absolute;
+            width: var(--size);
+            height: var(--size);
+            background: var(--color, #ff4b72);
+            border-radius: 50%;
+        }
+        .floating-heart::before { top: calc(var(--size) / -2); left: 0; }
+        .floating-heart::after { left: calc(var(--size) / 2); top: 0; }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) rotate(-45deg) scale(1);
+                opacity: 0.8;
+            }
+            100% {
+                transform: translateY(-120vh) rotate(-45deg) scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        /* Mensajes de amor (Burbuja de Chat) */
+        .love-message {
+            position: absolute;
+            color: #d1005a;
+            font-size: 24px;
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 12px 24px;
+            border-radius: 25px;
+            box-shadow: 0 4px 15px rgba(209, 0, 90, 0.15);
+            pointer-events: none;
+            opacity: 0;
+            animation: popInAndFadeOut 4.5s ease-in-out forwards;
+            white-space: normal;
+            max-width: 80vw;
+            text-align: center;
+            z-index: 3;
+        }
+
+        /* Cola de la burbuja */
+        .love-message::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 24px;
+            border-width: 12px 12px 0 0;
+            border-style: solid;
+            border-color: rgba(255, 255, 255, 0.95) transparent transparent transparent;
+        }
+
+        @keyframes popInAndFadeOut {
+            0% { opacity: 0; transform: scale(0.3) translateY(30px) rotate(-5deg); }
+            15% { opacity: 1; transform: scale(1.1) translateY(0) rotate(3deg); }
+            25% { transform: scale(1) translateY(0) rotate(0deg); }
+            75% { opacity: 1; transform: scale(1) translateY(-15px); }
+            100% { opacity: 0; transform: scale(0.8) translateY(-40px) blur(2px); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Nubes -->
+    <div class="cloud cloud1" style="--s: 1"></div>
+    <div class="cloud cloud2" style="--s: 0.8"></div>
+    <div class="cloud cloud3" style="--s: 1.2"></div>
+
+    <!-- Contenedor de corazones -->
+    <div class="hearts-container" id="hearts-container"></div>
+
+    <script>
+        // Generar corazones flotantes
+        const heartsContainer = document.getElementById('hearts-container');
+        const numHearts = 30; // Más corazones para mejor efecto
+
+        for (let i = 0; i < numHearts; i++) {
+            createFloatingHeart();
+        }
+
+        function createFloatingHeart() {
+            const heart = document.createElement('div');
+            heart.classList.add('floating-heart');
+            
+            const left = Math.random() * 100;
+            const size = Math.random() * 15 + 10;
+            const duration = Math.random() * 12 + 10;
+            const delay = Math.random() * 20;
+
+            const colors = ['#ff4b72', '#ff1a4b', '#ff7a98', '#fc2865', '#ff8da1'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+
+            heart.style.left = `${left}vw`;
+            heart.style.setProperty('--size', `${size}px`);
+            heart.style.setProperty('--color', color);
+            heart.style.animationDuration = `${duration}s`;
+            heart.style.animationDelay = `-${delay}s`; 
+
+            heartsContainer.appendChild(heart);
+
+            heart.addEventListener('animationiteration', () => {
+                heart.style.left = `${Math.random() * 100}vw`;
+            });
+        }
+
+        // Mensajes de amor
+        const messages = [
+            "Te amo ❤️",
+            "Eres mi todo ✨",
+            "Mi razón de sonreír 😊",
+            "Siempre juntos 💑",
+            "Me haces muy feliz 🥰",
+            "Mi sol ☀️",
+            "Mi vida 💖",
+            "Te quiero muchísimo 💝",
+            "Eres mi luz 🌟",
+            "Mi persona favorita 💕",
+            "Contigo todo es mejor 🌸",
+            "Magia pura ✨",
+            "Mi dulce amor 🍬",
+            "Para siempre ♾️",
+            "Me encantas 😍",
+            "Solo tú 💘",
+            "Contigo todo compila ✨",
+            "Eres mi mejor versión 🚀",
+            "Mi mundo funciona contigo 🌍💖",
+            "Eres mi constante 🔒",
+            "Mi corazón late por ti 💓",
+            "Eres mi lugar seguro 🏡💞",
+            "Mi felicidad eres tú 😊💘",
+            "Siempre tú, sin bugs 💕🐞",
+            "Eres mi destino ✨💫",
+            "Mi paz eres tú 🌙💖",
+            "Tú haces todo mejor 🌸💞",
+            "Eres mi razón diaria ☀️❤️",
+            "Mi amor crece contigo 🌱💘",
+            "Eres mi casualidad favorita 🎯💕"
+        ];
+
+        function showRandomMessage() {
+            const msgElement = document.createElement('div');
+            msgElement.classList.add('love-message');
+            
+            msgElement.innerText = messages[Math.floor(Math.random() * messages.length)];
+            
+            // Tamaño de fuente responsivo
+            const isMobile = window.innerWidth < 768;
+            const fontSize = isMobile ? (Math.random() * 4 + 16) : (Math.random() * 8 + 20);
+            msgElement.style.fontSize = `${fontSize}px`;
+            
+            // Deshabilitamos la animación temporalmente para calcular el tamaño real
+            msgElement.style.animation = 'none';
+            document.body.appendChild(msgElement);
+            
+            // Leer offsetWidth/offsetHeight fuerza el reflow y nos da el tamaño real
+            const msgWidth = msgElement.offsetWidth;
+            const msgHeight = msgElement.offsetHeight;
+            
+            // Restaurar animación
+            msgElement.style.animation = '';
+            
+            // Calcular límites seguros para que la burbuja no se salga de la pantalla
+            const padding = 20;
+            const maxX = Math.max(0, window.innerWidth - msgWidth - padding * 2);
+            const maxY = Math.max(0, window.innerHeight - msgHeight - padding * 2);
+            
+            const x = (Math.random() * maxX) + padding;
+            const y = (Math.random() * maxY) + padding;
+            
+            msgElement.style.left = `${x}px`;
+            msgElement.style.top = `${y}px`;
+
+            setTimeout(() => {
+                msgElement.remove();
+            }, 4500); 
+        }
+
+        function scheduleNextMessage() {
+            showRandomMessage();
+            const nextDelay = Math.random() * 1000 + 2000; // 2s a 3s
+            setTimeout(scheduleNextMessage, nextDelay);
+        }
+
+        setTimeout(scheduleNextMessage, 500);
+
+    </script>
+</body>
+</html>
