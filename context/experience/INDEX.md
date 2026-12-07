@@ -11,6 +11,7 @@
 | snapshot, headless, offscreen, testing, qt, bloom, mp4, video | lessons/headless-snapshot-and-frame-export.md | Verify PyQt6 scenes deterministically without a display using `QT_QPA_PLATFORM=offscreen` with `LOVE_SNAPSHOT`, `BLOOM_EXPORT_FRAMES`, or `python/rose_3d.py --headless`. |
 | cyber-page, url, base64, utf8, decodeURIComponent, btoa, share | lessons/cyber-page-url-utf8-decode.md | Pair `btoa(encodeURIComponent(JSON.stringify(...)))` with `JSON.parse(decodeURIComponent(atob(...)))` so Spanish accents in shared Cyber Page links parse cleanly. |
 | corazon_3d, skypack, threejs, cdn, black-screen, scroll, back-button, bfcache | lessons/no-dead-cdn-threejs-skypack.md | Replaced dead `skypack.dev` Three.js import with zero-dep 3D Canvas (`web/corazon_3d.html`) and persisted gallery scroll + filter across both `← Galería` and browser Back. |
+| mobile, android, ios, content-uri, file-not-found, offline, portable, bundle, srcdoc | lessons/mobile-local-html-portable-bundle.md | Build single-file `love_offline.html` via `scripts/build_portable.py` (fullscreen `srcdoc` viewer + `postMessage` bridge) so all 14 scenes work locally on phones without "Archivo no encontrado". |
 
 ## Recent Reports
 

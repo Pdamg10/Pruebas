@@ -86,6 +86,7 @@ commands:
   run_rose_3d: .venv/bin/python python/rose_3d.py
   export_rose_3d_mp4: .venv/bin/python python/rose_3d.py --save rosa.mp4 --duration 12 --size 1080x1920 --headless
   serve_gallery: python3 -m http.server 8000
+  build_portable: .venv/bin/python scripts/build_portable.py
   dev_cyber_page: cd apps/cyber-page && npm run dev
   syntax_check: .venv/bin/python -m py_compile python/*.py scripts/*.py
   aief_doctor: .venv/bin/python scripts/aief.py doctor

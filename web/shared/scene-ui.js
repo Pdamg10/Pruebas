@@ -7,6 +7,8 @@
 
   const currentScriptEl = document.currentScript;
   const IS_STANDALONE = Boolean(currentScriptEl && currentScriptEl.dataset.standalone === "true");
+  const IS_EMBEDDED = Boolean(currentScriptEl && currentScriptEl.dataset.embedded === "true");
+  const SCENE_FILE_HINT = (currentScriptEl && currentScriptEl.dataset.sceneFile) || "";
 
   const LoveMath = {
     clamp(v, lo = 0, hi = 1) {
@@ -67,6 +69,7 @@
   }
 
   function getSceneFilename() {
+    if (SCENE_FILE_HINT) return SCENE_FILE_HINT;
     const raw = (window.location.pathname || "").split("/").pop() || "";
     const clean = decodeURIComponent(raw).trim();
     return clean && clean.toLowerCase().endsWith(".html") ? clean : "escena.html";
@@ -151,9 +154,14 @@
       btn.disabled = true;
       btn.innerHTML = `${iconSvg}<span>Preparando…</span>`;
       try {
-        const standaloneHtml = await buildStandaloneHtml();
-        triggerBlobDownload(standaloneHtml, filename);
-        btn.innerHTML = `${iconSvg}<span>✓ Descargado</span>`;
+        if (IS_EMBEDDED && window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "love:download-scene", file: filename }, "*");
+          btn.innerHTML = `${iconSvg}<span>✓ Descargado</span>`;
+        } else {
+          const standaloneHtml = await buildStandaloneHtml();
+          triggerBlobDownload(standaloneHtml, filename);
+          btn.innerHTML = `${iconSvg}<span>✓ Descargado</span>`;
+        }
       } catch (err) {
         console.error("Error al descargar la escena:", err);
         btn.innerHTML = `${iconSvg}<span>Error</span>`;
@@ -181,10 +189,15 @@
     if (!bar.querySelector(".love-back-link")) {
       const link = document.createElement("a");
       link.className = "love-back-link";
-      link.href = backHref;
+      link.href = IS_EMBEDDED ? "#galeria" : backHref;
       link.textContent = label;
       link.addEventListener("pointerdown", (e) => e.stopPropagation());
       link.addEventListener("click", (e) => {
+        if (IS_EMBEDDED && window.parent && window.parent !== window) {
+          e.preventDefault();
+          window.parent.postMessage({ type: "love:close-scene" }, "*");
+          return;
+        }
         if (cameFromGallery(backHref)) {
           e.preventDefault();
           window.history.back();
@@ -252,6 +265,18 @@
     }
 
     return refs;
+  }
+
+  // En modo embebido (bundle offline), Esc vuelve a la galería salvo en inputs editables
+  if (IS_EMBEDDED && window.parent && window.parent !== window) {
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const el = document.activeElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) {
+        return;
+      }
+      window.parent.postMessage({ type: "love:close-scene" }, "*");
+    });
   }
 
   // Auto-inyección de la barra superior ("← Galería" + "Descargar")

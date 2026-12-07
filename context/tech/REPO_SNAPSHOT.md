@@ -51,7 +51,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 
 ### Shared Web Dashboard (`web/shared/`)
 - `web/shared/scene-ui.css` — Unified glassmorphic top bar (`← Galería` + `Descargar`) and bottom-right `.controls` / `.btn` dashboard styles themed via `--love-ui-*` CSS variables.
-- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, smart gallery back navigation, self-contained offline HTML downloader (`buildStandaloneHtml()`), and `LoveMath` helpers shared across all 14 `web/*.html` scenes.
+- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, smart gallery back navigation, embedded portable viewer bridge (`data-embedded="true"` via `postMessage`), self-contained offline HTML downloader (`buildStandaloneHtml()`), and `LoveMath` helpers shared across all 14 `web/*.html` scenes.
 
 ### Frontend Sub-App (`apps/cyber-page/`)
 - `apps/cyber-page/package.json` — React 19 + TypeScript 5.9 + Vite 7 + Tailwind CSS 3 + Radix UI + Framer Motion (`src/pages/Home.tsx`, `src/sections/BirthdayCard.tsx`, `src/sections/CyberRain.tsx`, 53 UI primitives in `src/components/ui/`).
@@ -63,6 +63,8 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 - `rosa.mp4` (`~158.7 MB`, gitignored) — Local MP4 render from `python/rose_3d.py`.
 - `.venv/` (gitignored) — Local Python 3.14 virtual environment.
 - `scripts/aief.py` — Zero-dependency AIEF L3 validator (`doctor` & `validate refs`).
+- `scripts/build_portable.py` — Zero-dependency Python builder that packages `index.html`, all 14 `web/*.html` scenes, and deduplicated `web/shared/scene-ui.{css,js}` into a single portable `love_offline.html` (~377 KB) for mobile/offline use.
+- `love_offline.html` — Generated single-file offline gallery ready to copy directly onto Android/iOS phones without a server.
 - `AGENTS.md`, `context/`, `workflow/`, `docs/standards/`, `.ai-adapters/`, `.cursor/`, `.github/` — AIEF L3 engineering memory & workflow scaffolding.
 
 ## Verified Commands
@@ -70,6 +72,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 - Export 3D rose video: `.venv/bin/python python/rose_3d.py --save rosa.mp4 --duration 12 --size 1080x1920 --headless`
 - Headless snapshot: `QT_QPA_PLATFORM=offscreen LOVE_SNAPSHOT=4.0:/tmp/snap.png .venv/bin/python python/carta.py`
 - Serve gallery locally: `python3 -m http.server 8000` (open `http://localhost:8000/`)
+- Build single-file offline bundle: `.venv/bin/python scripts/build_portable.py` (outputs `love_offline.html`)
 - Run Cyber Page app: `cd apps/cyber-page && npm install && npm run dev`
 - Syntax check: `.venv/bin/python -m py_compile python/*.py scripts/*.py`
 - AIEF checks: `.venv/bin/python scripts/aief.py doctor` and `.venv/bin/python scripts/aief.py validate refs`

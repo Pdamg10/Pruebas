@@ -8,6 +8,7 @@
 Love/
 ├── README.md                         ← Repository overview, catalog, and usage guide
 ├── index.html                        ← Root zero-dependency web gallery linking all 14 web scenes
+├── love_offline.html                 ← Single-file offline portable bundle (all 14 scenes embedded, ~377 KB)
 ├── python/
 │   ├── love_core.py                  ← Shared Python core (math/easing, heart geo, import_cv2_safe, run_scene_app)
 │   ├── bloom.py                      ← Reusable botanical rendering & multi-scale optical glow engine
@@ -27,7 +28,9 @@ Love/
 │                                     ← Additional browser scenes (Canvas 2D / HTML5) from Pruebas
 ├── apps/
 │   └── cyber-page/                   ← React 19 + TypeScript + Vite 7 + Tailwind + Radix UI app
-├── scripts/aief.py                   ← Python-native AIEF L3 doctor & reference validator
+├── scripts/
+│   ├── aief.py                       ← Python-native AIEF L3 doctor & reference validator
+│   └── build_portable.py             ← Single-HTML offline gallery bundler (`love_offline.html`)
 ├── .gitignore                        ← Excludes .venv/, __pycache__/, *.mp4, node_modules/, dist/
 └── AGENTS.md + context/ + workflow/ + docs/standards/
 ```
@@ -61,6 +64,7 @@ Love/
 - `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 14 `web/*.html` scenes.
 - `web/rose_3d.html` uses typed `Float32Array` particle buffers + an `O(N)` per-pixel Z-buffer + 1/4-resolution GPU-filtered bloom pass to match `python/rose_3d.py` smoothly at 60 FPS in browsers.
 - `web/cyber_page.html` provides a zero-build standalone port of `apps/cyber-page/` so Cyber Page renders directly from `index.html` / GitHub Pages, while `apps/cyber-page/` keeps the full React/Vite source (`apps/cyber-page/package.json`, `vite.config.ts`, `src/`).
+- `scripts/build_portable.py` generates `love_offline.html` (~377 KB), embedding all 14 scenes plus deduplicated `web/shared/scene-ui.{css,js}` in strict JSON and launching scenes inside a fullscreen `srcdoc` iframe viewer (with `postMessage` bridge for `← Galería`, `Descargar`, `Esc`, and mobile Back button via `history.pushState`/`popstate`). This bypasses Android/iOS `content://` and `file://` restrictions on relative HTML links.
 
 ## Architectural Risks & Boundaries
 - **GitHub 100 MB file limit:** `rosa.mp4` (`~151 MB`) MUST remain excluded via `.gitignore` (it is regenerable with `python/rose_3d.py`).
