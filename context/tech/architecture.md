@@ -6,7 +6,8 @@
 
 ```text
 Love/
-├── index.html                        ← Root zero-dependency web gallery linking all 12 web scenes
+├── README.md                         ← Repository overview, catalog, and usage guide
+├── index.html                        ← Root zero-dependency web gallery linking all 14 web scenes
 ├── python/
 │   ├── bloom.py                      ← Reusable botanical rendering & multi-scale optical glow engine
 │   ├── sunflower.py                  ← Declarative consumer of bloom.py (`scene`, `glow`)
@@ -15,8 +16,9 @@ Love/
 │   ├── rose_3d.py                    ← 3D particle engine (NumPy + OpenCV) + PyQt6 viewer + MP4 export
 │   └── kokoro.py                     ← Matplotlib parametric heart animation (merged from Pruebas)
 ├── web/
-│   ├── {sunflower,carta,corazon,corazon_mariposas,gatito,peces_koi,vela,kokoro}.html
+│   ├── {rose_3d,sunflower,carta,corazon,corazon_mariposas,gatito,peces_koi,vela,kokoro}.html
 │   │                                 ← Zero-dependency single-file HTML5 Canvas scenes (Python parity)
+│   ├── cyber_page.html               ← Zero-dependency standalone browser port of apps/cyber-page/
 │   └── {3DKokoro,Flor,Para_Ti,aleatorio}.html
 │                                     ← Additional browser scenes (Canvas / Three.js) from Pruebas
 ├── apps/
@@ -52,8 +54,9 @@ Love/
 - **Critical invariant:** Saves and restores `QT_QPA_PLATFORM_PLUGIN_PATH` around `import cv2` so OpenCV's bundled Qt5 plugin path never hijacks PyQt6.
 
 ### 6. Web Gallery (`index.html`), Standalone Scenes (`web/`), and `apps/cyber-page/`
-- `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 12 `web/*.html` scenes.
-- `apps/cyber-page/` is an isolated Node/Vite sub-project (with `apps/cyber-page/package.json`, `vite.config.ts`, `src/`), kept decoupled from the root zero-build gallery.
+- `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 14 `web/*.html` scenes.
+- `web/rose_3d.html` uses typed `Float32Array` particle buffers + an `O(N)` per-pixel Z-buffer + 1/4-resolution GPU-filtered bloom pass to match `python/rose_3d.py` smoothly at 60 FPS in browsers.
+- `web/cyber_page.html` provides a zero-build standalone port of `apps/cyber-page/` so Cyber Page renders directly from `index.html` / GitHub Pages, while `apps/cyber-page/` keeps the full React/Vite source (`apps/cyber-page/package.json`, `vite.config.ts`, `src/`).
 
 ## Architectural Risks & Boundaries
 - **GitHub 100 MB file limit:** `rosa.mp4` (`~151 MB`) MUST remain excluded via `.gitignore` (it is regenerable with `python/rose_3d.py`).

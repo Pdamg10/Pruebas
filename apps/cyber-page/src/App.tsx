@@ -28,7 +28,21 @@ function App() {
     const data = params.get('data');
     if (data) {
       try {
-        const parsed = JSON.parse(atob(data));
+        const raw = atob(data);
+        let parsed: {
+          title?: string;
+          message?: string;
+          from?: string;
+          rainSpeed?: number;
+          rainDensity?: number;
+          rainFontSize?: number;
+          rainColor?: string;
+        };
+        try {
+          parsed = JSON.parse(decodeURIComponent(raw));
+        } catch {
+          parsed = JSON.parse(raw);
+        }
         if (parsed.title) setTitle(parsed.title);
         if (parsed.message) setMessage(parsed.message);
         if (parsed.from) setFrom(parsed.from);

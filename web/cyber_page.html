@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cyber Birthday Card — Cyber Rain</title>
+  <style>
+    :root {
+      --pink-100: #fce7f3;
+      --pink-300: #f9a8d4;
+      --pink-400: #f472b6;
+      --pink-500: #ec4899;
+      --pink-600: #db2777;
+      --pink-950: #500724;
+      --purple-950: #3b0764;
+      --gray-400: #9ca3af;
+      --gray-500: #6b7280;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: #000;
+      color: var(--pink-100);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    #rainCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .back-link {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 60;
+      text-decoration: none;
+      color: rgba(249, 168, 212, 0.78);
+      background: rgba(0, 0, 0, 0.62);
+      border: 1px solid rgba(236, 72, 153, 0.3);
+      backdrop-filter: blur(8px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      transition: color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .back-link:hover {
+      color: #fff;
+      border-color: rgba(244, 114, 182, 0.7);
+      box-shadow: 0 0 18px rgba(255, 105, 180, 0.3);
+    }
+
+    .mode-badge {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 50;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(236, 72, 153, 0.32);
+      color: var(--pink-400);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .toast {
+      position: fixed;
+      top: 70px;
+      right: 18px;
+      z-index: 60;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: rgba(131, 24, 67, 0.92);
+      border: 1px solid var(--pink-500);
+      box-shadow: 0 0 18px rgba(255, 105, 180, 0.5);
+      backdrop-filter: blur(10px);
+      color: var(--pink-100);
+      font-size: 0.85rem;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(-14px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Panel de control CyberRain */
+    .rain-panel {
+      position: fixed;
+      top: 68px;
+      left: 18px;
+      z-index: 40;
+      width: 276px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(236, 72, 153, 0.32);
+      box-shadow: 0 0 30px rgba(255, 105, 180, 0.16);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .rain-panel.hidden {
+      opacity: 0;
+      transform: translateX(-30px);
+      pointer-events: none;
+    }
+
+    .panel-toggle {
+      width: 100%;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      background: linear-gradient(90deg, rgba(80, 7, 36, 0.45), rgba(59, 7, 100, 0.45));
+      color: var(--pink-400);
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+
+    .panel-toggle:hover {
+      background: linear-gradient(90deg, rgba(131, 24, 67, 0.45), rgba(88, 28, 135, 0.45));
+    }
+
+    .panel-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-body.collapsed {
+      display: none;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .control-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(249, 168, 212, 0.85);
+    }
+
+    .control-val {
+      color: rgba(244, 114, 182, 0.68);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--pink-500);
+      cursor: pointer;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="color"] {
+      width: 40px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(236, 72, 153, 0.35);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .panel-foot {
+      padding-top: 10px;
+      border-top: 1px solid rgba(236, 72, 153, 0.2);
+      text-align: center;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: rgba(244, 114, 182, 0.48);
+    }
+
+    /* Escenario central de la carta */
+    .stage {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 96px 20px 64px;
+      perspective: 1100px;
+    }
+
+    .closed-card {
+      position: relative;
+      cursor: pointer;
+      border: 2px solid rgba(236, 72, 153, 0.52);
+      border-radius: 20px;
+      padding: 58px 52px;
+      background: linear-gradient(135deg, rgba(80, 7, 36, 0.84), rgba(59, 7, 100, 0.84));
+      backdrop-filter: blur(8px);
+      box-shadow: 0 0 42px rgba(255, 105, 180, 0.3);
+      color: var(--pink-300);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      transition: transform 0.28s ease, box-shadow 0.35s ease, opacity 0.35s ease;
+    }
+
+    .closed-card:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 64px rgba(255, 105, 180, 0.52);
+    }
+
+    .closed-card:active {
+      transform: scale(0.96);
+    }
+
+    .closed-card.hidden {
+      display: none;
+    }
+
+    .sparkle-icon {
+      width: 60px;
+      height: 60px;
+      color: var(--pink-400);
+      animation: wiggle 2.2s ease-in-out infinite;
+    }
+
+    @keyframes wiggle {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(10deg); }
+      75% { transform: rotate(-10deg); }
+    }
+
+    .closed-label {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* Carta abierta */
+    .open-card {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      border-radius: 26px;
+      padding: 36px 32px;
+      background: linear-gradient(135deg, rgba(8, 10, 18, 0.94), rgba(0, 0, 0, 0.96));
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(236, 72, 153, 0.34);
+      box-shadow: 0 0 54px rgba(255, 105, 180, 0.22);
+      transform-origin: center;
+      animation: unfold 0.75s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+    }
+
+    .open-card.hidden {
+      display: none;
+    }
+
+    @keyframes unfold {
+      from {
+        opacity: 0;
+        transform: rotateX(-55deg) scale(0.75);
+      }
+      to {
+        opacity: 1;
+        transform: rotateX(0deg) scale(1);
+      }
+    }
+
+    .corner {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-color: rgba(236, 72, 153, 0.32);
+      pointer-events: none;
+    }
+    .corner.tl { top: 12px; left: 12px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 8px; }
+    .corner.tr { top: 12px; right: 12px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 8px; }
+    .corner.bl { bottom: 12px; left: 12px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 8px; }
+    .corner.br { bottom: 12px; right: 12px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 8px; }
+
+    .hearts {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .hearts svg {
+      width: 20px;
+      height: 20px;
+      color: var(--pink-500);
+    }
+
+    .card-title {
+      text-align: center;
+      color: var(--pink-400);
+      font-size: clamp(1.7rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      margin-bottom: 20px;
+    }
+
+    .card-message {
+      color: var(--pink-300);
+      font-size: 1.08rem;
+      line-height: 1.65;
+      text-align: center;
+      white-space: pre-wrap;
+      margin-bottom: 22px;
+    }
+
+    .card-from {
+      text-align: center;
+      color: var(--pink-400);
+      font-size: 1.08rem;
+      font-style: italic;
+      margin-bottom: 26px;
+    }
+
+    .edit-input, .edit-textarea {
+      width: 100%;
+      background: transparent;
+      color: var(--pink-300);
+      font-family: inherit;
+      outline: none;
+    }
+
+    .edit-input.title-input {
+      text-align: center;
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--pink-400);
+      border: none;
+      border-bottom: 2px solid rgba(236, 72, 153, 0.5);
+      padding-bottom: 8px;
+      margin-bottom: 20px;
+    }
+
+    .edit-textarea {
+      font-size: 1.04rem;
+      line-height: 1.6;
+      border: 2px solid rgba(236, 72, 153, 0.35);
+      border-radius: 14px;
+      padding: 14px;
+      resize: none;
+      margin-bottom: 20px;
+    }
+
+    .edit-input.from-input {
+      text-align: center;
+      font-size: 1.06rem;
+      font-style: italic;
+      color: var(--pink-400);
+      border: none;
+      border-bottom: 2px solid rgba(236, 72, 153, 0.5);
+      padding-bottom: 8px;
+      margin-bottom: 24px;
+    }
+
+    .edit-input:focus, .edit-textarea:focus {
+      border-color: var(--pink-400);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn-pink {
+      background: rgba(236, 72, 153, 0.2);
+      border: 1px solid rgba(236, 72, 153, 0.55);
+      color: var(--pink-400);
+    }
+    .btn-pink:hover {
+      background: rgba(236, 72, 153, 0.32);
+      box-shadow: 0 0 20px rgba(255, 105, 180, 0.32);
+    }
+
+    .btn-send {
+      background: rgba(219, 39, 119, 0.32);
+      border: 1px solid rgba(236, 72, 153, 0.65);
+      color: var(--pink-300);
+    }
+    .btn-send:hover {
+      background: rgba(219, 39, 119, 0.45);
+      box-shadow: 0 0 24px rgba(255, 105, 180, 0.42);
+    }
+
+    .btn-close {
+      background: rgba(17, 24, 39, 0.6);
+      border: 1px solid rgba(55, 65, 81, 0.65);
+      color: var(--gray-400);
+    }
+    .btn-close:hover {
+      background: rgba(31, 41, 55, 0.75);
+      color: #fff;
+    }
+
+    .viewer-edit-btn {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 50;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(107, 114, 128, 0.35);
+      color: var(--gray-500);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .viewer-edit-btn:hover {
+      color: var(--pink-400);
+      border-color: rgba(236, 72, 153, 0.45);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 720px) {
+      .rain-panel {
+        top: auto;
+        bottom: 16px;
+        left: 16px;
+        width: calc(100vw - 32px);
+        max-width: 320px;
+      }
+      .closed-card {
+        padding: 44px 36px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="rainCanvas"></canvas>
+
+  <a class="back-link" href="../index.html">← Galería</a>
+
+  <div class="mode-badge" id="modeBadge">
+    <span id="modeIcon">🔓</span>
+    <span id="modeText">Modo Edición</span>
+  </div>
+
+  <div class="toast" id="toast">✓ ¡Enlace copiado! Envíalo a tu amig@.</div>
+
+  <aside class="rain-panel" id="rainPanel">
+    <button class="panel-toggle" id="panelToggle" type="button">
+      <span>⚙ Cyber Rain</span>
+      <span id="panelArrow">▾</span>
+    </button>
+    <div class="panel-body" id="panelBody">
+      <div class="control-group">
+        <div class="control-head">
+          <label for="speedInput">Velocidad</label>
+          <span class="control-val" id="speedVal">0.35</span>
+        </div>
+        <input id="speedInput" type="range" min="0.1" max="1.5" step="0.05" value="0.35" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="densityInput">Densidad</label>
+          <span class="control-val" id="densityVal">80%</span>
+        </div>
+        <input id="densityInput" type="range" min="0.1" max="1.5" step="0.1" value="0.8" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="sizeInput">Tamaño</label>
+          <span class="control-val" id="sizeVal">16px</span>
+        </div>
+        <input id="sizeInput" type="range" min="10" max="28" step="1" value="16" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="colorInput">Color</label>
+        </div>
+        <div class="color-row">
+          <input id="colorInput" type="color" value="#ff69b4" />
+          <span class="control-val" id="colorVal">#ff69b4</span>
+        </div>
+      </div>
+
+      <div class="panel-foot">Letras en español aleatorias</div>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <button class="closed-card" id="closedCard" type="button">
+      <svg class="sparkle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.4l-1.9-5.3L5 10.2l5.1-1.9L12 3z" />
+        <path d="M19 3l.8 2.2L22 6l-2.2.8L19 9l-.8-2.2L16 6l2.2-.8L19 3z" />
+        <path d="M5 15l.7 1.8L7.5 17.5l-1.8.7L5 20l-.7-1.8-1.8-.7 1.8-.7L5 15z" />
+      </svg>
+      <span class="closed-label" id="closedLabel">Toca para abrir</span>
+    </button>
+
+    <section class="open-card hidden" id="openCard" aria-live="polite">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+
+      <div class="hearts" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="opacity:0.4"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <svg viewBox="0 0 24 24" fill="currentColor" style="opacity:0.55"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <svg viewBox="0 0 24 24" fill="currentColor" style="opacity:0.7"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <svg viewBox="0 0 24 24" fill="currentColor" style="opacity:0.85"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <svg viewBox="0 0 24 24" fill="currentColor" style="opacity:1"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      </div>
+
+      <div id="viewContent">
+        <h1 class="card-title" id="displayTitle"></h1>
+        <p class="card-message" id="displayMessage"></p>
+        <p class="card-from" id="displayFrom"></p>
+      </div>
+
+      <div id="editContent" class="hidden">
+        <input class="edit-input title-input" id="inputTitle" type="text" />
+        <textarea class="edit-textarea" id="inputMessage" rows="5"></textarea>
+        <input class="edit-input from-input" id="inputFrom" type="text" />
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-pink" id="btnEditToggle" type="button">🔓 Editar carta</button>
+        <button class="btn btn-send" id="btnSend" type="button">✈ Enviar</button>
+        <button class="btn btn-close" id="btnClose" type="button">✕ Cerrar</button>
+      </div>
+    </section>
+  </main>
+
+  <button class="viewer-edit-btn hidden" id="viewerEditBtn" type="button">⚙ Editar</button>
+
+  <script>
+    (() => {
+      // Estado equivalente a apps/cyber-page/src/App.tsx
+      const state = {
+        mode: 'editor',
+        isOpen: false,
+        isEditing: false,
+        panelOpen: true,
+        title: 'Feliz Cumpleaños',
+        message: 'En este día tan especial, quiero desearte toda la felicidad del mundo. Que cada momento esté lleno de alegría, amor y sueños cumplidos.',
+        from: 'Con cariño',
+        rainSpeed: 0.35,
+        rainDensity: 0.8,
+        rainFontSize: 16,
+        rainColor: '#ff69b4',
+      };
+
+      // Lectura de enlaces compartidos (?data=...) compatible con UTF-8 y base64 clásico
+      function loadFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const data = params.get('data');
+        if (!data) return;
+        try {
+          const decodedRaw = atob(data);
+          let parsed;
+          try {
+            parsed = JSON.parse(decodeURIComponent(decodedRaw));
+          } catch {
+            parsed = JSON.parse(decodedRaw);
+          }
+          if (parsed.title) state.title = parsed.title;
+          if (parsed.message) state.message = parsed.message;
+          if (parsed.from) state.from = parsed.from;
+          if (typeof parsed.rainSpeed === 'number') state.rainSpeed = parsed.rainSpeed;
+          if (typeof parsed.rainDensity === 'number') state.rainDensity = parsed.rainDensity;
+          if (typeof parsed.rainFontSize === 'number') state.rainFontSize = parsed.rainFontSize;
+          if (parsed.rainColor) state.rainColor = parsed.rainColor;
+          state.mode = 'viewer';
+          state.panelOpen = false;
+        } catch (err) {
+          console.error('No se pudo leer ?data=', err);
+        }
+      }
+
+      loadFromUrl();
+
+      // ---- CyberRain Canvas ----
+      const ALFABETO_ES = 'abcdefghijklmnñopqrstuvwxyzáéíóúüABCDEFGHIJKLMNÑOPQRSTUVWXYZÁÉÍÓÚÜ';
+      const rainCanvas = document.getElementById('rainCanvas');
+      const rCtx = rainCanvas.getContext('2d');
+      let drops = [];
+
+      function initDrops() {
+        const cols = Math.max(1, Math.floor(rainCanvas.width / state.rainFontSize));
+        drops = new Array(cols).fill(1);
+      }
+
+      function resizeRain() {
+        rainCanvas.width = window.innerWidth;
+        rainCanvas.height = window.innerHeight;
+        initDrops();
+      }
+
+      window.addEventListener('resize', resizeRain);
+      resizeRain();
+
+      function drawRain() {
+        rCtx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+        rCtx.fillRect(0, 0, rainCanvas.width, rainCanvas.height);
+
+        rCtx.font = `${state.rainFontSize}px monospace`;
+        const cols = drops.length;
+
+        for (let i = 0; i < cols; i++) {
+          if (Math.random() > state.rainDensity) continue;
+          const ch = ALFABETO_ES[Math.floor(Math.random() * ALFABETO_ES.length)];
+          const x = i * state.rainFontSize;
+          const y = drops[i] * state.rainFontSize;
+
+          const shade = Math.random();
+          if (shade > 0.95) rCtx.fillStyle = '#ffffff';
+          else if (shade > 0.8) rCtx.fillStyle = '#ffb6c1';
+          else rCtx.fillStyle = state.rainColor;
+
+          rCtx.fillText(ch, x, y);
+
+          if (y > rainCanvas.height && Math.random() > 0.985) {
+            drops[i] = 0;
+          }
+          drops[i] += state.rainSpeed;
+        }
+
+        requestAnimationFrame(drawRain);
+      }
+      requestAnimationFrame(drawRain);
+
+      // ---- UI Bindings ----
+      const modeIcon = document.getElementById('modeIcon');
+      const modeText = document.getElementById('modeText');
+      const toast = document.getElementById('toast');
+      const rainPanel = document.getElementById('rainPanel');
+      const panelToggle = document.getElementById('panelToggle');
+      const panelArrow = document.getElementById('panelArrow');
+      const panelBody = document.getElementById('panelBody');
+      const closedCard = document.getElementById('closedCard');
+      const closedLabel = document.getElementById('closedLabel');
+      const openCard = document.getElementById('openCard');
+      const viewContent = document.getElementById('viewContent');
+      const editContent = document.getElementById('editContent');
+      const displayTitle = document.getElementById('displayTitle');
+      const displayMessage = document.getElementById('displayMessage');
+      const displayFrom = document.getElementById('displayFrom');
+      const inputTitle = document.getElementById('inputTitle');
+      const inputMessage = document.getElementById('inputMessage');
+      const inputFrom = document.getElementById('inputFrom');
+      const btnEditToggle = document.getElementById('btnEditToggle');
+      const btnSend = document.getElementById('btnSend');
+      const btnClose = document.getElementById('btnClose');
+      const viewerEditBtn = document.getElementById('viewerEditBtn');
+
+      const speedInput = document.getElementById('speedInput');
+      const densityInput = document.getElementById('densityInput');
+      const sizeInput = document.getElementById('sizeInput');
+      const colorInput = document.getElementById('colorInput');
+      const speedVal = document.getElementById('speedVal');
+      const densityVal = document.getElementById('densityVal');
+      const sizeVal = document.getElementById('sizeVal');
+      const colorVal = document.getElementById('colorVal');
+
+      function syncUI() {
+        const isViewer = state.mode === 'viewer';
+
+        modeIcon.textContent = isViewer ? '👁' : '🔓';
+        modeText.textContent = isViewer ? 'Modo Visualización' : 'Modo Edición';
+        closedLabel.textContent = isViewer ? 'Toca para ver' : 'Toca para abrir';
+
+        rainPanel.classList.toggle('hidden', isViewer);
+        panelBody.classList.toggle('collapsed', !state.panelOpen);
+        panelArrow.textContent = state.panelOpen ? '▾' : '▴';
+        viewerEditBtn.classList.toggle('hidden', !isViewer);
+
+        closedCard.classList.toggle('hidden', state.isOpen);
+        openCard.classList.toggle('hidden', !state.isOpen);
+
+        const editingNow = state.isEditing && !isViewer;
+        viewContent.classList.toggle('hidden', editingNow);
+        editContent.classList.toggle('hidden', !editingNow);
+
+        displayTitle.textContent = state.title;
+        displayMessage.textContent = state.message;
+        displayFrom.textContent = `— ${state.from}`;
+
+        inputTitle.value = state.title;
+        inputMessage.value = state.message;
+        inputFrom.value = state.from;
+
+        btnEditToggle.classList.toggle('hidden', isViewer);
+        btnEditToggle.textContent = editingNow ? '🔒 Guardar' : '🔓 Editar carta';
+        btnSend.classList.toggle('hidden', isViewer || editingNow);
+
+        speedInput.value = state.rainSpeed;
+        densityInput.value = state.rainDensity;
+        sizeInput.value = state.rainFontSize;
+        colorInput.value = state.rainColor;
+        speedVal.textContent = state.rainSpeed.toFixed(2);
+        densityVal.textContent = `${Math.round(state.rainDensity * 100)}%`;
+        sizeVal.textContent = `${state.rainFontSize}px`;
+        colorVal.textContent = state.rainColor;
+      }
+
+      let toastTimer = 0;
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+      }
+
+      panelToggle.addEventListener('click', () => {
+        state.panelOpen = !state.panelOpen;
+        syncUI();
+      });
+
+      closedCard.addEventListener('click', () => {
+        state.isOpen = true;
+        syncUI();
+      });
+
+      btnClose.addEventListener('click', () => {
+        state.isOpen = false;
+        state.isEditing = false;
+        syncUI();
+      });
+
+      btnEditToggle.addEventListener('click', () => {
+        state.isEditing = !state.isEditing;
+        syncUI();
+        if (state.isEditing) inputTitle.focus();
+      });
+
+      inputTitle.addEventListener('input', (e) => { state.title = e.target.value; });
+      inputMessage.addEventListener('input', (e) => { state.message = e.target.value; });
+      inputFrom.addEventListener('input', (e) => { state.from = e.target.value; });
+
+      btnSend.addEventListener('click', () => {
+        const payload = {
+          title: state.title,
+          message: state.message,
+          from: state.from,
+          rainSpeed: state.rainSpeed,
+          rainDensity: state.rainDensity,
+          rainFontSize: state.rainFontSize,
+          rainColor: state.rainColor,
+        };
+        const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
+        const base = window.location.origin === 'null'
+          ? window.location.href.split('?')[0]
+          : `${window.location.origin}${window.location.pathname}`;
+        const url = `${base}?data=${encoded}`;
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url)
+            .then(() => showToast('✓ ¡Enlace copiado! Envíalo a tu amig@.'))
+            .catch(() => showToast('✓ Modo visualización listo (copia la URL).'));
+        } else {
+          showToast('✓ Modo visualización listo.');
+        }
+
+        try {
+          window.history.replaceState({}, document.title, `?data=${encoded}`);
+        } catch {
+          // Ignorar bajo file://
+        }
+
+        state.isOpen = false;
+        state.isEditing = false;
+        state.mode = 'viewer';
+        state.panelOpen = false;
+        syncUI();
+      });
+
+      viewerEditBtn.addEventListener('click', () => {
+        try {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        } catch {
+          // Ignorar bajo file://
+        }
+        state.mode = 'editor';
+        state.panelOpen = true;
+        syncUI();
+      });
+
+      speedInput.addEventListener('input', (e) => {
+        state.rainSpeed = parseFloat(e.target.value);
+        speedVal.textContent = state.rainSpeed.toFixed(2);
+      });
+      densityInput.addEventListener('input', (e) => {
+        state.rainDensity = parseFloat(e.target.value);
+        densityVal.textContent = `${Math.round(state.rainDensity * 100)}%`;
+      });
+      sizeInput.addEventListener('input', (e) => {
+        state.rainFontSize = parseInt(e.target.value, 10);
+        sizeVal.textContent = `${state.rainFontSize}px`;
+        initDrops();
+      });
+      colorInput.addEventListener('input', (e) => {
+        state.rainColor = e.target.value;
+        colorVal.textContent = state.rainColor;
+      });
+
+      syncUI();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bloom — Rosa 3D</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #05070c;
+      color: #f3f5fa;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .back-link {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      text-decoration: none;
+      color: rgba(243, 245, 250, 0.72);
+      background: rgba(10, 14, 24, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .back-link:hover {
+      color: #fff;
+      border-color: rgba(255, 92, 122, 0.55);
+      background: rgba(20, 14, 24, 0.82);
+    }
+
+    .hud {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(10, 14, 24, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(8px);
+      font-size: 0.76rem;
+      color: rgba(226, 232, 240, 0.78);
+      white-space: nowrap;
+    }
+
+    .hud button {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      font-size: 0.74rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .hud button:hover {
+      border-color: rgba(255, 92, 122, 0.6);
+      background: rgba(255, 92, 122, 0.16);
+    }
+  </style>
+</head>
+<body>
+  <a class="back-link" href="../index.html">← Galería</a>
+  <canvas id="canvas"></canvas>
+  <div class="hud">
+    <span>Arrastra para rotar</span>
+    <button id="btnPause" type="button">Espacio: Pausar</button>
+    <button id="btnRestart" type="button">R: Reiniciar</button>
+    <button id="btnGlow" type="button">G: Glow ON</button>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // Constantes equivalentes a python/rose_3d.py (escaladas para 60 FPS fluidos en navegador)
+      const N_PARTICLES = {
+        petals: 24000,
+        stem: 4200,
+        leafLeft: 4400,
+        leafRight: 3800,
+        helix: 950,
+      };
+
+      const BG = { r: 5, g: 7, b: 12 }; // RGB equivalente a BGR (12, 7, 5)
+      const HELIX_TINT = { r: 0.82, g: 1.0, b: 0.76 }; // RGB equivalente a BGR (0.76, 1.0, 0.82)
+
+      const SPEED = {
+        assembleDuration: 2.4,
+        yaw: 0.6,
+        helixOrbit: 1.35,
+        helixTravel: 0.28,
+      };
+
+      const CAMERA = {
+        distance: 4.65,
+        focal: 880.0,
+        tilt: 0.16,
+        yShift: 0.48,
+      };
+
+      // Generador pseudoaleatorio determinista (Mulberry32) para replicar seed=7
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return function rand() {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const rand = createRng(7);
+      function randn() {
+        let u = 0;
+        let v = 0;
+        while (u === 0) u = rand();
+        while (v === 0) v = rand();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      function clamp(x, lo, hi) {
+        return x < lo ? lo : x > hi ? hi : x;
+      }
+
+      function easeOutCubic(x) {
+        const u = clamp(x, 0.0, 1.0);
+        const inv = 1.0 - u;
+        return 1.0 - inv * inv * inv;
+      }
+
+      function stemSpine(u) {
+        return [
+          0.11 * Math.sin(u * 2.5) - 0.03 * u * u,
+          0.08 - u * 2.55,
+          0.05 * Math.sin(u * 3.1),
+        ];
+      }
+
+      // Construcción de toda la nube 3D en Float32Arrays contiguos
+      const totalN = N_PARTICLES.petals + N_PARTICLES.stem + N_PARTICLES.leafLeft + N_PARTICLES.leafRight;
+      const pts = new Float32Array(totalN * 3);
+      const col = new Float32Array(totalN * 3); // RGB [0..1]
+      const startPts = new Float32Array(totalN * 3);
+      const delay = new Float32Array(totalN);
+
+      function buildRose() {
+        let idx = 0;
+
+        // 1) Pétalos — superficie paramétrica acopada de Paul Nylander
+        const np = N_PARTICLES.petals;
+        let sumX = 0;
+        let sumZ = 0;
+        for (let i = 0; i < np; i++) {
+          const th = rand() * 20.0 * Math.PI;
+          const r = Math.sqrt(rand());
+          const phi = (Math.PI * 0.5) * Math.exp(-th / (8.0 * Math.PI));
+          const mod = ((3.6 * th) % (2.0 * Math.PI)) / Math.PI;
+          const q = (5.0 / 4.0) * (1.0 - mod) * (1.0 - mod) - 0.25;
+          const X = 1.0 - 0.5 * q * q;
+
+          const sPhi = Math.sin(phi);
+          const cPhi = Math.cos(phi);
+          const yVal = 2.0 * Math.pow(X * X - X, 2) * sPhi;
+          const rr = X * (X * sPhi + yVal * cPhi);
+          const k = 0.78 + 0.22 * r;
+
+          const px = rr * Math.sin(th) * k;
+          const py = X * (X * cPhi - yVal * sPhi) * k;
+          const pz = rr * Math.cos(th) * k;
+
+          const o = (idx + i) * 3;
+          pts[o] = px;
+          pts[o + 1] = py;
+          pts[o + 2] = pz;
+          sumX += px;
+          sumZ += pz;
+
+          const outer = clamp(th / (20.0 * Math.PI), 0.0, 1.0);
+          const edge = Math.pow(r, 0.85);
+          const shade = clamp(0.20 + 0.58 * Math.pow(outer, 0.72) + 0.26 * edge + randn() * 0.06, 0.14, 1.0);
+          // RGB equivalente a BGR (0.09*s, 0.06*s + 0.05*edge^2, 1.0*s)
+          col[o] = 1.00 * shade;
+          col[o + 1] = 0.06 * shade + 0.05 * edge * edge;
+          col[o + 2] = 0.09 * shade;
+        }
+
+        const meanX = sumX / np;
+        const meanZ = sumZ / np;
+        let maxXZ = 1e-6;
+        for (let i = 0; i < np; i++) {
+          const o = (idx + i) * 3;
+          pts[o] -= meanX;
+          pts[o + 2] -= meanZ;
+          const ax = Math.abs(pts[o]);
+          const az = Math.abs(pts[o + 2]);
+          if (ax > maxXZ) maxXZ = ax;
+          if (az > maxXZ) maxXZ = az;
+        }
+        const scale = 0.86 / maxXZ;
+        let minY = Infinity;
+        for (let i = 0; i < np; i++) {
+          const o = (idx + i) * 3;
+          pts[o] *= scale;
+          pts[o + 1] *= scale;
+          pts[o + 2] *= scale;
+          if (pts[o + 1] < minY) minY = pts[o + 1];
+        }
+        for (let i = 0; i < np; i++) {
+          const o = (idx + i) * 3;
+          pts[o + 1] = (pts[o + 1] - minY) * 1.68;
+        }
+        idx += np;
+
+        // 2) Tallo verde curvo con cáliz cónico
+        const ns = N_PARTICLES.stem;
+        for (let i = 0; i < ns; i++) {
+          const u = rand();
+          const ang = rand() * 2.0 * Math.PI;
+          const [cx, cy, cz] = stemSpine(u);
+          const calyx = 0.055 * Math.exp(-Math.pow(u / 0.045, 2));
+          const radius = (0.048 * (1.0 + 0.22 * (1.0 - u)) + calyx) * (0.85 + 0.15 * Math.sqrt(rand()));
+
+          const o = (idx + i) * 3;
+          pts[o] = cx + radius * Math.cos(ang);
+          pts[o + 1] = cy;
+          pts[o + 2] = cz + radius * Math.sin(ang);
+
+          const shade = clamp(0.45 + 0.35 * Math.cos(ang) + 0.16 * (1.0 - u) + randn() * 0.04, 0.25, 1.0);
+          col[o] = 0.14 * shade;
+          col[o + 1] = 0.78 * shade;
+          col[o + 2] = 0.20 * shade;
+        }
+        idx += ns;
+
+        // 3) Hojas botánicas 3D con nervadura central y borde aserrado
+        function addLeaf(n, attachU, side, length, width, upAngle, tilt) {
+          const [ax, ay, az] = stemSpine(attachU);
+          const cosUp = Math.cos(upAngle);
+          const sinUp = Math.sin(upAngle);
+          const cosTilt = Math.cos(tilt);
+          const sinTilt = Math.sin(tilt);
+
+          for (let i = 0; i < n; i++) {
+            const u = Math.sqrt(rand()) * 0.98 + 0.01;
+            const v = rand() * 2.0 - 1.0;
+            const serration = 1.0 + 0.05 * Math.sin(u * 12.0 * Math.PI);
+            const halfW = width * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.85)), 0.9) * (1.08 - 0.32 * u) * serration;
+            const along = length * u;
+
+            const lx = side * along * cosUp;
+            let ly = along * sinUp - 0.28 * Math.pow(u, 2.1) + 0.04 * v * v * Math.sin(Math.PI * u);
+            const lz = v * halfW * cosTilt + 0.12 * u * tilt;
+            ly += v * halfW * sinTilt;
+
+            const o = (idx + i) * 3;
+            pts[o] = lx + ax;
+            pts[o + 1] = ly + ay;
+            pts[o + 2] = lz + az;
+
+            const absV = Math.abs(v);
+            const midrib = Math.exp(-Math.pow(v / 0.11, 2));
+            const sVein = Math.sin((u * 8.0 - absV * 2.0) * Math.PI);
+            const veins = Math.exp(-sVein * sVein * 14.0) * (1.0 - absV * 0.65);
+            const shade = clamp(
+              0.38 + 0.34 * (1.0 - absV) + 0.18 * u + 0.22 * midrib + 0.10 * veins + randn() * 0.04,
+              0.22,
+              1.0
+            );
+            col[o] = 0.12 * shade;
+            col[o + 1] = 0.76 * shade;
+            col[o + 2] = 0.18 * shade;
+          }
+          idx += n;
+        }
+
+        addLeaf(N_PARTICLES.leafLeft, 0.36, -1.0, 0.96, 0.38, 0.46, 0.34);
+        addLeaf(N_PARTICLES.leafRight, 0.56, 1.0, 0.84, 0.33, 0.34, -0.32);
+
+        // Nube inicial esférica dispersa + retrasos por partícula
+        for (let i = 0; i < totalN; i++) {
+          const r = 2.2 + 3.0 * Math.sqrt(rand());
+          let dx = randn();
+          let dy = randn();
+          let dz = randn();
+          const norm = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6;
+          const o = i * 3;
+          startPts[o] = (dx / norm) * r;
+          startPts[o + 1] = (dy / norm) * r;
+          startPts[o + 2] = (dz / norm) * r;
+          delay[i] = rand() * 0.42;
+        }
+      }
+
+      buildRose();
+
+      // Buffers offscreen: rasterizado directo con Z-buffer O(N) + pass de bloom a 1/4 res
+      const offCanvas = document.createElement('canvas');
+      const offCtx = offCanvas.getContext('2d', { alpha: false });
+      const bloomCanvas = document.createElement('canvas');
+      const bloomCtx = bloomCanvas.getContext('2d', { alpha: false });
+
+      let rw = 480;
+      let rh = 800;
+      let imgData = null;
+      let pixels = null;
+      let zBuf = null;
+
+      function resize() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        canvas.width = vw;
+        canvas.height = vh;
+
+        // Resolución interna ágil (hasta ~760px de alto) para mantener 60 FPS con bloom
+        const maxH = 760;
+        const scale = vh > maxH ? maxH / vh : 1;
+        rw = Math.max(240, Math.round(vw * scale));
+        rh = Math.max(240, Math.round(vh * scale));
+
+        offCanvas.width = rw;
+        offCanvas.height = rh;
+        bloomCanvas.width = Math.max(64, rw >> 2);
+        bloomCanvas.height = Math.max(64, rh >> 2);
+
+        imgData = offCtx.createImageData(rw, rh);
+        pixels = imgData.data;
+        zBuf = new Float32Array(rw * rh);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      // Estado interactivo
+      let elapsed = 0;
+      let lastTs = performance.now();
+      let paused = false;
+      let glowEnabled = true;
+      let userYawOffset = 0;
+      let userTiltOffset = 0;
+      let dragging = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      const btnPause = document.getElementById('btnPause');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnGlow = document.getElementById('btnGlow');
+
+      function syncHud() {
+        btnPause.textContent = paused ? 'Espacio: Reanudar' : 'Espacio: Pausar';
+        btnGlow.textContent = glowEnabled ? 'G: Glow ON' : 'G: Glow OFF';
+      }
+
+      function togglePause() {
+        paused = !paused;
+        syncHud();
+      }
+
+      function restart() {
+        elapsed = 0;
+        paused = false;
+        userYawOffset = 0;
+        userTiltOffset = 0;
+        syncHud();
+      }
+
+      function toggleGlow() {
+        glowEnabled = !glowEnabled;
+        syncHud();
+      }
+
+      btnPause.addEventListener('click', togglePause);
+      btnRestart.addEventListener('click', restart);
+      btnGlow.addEventListener('click', toggleGlow);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === 'r' || e.key === 'R') {
+          restart();
+        } else if (e.key === 'g' || e.key === 'G') {
+          toggleGlow();
+        }
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        userYawOffset += dx * 0.008;
+        userTiltOffset = clamp(userTiltOffset + dy * 0.006, -0.65, 0.75);
+      });
+      canvas.addEventListener('pointerup', () => { dragging = false; });
+      canvas.addEventListener('pointercancel', () => { dragging = false; });
+
+      function renderFrame(t) {
+        const len = rw * rh;
+        zBuf.fill(1e9);
+
+        // Limpiar fondo
+        for (let p = 0; p < len * 4; p += 4) {
+          pixels[p] = BG.r;
+          pixels[p + 1] = BG.g;
+          pixels[p + 2] = BG.b;
+          pixels[p + 3] = 255;
+        }
+
+        const yaw = t * SPEED.yaw + userYawOffset;
+        const tilt = CAMERA.tilt + userTiltOffset;
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const ct = Math.cos(tilt);
+        const st = Math.sin(tilt);
+
+        const r00 = cy;
+        const r02 = sy;
+        const r10 = sy * st;
+        const r11 = ct;
+        const r12 = -cy * st;
+        const r20 = -sy * ct;
+        const r21 = st;
+        const r22 = cy * ct;
+
+        const dur = SPEED.assembleDuration;
+        const assembled = t >= dur * 1.45;
+        const f = CAMERA.focal * (rh / 960.0);
+        const halfW = rw * 0.5;
+        const midY = rh * 0.52;
+        const camDist = CAMERA.distance;
+        const yShift = CAMERA.yShift;
+
+        // 1) Rosa 3D con oclusión exacta por Z-buffer
+        const zMin = 3.1;
+        const zSpan = 3.1;
+
+        for (let i = 0; i < totalN; i++) {
+          const o = i * 3;
+          let x = pts[o];
+          let y = pts[o + 1];
+          let z = pts[o + 2];
+
+          if (!assembled) {
+            const k = easeOutCubic((t / dur - delay[i]) / (1.0 - 0.42));
+            const sx0 = startPts[o];
+            const sy0 = startPts[o + 1];
+            const sz0 = startPts[o + 2];
+            x = sx0 + (x - sx0) * k;
+            y = sy0 + (y - sy0) * k;
+            z = sz0 + (z - sz0) * k;
+          }
+
+          const rx = r00 * x + r02 * z;
+          const ry = r10 * x + r11 * y + r12 * z;
+          const rz = r20 * x + r21 * y + r22 * z + camDist;
+
+          if (rz <= 0.35) continue;
+
+          const invZ = f / rz;
+          const sx = (rx * invZ + halfW) | 0;
+          const syPx = (midY - (ry + yShift) * invZ) | 0;
+
+          if (sx < 0 || sx >= rw - 1 || syPx < 0 || syPx >= rh - 1) continue;
+
+          const idx0 = syPx * rw + sx;
+          if (rz >= zBuf[idx0]) continue;
+
+          const zn = clamp((rz - zMin) / zSpan, 0.0, 1.0);
+          const light = (1.16 - 0.56 * zn) * 255.0;
+          const cr = clamp((col[o] * light) | 0, 0, 255);
+          const cg = clamp((col[o + 1] * light) | 0, 0, 255);
+          const cb = clamp((col[o + 2] * light) | 0, 0, 255);
+
+          // 1x2 para lejanas, 2x2 para cercanas (volumen aterciopelado igual a Python)
+          const p0 = idx0 * 4;
+          zBuf[idx0] = rz;
+          pixels[p0] = cr;
+          pixels[p0 + 1] = cg;
+          pixels[p0 + 2] = cb;
+
+          const idx1 = idx0 + 1;
+          if (rz < zBuf[idx1]) {
+            zBuf[idx1] = rz;
+            const p1 = idx1 * 4;
+            pixels[p1] = cr;
+            pixels[p1 + 1] = cg;
+            pixels[p1 + 2] = cb;
+          }
+
+          if (zn < 0.58) {
+            const idx2 = idx0 + rw;
+            if (rz < zBuf[idx2]) {
+              zBuf[idx2] = rz;
+              const p2 = idx2 * 4;
+              pixels[p2] = cr;
+              pixels[p2 + 1] = cg;
+              pixels[p2 + 2] = cb;
+            }
+            const idx3 = idx2 + 1;
+            if (rz < zBuf[idx3]) {
+              zBuf[idx3] = rz;
+              const p3 = idx3 * 4;
+              pixels[p3] = cr;
+              pixels[p3 + 1] = cg;
+              pixels[p3 + 2] = cb;
+            }
+          }
+        }
+
+        // 2) Hélice verde de luz continua con pulso tipo cometa (aditiva)
+        const helixAlpha = clamp((t - dur * 0.65) / 0.85, 0.0, 1.0);
+        if (helixAlpha > 0.01) {
+          const hyaw = -t * 0.25 + userYawOffset;
+          const htilt = tilt + 0.10;
+          const hcy = Math.cos(hyaw);
+          const hsy = Math.sin(hyaw);
+          const hct = Math.cos(htilt);
+          const hst = Math.sin(htilt);
+
+          const m = N_PARTICLES.helix;
+          const head = (t * SPEED.helixTravel) % 1.0;
+
+          for (let i = 0; i < m; i++) {
+            const u = i / (m - 1);
+            const ang = u * 5.2 * Math.PI + t * SPEED.helixOrbit;
+            const rad = 1.08 + 0.38 * Math.sin(u * Math.PI) + 0.16 * Math.exp(-Math.pow((u - 0.78) / 0.18, 2));
+            const hx = rad * Math.cos(ang);
+            const hy = -2.35 + u * 3.85;
+            const hz = rad * Math.sin(ang) * 0.92;
+
+            let distBehind = head - u;
+            if (distBehind < 0) distBehind += 1.0;
+            const comet = Math.exp(-Math.pow(distBehind / 0.24, 1.7));
+            const baseRibbon = 0.22 * Math.pow(Math.max(0.0, Math.sin(u * Math.PI)), 0.6);
+            const fade = clamp(baseRibbon + 0.95 * comet, 0.0, 1.0) * helixAlpha;
+            if (fade <= 0.01) continue;
+
+            const rx = hcy * hx + hsy * hz;
+            const ry = hsy * hst * hx + hct * hy - hcy * hst * hz;
+            const rz = -hsy * hct * hx + hst * hy + hcy * hct * hz + camDist;
+            if (rz <= 0.35) continue;
+
+            const invZ = f / rz;
+            const sx = (rx * invZ + halfW) | 0;
+            const syPx = (midY - (ry + yShift) * invZ) | 0;
+            if (sx < 1 || sx >= rw - 2 || syPx < 1 || syPx >= rh - 2) continue;
+
+            const ar = (fade * HELIX_TINT.r * 255.0) | 0;
+            const ag = (fade * HELIX_TINT.g * 255.0) | 0;
+            const ab = (fade * HELIX_TINT.b * 255.0) | 0;
+
+            for (let dy = 0; dy <= 1; dy++) {
+              for (let dx = 0; dx <= 1; dx++) {
+                const p = ((syPx + dy) * rw + (sx + dx)) * 4;
+                pixels[p] = Math.min(255, pixels[p] + ar);
+                pixels[p + 1] = Math.min(255, pixels[p + 1] + ag);
+                pixels[p + 2] = Math.min(255, pixels[p + 2] + ab);
+              }
+            }
+          }
+        }
+
+        offCtx.putImageData(imgData, 0, 0);
+
+        // Dibujar al canvas visible
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1.0;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
+
+        // 3) Resplandor óptico rápido a 1/4 de resolución
+        if (glowEnabled) {
+          const bw = bloomCanvas.width;
+          const bh = bloomCanvas.height;
+          bloomCtx.clearRect(0, 0, bw, bh);
+          bloomCtx.filter = `blur(${Math.max(2, (rh / 960) * 4.5).toFixed(1)}px)`;
+          bloomCtx.drawImage(offCanvas, 0, 0, bw, bh);
+          bloomCtx.filter = 'none';
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.85;
+          ctx.drawImage(bloomCanvas, 0, 0, canvas.width, canvas.height);
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) {
+          elapsed += dt;
+        }
+        renderFrame(elapsed);
+        requestAnimationFrame(loop);
+      }
+
+      syncHud();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

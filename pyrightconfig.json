@@ -1,0 +1,5 @@
+{
+  "extraPaths": ["python"],
+  "include": ["python", "scripts"],
+  "exclude": [".venv", "apps", "web"]
+}

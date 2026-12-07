@@ -10,7 +10,7 @@ This is the repository-level entry point for AI-assisted engineering on **Love**
 - **One-liner:** Interactive procedural animations, romantic/botanical visual scenes, 3D parametric rose exporter, and a React/Vite mini-app organized cleanly into `python/`, `web/`, `index.html`, and `apps/cyber-page/`.
 - **Core targets:**
   - **Desktop Interactive (`python/`):** 60 FPS PyQt6 widgets (`python/bloom.py` + `python/sunflower.py`, `python/carta.py`, `python/corazon.py`, `python/corazon_mariposas.py`, `python/gatito.py`, `python/peces_koi.py`, `python/vela.py`), OpenCV 3D particle renderer / MP4 exporter (`python/rose_3d.py`), and Matplotlib animation (`python/kokoro.py`).
-  - **Web Gallery & Scenes (`index.html` + `web/`):** Root zero-dependency gallery (`index.html`) linking 12 interactive browser scenes (`web/*.html`), including 8 scenes with Python parity plus Three.js/HTML5 scenes merged from `Pdamg10/Pruebas`.
+  - **Web Gallery & Scenes (`index.html` + `web/`):** Root zero-dependency gallery (`index.html`) linking 14 interactive browser scenes (`web/*.html`), including 9 scenes with Python parity (`rose_3d`, `sunflower`, `carta`, `corazon`, `corazon_mariposas`, `gatito`, `peces_koi`, `vela`, `kokoro`), `web/cyber_page.html`, plus Three.js/HTML5 scenes merged from `Pdamg10/Pruebas`.
   - **React/Vite Mini-App (`apps/cyber-page/`):** Standalone React 19 + TypeScript + Vite 7 + Tailwind + Radix UI app (`BirthdayCard`, `CyberRain`).
 
 ## Quick Commands
@@ -25,7 +25,7 @@ This is the repository-level entry point for AI-assisted engineering on **Love**
 - **AIEF Ref Validation:** `.venv/bin/python scripts/aief.py validate refs`
 
 ## Engineering Invariants & Guardrails
-1. **Dual-target parity (`python/` ↔ `web/`):** Core paired scenes (`sunflower`, `carta`, `corazon`, `corazon_mariposas`, `gatito`, `peces_koi`, `vela`, `kokoro`) should preserve visual choreography and controls (`Space` pause/resume, `R` restart, `Click` interactive effect, `Esc` exit on desktop). New `web/*.html` scenes and `index.html` should remain self-contained (zero external CDNs/scripts unless explicitly required like Three.js in `web/3DKokoro.html`).
+1. **Dual-target parity (`python/` ↔ `web/`):** Core paired scenes (`rose_3d`, `sunflower`, `carta`, `corazon`, `corazon_mariposas`, `gatito`, `peces_koi`, `vela`, `kokoro`) should preserve visual choreography and controls (`Space` pause/resume, `R` restart, `Click`/drag interactive effect, `Esc` exit on desktop). New `web/*.html` scenes and `index.html` should remain self-contained (zero external CDNs/scripts unless explicitly required like Three.js in `web/3DKokoro.html`).
 2. **OpenCV + PyQt6 Qt plugin safety:** In any module importing both `cv2` and `PyQt6` (such as `python/rose_3d.py`), ALWAYS save and restore `os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"]` around `import cv2` so OpenCV's bundled Qt5 plugin path does not crash PyQt6.
 3. **NumPy vectorization & 60 FPS budget:** Keep per-frame rendering inside the ~16 ms frame budget. Heavy grids, fire fBm fields, ASCII glow fields, and 3D particle projections must remain vectorized in NumPy or downscaled (e.g., 1/4-res Gaussian bloom) rather than Python pixel loops.
 4. **Headless visual verification hooks:** Preserve `LOVE_SNAPSHOT=<seconds>:<output.png>` in PyQt6 scenes, `BLOOM_EXPORT_FRAMES` in `python/bloom.py`, and `--headless` in `python/rose_3d.py` so frames can be rendered and inspected without a display server (`QT_QPA_PLATFORM=offscreen`).

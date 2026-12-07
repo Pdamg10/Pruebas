@@ -11,7 +11,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
   - `Pillow` (`PIL`) `13.0.0`
   - `opencv-python` (`cv2`) `5.1.0`
   - `matplotlib` `3.11.2`
-- **Web & Frontend:** Root zero-dependency gallery `index.html`, 12 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind app in `apps/cyber-page/`.
+- **Web & Frontend:** Root `README.md`, zero-dependency gallery `index.html`, 14 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind source in `apps/cyber-page/`.
 
 ## Organized Source Inventory
 
@@ -29,10 +29,12 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `python/kokoro.py` | 98 | `FuncAnimation` parametric heart `"I Love You"` | `numpy`, `matplotlib` |
 | `python/sunflower.py` | 17 | Declarative script importing `scene`, `glow` from `bloom` | `numpy`, `bloom` |
 
-### Web Gallery & HTML5 Scenes (`index.html` + `web/`, 13 files)
+### Web Gallery & HTML5 Scenes (`index.html` + `web/`, 15 files)
 | File | Lines | Title | Notes |
 |------|-------|-------|-------|
-| `index.html` | ~360 | Love — Galería de Escenas Generativas | Root zero-dependency gallery with category filter |
+| `index.html` | ~400 | Love — Galería de Escenas Generativas | Root zero-dependency gallery linking all 14 web scenes |
+| `web/rose_3d.html` | ~440 | Bloom — Rosa 3D | Zero-dep 3D Z-buffer Canvas + 1/4-res bloom port of `python/rose_3d.py` |
+| `web/cyber_page.html` | ~605 | Cyber Birthday Card — Cyber Rain | Zero-dep standalone port of `apps/cyber-page/` with UTF-8 `?data=` sharing |
 | `web/corazon_mariposas.html` | 1,038 | Corazón de Mariposas — Morpho Azul & Plata | Zero-dep Canvas 2D |
 | `web/sunflower.html` | 998 | Sunflower — Bloom | Zero-dep Canvas 2D |
 | `web/gatito.html` | 995 | Gatito Navideño — ASCII Lights | Zero-dep Canvas 2D |
@@ -50,6 +52,8 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 - `apps/cyber-page/package.json` — React 19 + TypeScript 5.9 + Vite 7 + Tailwind CSS 3 + Radix UI + Framer Motion (`src/pages/Home.tsx`, `src/sections/BirthdayCard.tsx`, `src/sections/CyberRain.tsx`, 53 UI primitives in `src/components/ui/`).
 
 ### Artifacts & Tooling Directories
+- `README.md` — Root documentation covering gallery preview, scene catalog, Python commands, MP4 export, and AIEF checks.
+- `pyrightconfig.json` — Configures portable `extraPaths: ["python"]` for Pyright/Pylance so `python/sunflower.py` resolves `from bloom import ...` cleanly without overriding `--system-site-packages`.
 - `.gitignore` — Excludes `.venv/`, `__pycache__/`, `*.mp4` (`rosa.mp4`), `node_modules/`, `dist/`, logs, IDE files.
 - `rosa.mp4` (`~158.7 MB`, gitignored) — Local MP4 render from `python/rose_3d.py`.
 - `.venv/` (gitignored) — Local Python 3.14 virtual environment.

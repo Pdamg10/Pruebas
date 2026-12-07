@@ -220,43 +220,6 @@
       color: var(--accent);
       font-weight: 600;
     }
-
-    .extras {
-      margin-top: 40px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 16px;
-    }
-
-    .extra-box {
-      background: rgba(14, 19, 34, 0.72);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 20px;
-    }
-
-    .extra-box h3 {
-      font-size: 0.96rem;
-      margin-bottom: 6px;
-    }
-
-    .extra-box p {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-
-    code {
-      display: inline-block;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.78rem;
-      color: var(--cyan);
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      padding: 4px 8px;
-      border-radius: 6px;
-      word-break: break-all;
-    }
   </style>
 </head>
 <body>
@@ -270,15 +233,51 @@
       </p>
 
       <nav class="filters" aria-label="Filtrar escenas">
-        <button class="filter-btn active" data-filter="all">Todas (12)</button>
+        <button class="filter-btn active" data-filter="all">Todas (14)</button>
         <button class="filter-btn" data-filter="corazones">Corazones (5)</button>
-        <button class="filter-btn" data-filter="botanica">Botánica (2)</button>
-        <button class="filter-btn" data-filter="ascii">ASCII &amp; Escenas (5)</button>
-        <button class="filter-btn" data-filter="python">Con versión Python (8)</button>
+        <button class="filter-btn" data-filter="botanica">Botánica (3)</button>
+        <button class="filter-btn" data-filter="ascii">ASCII &amp; Escenas (6)</button>
+        <button class="filter-btn" data-filter="python">Con versión Python (9)</button>
       </nav>
     </header>
 
     <section class="grid" id="gallery">
+      <a class="card" href="web/rose_3d.html" data-tags="botanica python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">🌹</span>
+            <div class="badges">
+              <span class="badge badge-three">3D Z-Buffer</span>
+              <span class="badge badge-py">rose_3d.py</span>
+            </div>
+          </div>
+          <h2>Bloom — Rosa 3D</h2>
+          <p>Rosa paramétrica de Paul Nylander en 3D con tallo, hojas con nervadura, hélice verde luminosa y bloom óptico.</p>
+        </div>
+        <div class="card-footer">
+          <span>Arrastrar · R · G · Espacio</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/cyber_page.html" data-tags="ascii">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">⚡</span>
+            <div class="badges">
+              <span class="badge badge-three">Interactiva</span>
+              <span class="badge badge-canvas">CyberRain</span>
+            </div>
+          </div>
+          <h2>Cyber Page — Tarjeta Editable</h2>
+          <p>Lluvia de caracteres en español personalizable con carta desplegable 3D y enlaces compartibles por URL.</p>
+        </div>
+        <div class="card-footer">
+          <span>Editar · Enviar URL</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
       <a class="card" href="web/sunflower.html" data-tags="botanica python">
         <div>
           <div class="card-top">
@@ -490,19 +489,6 @@
           <span class="open-hint">Abrir →</span>
         </div>
       </a>
-    </section>
-
-    <section class="extras" aria-label="Módulos adicionales">
-      <div class="extra-box">
-        <h3>🌹 Rosa 3D &amp; Exportador MP4 (Python)</h3>
-        <p>Motor 3D de ~80k partículas con Z-sort, bloom Gaussiano y exportación MP4 sin ventana.</p>
-        <code>.venv/bin/python python/rose_3d.py</code>
-      </div>
-      <div class="extra-box">
-        <h3>⚡ Cyber Page (React + Vite + Tailwind)</h3>
-        <p>Mini-app interactiva en <code>apps/cyber-page/</code> con BirthdayCard y CyberRain.</p>
-        <code>cd apps/cyber-page &amp;&amp; npm install &amp;&amp; npm run dev</code>
-      </div>
     </section>
   </main>
 

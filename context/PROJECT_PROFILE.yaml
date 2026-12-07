@@ -1,6 +1,6 @@
 name: love
 display_name: Love
-version: 2.0.0
+version: 2.1.0
 repository:
   remote_origin: https://github.com/Pdamg10/Pruebas.git
   default_branch: main
@@ -49,6 +49,8 @@ architecture:
       path: web
       entry: index.html
       files:
+        - web/rose_3d.html
+        - web/cyber_page.html
         - web/sunflower.html
         - web/carta.html
         - web/corazon.html
@@ -62,7 +64,7 @@ architecture:
         - web/Para_Ti.html
         - web/aleatorio.html
       stack: [HTML5, Canvas 2D, Vanilla JS, CSS, Three.js (3DKokoro.html)]
-      purpose: Root gallery (`index.html`) linking 12 standalone browser scenes.
+      purpose: Root gallery (`index.html`) linking 14 standalone browser scenes (including 3D Z-buffer Rose and standalone Cyber Page).
     - name: cyber-page-app
       path: apps/cyber-page
       stack: [React 19, TypeScript 5.9, Vite 7, Tailwind CSS 3, Radix UI, Framer Motion]

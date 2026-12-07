@@ -14,15 +14,16 @@
 | **Peces Koi** | `python/peces_koi.py` | `web/peces_koi.html` | ASCII Golden Koi growing from babies into Yin-Yang adults | `Click` pond ripples + light crumbs accelerating growth · `G` toggle underwater glow · `Space` pause · `R` reset to babies · `Esc` exit |
 | **Vela** | `python/vela.py` | `web/vela.html` | ASCII match lighting a trembling candle that falls and sparks a vectorized turbulent ASCII fire | `Mouse move` breeze tilting flame/fire · `Click` extra sparks/embers · `Space` pause · `R` replay from match · `Esc` exit |
 | **Kokoro (Para ti)** | `python/kokoro.py` | `web/kokoro.html` | Parametric heart of 45 arc-length-spaced pulsing `"I Love You"` nodes (`Matplotlib` desktop / `Canvas 2D` web) | Continuous loop (`Matplotlib` window / responsive browser canvas) |
-| **Rosa 3D** | `python/rose_3d.py` | *(Desktop / MP4 only)* | 3D Paul Nylander parametric rose (`~80k` particles: petals, curved stem, 2 veined leaves, green light helix) + 1/4-res Gaussian bloom | `Space` pause · `R` restart assembly · `Esc` exit · CLI `--save`, `--duration`, `--size`, `--headless` |
+| **Rosa 3D** | `python/rose_3d.py` | `web/rose_3d.html` | 3D Paul Nylander parametric rose (petals, curved stem + calyx, 2 veined leaves, green comet helix) + 1/4-res Gaussian bloom (`NumPy/OpenCV` desktop / `O(N)` Z-buffer Canvas web) | Drag orbit (web) · `Space` pause · `R` restart · `G` glow · `Esc` exit (desktop) · CLI `--save`, `--duration`, `--size`, `--headless` |
+| **Cyber Page** | *(React/Vite source in `apps/cyber-page/`)* | `web/cyber_page.html` | Spanish-alphabet `CyberRain` canvas + 3D unfolding editable `BirthdayCard` + shareable UTF-8 `?data=` URLs | Collapsible `Cyber Rain` panel · Edit/Save card · `Enviar` copies share URL · `Editar` returns to editor |
 | **3D Kokoro** | *(Web only)* | `web/3DKokoro.html` | 3D particle heart rendered in WebGL using Three.js | Browser WebGL interaction |
 | **Flor Animada** | *(Web only)* | `web/Flor.html` | Animated floral heart-tree composition | Browser canvas scene |
 | **Para Ti** | *(Web only)* | `web/Para_Ti.html` | Romantic interactive web greeting scene | Browser scene |
 | **Animación de Amor** | *(Web only)* | `web/aleatorio.html` | Randomized romantic animation scene | Browser scene |
 
 ## Gallery & Sub-Apps
-- **Web Gallery (`index.html`):** Zero-dependency root landing page with category filtering (`Todas`, `Corazones`, `Botánica`, `ASCII & Escenas`, `Con versión Python`) linking all 12 `web/*.html` scenes.
-- **Cyber Page (`apps/cyber-page/`):** Standalone React 19 + Vite 7 + Tailwind + shadcn/ui app (`BirthdayCard.tsx`, `CyberRain.tsx`) preserved from `Pdamg10/Pruebas` (renamed without spaces from `kokoro/cyber page/`).
+- **Web Gallery (`index.html`):** Zero-dependency root landing page with category filtering (`Todas (14)`, `Corazones`, `Botánica`, `ASCII & Escenas`, `Con versión Python`) linking all 14 `web/*.html` scenes directly (works locally and on GitHub Pages).
+- **Cyber Page (`web/cyber_page.html` + `apps/cyber-page/`):** Standalone zero-dependency browser version at `web/cyber_page.html` plus full React 19 + Vite 7 + Tailwind + shadcn/ui source in `apps/cyber-page/` (`BirthdayCard.tsx`, `CyberRain.tsx`).
 
 ## Shared Interaction & Experience Rules
 1. **Standardized Controls Contract:** Core PyQt6 & Canvas scenes support `Space` (pause/resume) and `R` (restart animation); PyQt6 scenes also bind `Esc` to exit.
