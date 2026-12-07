@@ -1,572 +1,665 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Love — Galería de Escenas Generativas</title>
-  <style>
-    :root {
-      --bg: #140407;
-      --surface: rgba(20, 6, 10, 0.72);
-      --surface-hover: rgba(40, 11, 19, 0.86);
-      --border: rgba(255, 200, 210, 0.13);
-      --border-hover: rgba(244, 114, 182, 0.52);
-      --text: #faf3f5;
-      --muted: #d2b4bd;
-      --accent: #f472b6;
-      --accent-soft: rgba(244, 114, 182, 0.16);
-      --cyan: #67e8f9;
-      --cyan-soft: rgba(103, 232, 249, 0.12);
-      --radius: 16px;
-    }
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Love — Galería de Escenas Generativas</title>
+        <style>
+            :root {
+                --bg: #140407;
+                --surface: rgba(20, 6, 10, 0.72);
+                --surface-hover: rgba(40, 11, 19, 0.86);
+                --border: rgba(255, 200, 210, 0.13);
+                --border-hover: rgba(244, 114, 182, 0.52);
+                --text: #faf3f5;
+                --muted: #d2b4bd;
+                --accent: #f472b6;
+                --accent-soft: rgba(244, 114, 182, 0.16);
+                --cyan: #67e8f9;
+                --cyan-soft: rgba(103, 232, 249, 0.12);
+                --radius: 16px;
+            }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
 
-    body {
-      min-height: 100vh;
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(at 76.06844454409664% 76.12139286149493%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
-        radial-gradient(at 41.010250352346944% 19.48753162673098%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
-        radial-gradient(at 60.355949098682785% 74.64769020408862%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
-        radial-gradient(at 71.48135259883807% 91.0722426097601%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
-        radial-gradient(at 38.2884458416644% 50.48802883068031%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
-        radial-gradient(at 8.531053308431302% 46.701726649832565%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
-        radial-gradient(at 56.037317097473974% 82.26505628792124%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
-        radial-gradient(at 62.38666955528303% 20.705059402817994%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
-        radial-gradient(at 98.80995933743102% 92.1957455089243%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
-        radial-gradient(at 72.54153486626436% 78.0422603883696%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
-        radial-gradient(at 20.785303134073985% 90.89791634648923%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%);
-      background-attachment: fixed;
-      color: var(--text);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
+            body {
+                min-height: 100vh;
+                background-color: var(--bg);
+                background-image:
+                    radial-gradient(
+                        at 76.06844454409664% 76.12139286149493%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 41.010250352346944% 19.48753162673098%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 60.355949098682785% 74.64769020408862%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 71.48135259883807% 91.0722426097601%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 38.2884458416644% 50.48802883068031%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 8.531053308431302% 46.701726649832565%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 56.037317097473974% 82.26505628792124%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 62.38666955528303% 20.705059402817994%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 98.80995933743102% 92.1957455089243%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 72.54153486626436% 78.0422603883696%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
+                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
+                    ),
+                    radial-gradient(
+                        at 20.785303134073985% 90.89791634648923%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
+                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                    );
+                background-attachment: fixed;
+                color: var(--text);
+                font-family:
+                    ui-sans-serif,
+                    system-ui,
+                    -apple-system,
+                    "Segoe UI",
+                    Roboto,
+                    sans-serif;
+                line-height: 1.5;
+                -webkit-font-smoothing: antialiased;
+            }
 
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 48px 24px 64px;
-    }
+            .container {
+                max-width: 1120px;
+                margin: 0 auto;
+                padding: 48px 24px 64px;
+            }
 
-    header {
-      text-align: center;
-      margin-bottom: 36px;
-    }
+            header {
+                text-align: center;
+                margin-bottom: 36px;
+            }
 
-    .eyebrow {
-      display: inline-block;
-      font-size: 0.75rem;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--accent);
-      background: var(--accent-soft);
-      border: 1px solid rgba(244, 114, 182, 0.25);
-      padding: 5px 12px;
-      border-radius: 999px;
-      margin-bottom: 14px;
-    }
+            .eyebrow {
+                display: inline-block;
+                font-size: 0.75rem;
+                letter-spacing: 0.14em;
+                text-transform: uppercase;
+                color: var(--accent);
+                background: var(--accent-soft);
+                border: 1px solid rgba(244, 114, 182, 0.25);
+                padding: 5px 12px;
+                border-radius: 999px;
+                margin-bottom: 14px;
+            }
 
-    h1 {
-      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
-      font-weight: 700;
-      letter-spacing: -0.025em;
-      margin-bottom: 10px;
-    }
+            h1 {
+                font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+                font-weight: 700;
+                letter-spacing: -0.025em;
+                margin-bottom: 10px;
+            }
 
-    .subtitle {
-      color: var(--muted);
-      max-width: 640px;
-      margin: 0 auto;
-      font-size: 0.98rem;
-    }
+            .subtitle {
+                color: var(--muted);
+                max-width: 640px;
+                margin: 0 auto;
+                font-size: 0.98rem;
+            }
 
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      margin: 28px 0 32px;
-    }
+            .filters {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 10px;
+                margin: 28px 0 32px;
+            }
 
-    .filter-btn {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      color: var(--muted);
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 0.86rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
-    }
+            .filter-btn {
+                appearance: none;
+                border: 1px solid var(--border);
+                background: var(--surface);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                color: var(--muted);
+                padding: 8px 16px;
+                border-radius: 999px;
+                font-size: 0.86rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition:
+                    background 0.18s ease,
+                    color 0.18s ease,
+                    border-color 0.18s ease;
+            }
 
-    .filter-btn:hover {
-      color: var(--text);
-      border-color: rgba(255, 255, 255, 0.2);
-    }
+            .filter-btn:hover {
+                color: var(--text);
+                border-color: rgba(255, 255, 255, 0.2);
+            }
 
-    .filter-btn.active {
-      background: var(--accent-soft);
-      color: var(--text);
-      border-color: rgba(244, 114, 182, 0.5);
-    }
+            .filter-btn.active {
+                background: var(--accent-soft);
+                color: var(--text);
+                border-color: rgba(244, 114, 182, 0.5);
+            }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 18px;
-    }
+            .grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+                gap: 18px;
+            }
 
-    .card {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      text-decoration: none;
-      color: inherit;
-      background: var(--surface);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
-    }
+            .card {
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                text-decoration: none;
+                color: inherit;
+                background: var(--surface);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 20px;
+                transition:
+                    transform 0.18s ease,
+                    background 0.18s ease,
+                    border-color 0.18s ease;
+            }
 
-    .card:hover {
-      transform: translateY(-3px);
-      background: var(--surface-hover);
-      border-color: var(--border-hover);
-    }
+            .card:hover {
+                transform: translateY(-3px);
+                background: var(--surface-hover);
+                border-color: var(--border-hover);
+            }
 
-    .card.hidden {
-      display: none;
-    }
+            .card.hidden {
+                display: none;
+            }
 
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
+            .card-top {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                margin-bottom: 12px;
+            }
 
-    .card-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      display: grid;
-      place-items: center;
-      font-size: 1.15rem;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-      flex-shrink: 0;
-    }
+            .card-icon {
+                width: 38px;
+                height: 38px;
+                border-radius: 10px;
+                display: grid;
+                place-items: center;
+                font-size: 1.15rem;
+                background: rgba(255, 255, 255, 0.04);
+                border: 1px solid var(--border);
+                flex-shrink: 0;
+            }
 
-    .badges {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 6px;
-    }
+            .badges {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: 6px;
+            }
 
-    .badge {
-      font-size: 0.72rem;
-      font-weight: 500;
-      padding: 3px 9px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      white-space: nowrap;
-    }
+            .badge {
+                font-size: 0.72rem;
+                font-weight: 500;
+                padding: 3px 9px;
+                border-radius: 999px;
+                border: 1px solid transparent;
+                white-space: nowrap;
+            }
 
-    .badge-canvas {
-      color: var(--cyan);
-      background: var(--cyan-soft);
-      border-color: rgba(103, 232, 249, 0.2);
-    }
+            .badge-canvas {
+                color: var(--cyan);
+                background: var(--cyan-soft);
+                border-color: rgba(103, 232, 249, 0.2);
+            }
 
-    .badge-three {
-      color: var(--accent);
-      background: var(--accent-soft);
-      border-color: rgba(244, 114, 182, 0.24);
-    }
+            .badge-three {
+                color: var(--accent);
+                background: var(--accent-soft);
+                border-color: rgba(244, 114, 182, 0.24);
+            }
 
-    .card h2 {
-      font-size: 1.08rem;
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
+            .card h2 {
+                font-size: 1.08rem;
+                font-weight: 600;
+                margin-bottom: 6px;
+            }
 
-    .card p {
-      color: var(--muted);
-      font-size: 0.88rem;
-      margin-bottom: 16px;
-    }
+            .card p {
+                color: var(--muted);
+                font-size: 0.88rem;
+                margin-bottom: 16px;
+            }
 
-    .card-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
+            .card-footer {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding-top: 12px;
+                border-top: 1px solid var(--border);
+                font-size: 0.78rem;
+                color: var(--muted);
+            }
 
-    .open-hint {
-      color: var(--accent);
-      font-weight: 600;
-    }
-  </style>
-</head>
-<body>
-  <main class="container">
-    <header>
-      <span class="eyebrow">Love · Creative Coding Gallery</span>
-      <h1>Escenas Generativas &amp; Arte Visual</h1>
-      <p class="subtitle">
-        Colección de animaciones interactivas, arte generativo y escenas visuales para navegador,
-        listas para explorar y descargar.
-      </p>
+            .open-hint {
+                color: var(--accent);
+                font-weight: 600;
+            }
+        </style>
+    </head>
+    <body>
+        <main class="container">
+            <header>
+                <span class="eyebrow">Love · Creative Coding Gallery</span>
+                <h1>Escenas Generativas &amp; Arte Visual</h1>
+                <p class="subtitle">
+                    Colección de animaciones interactivas, arte generativo y escenas visuales para navegador, listas
+                    para explorar y descargar.
+                </p>
 
-      <nav class="filters" aria-label="Filtrar escenas">
-        <button class="filter-btn active" data-filter="all">Todas (14)</button>
-        <button class="filter-btn" data-filter="corazones">Corazones (5)</button>
-        <button class="filter-btn" data-filter="botanica">Botánica (3)</button>
-        <button class="filter-btn" data-filter="ascii">ASCII &amp; Escenas (6)</button>
-      </nav>
-    </header>
+                <nav class="filters" aria-label="Filtrar escenas">
+                    <button class="filter-btn active" data-filter="all">Todas (14)</button>
+                    <button class="filter-btn" data-filter="corazones">Corazones (5)</button>
+                    <button class="filter-btn" data-filter="botanica">Botánica (3)</button>
+                    <button class="filter-btn" data-filter="ascii">ASCII &amp; Escenas (6)</button>
+                </nav>
+            </header>
 
-    <section class="grid" id="gallery">
-      <a class="card" href="web/rose_3d.html" data-tags="botanica python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">🌹</span>
-            <div class="badges">
-              <span class="badge badge-three">3D Z-Buffer</span>
-            </div>
-          </div>
-          <h2>Bloom — Rosa 3D</h2>
-          <p>Rosa paramétrica de Paul Nylander en 3D con tallo, hojas con nervadura, hélice verde luminosa y bloom óptico.</p>
-        </div>
-        <div class="card-footer">
-          <span>Arrastrar · R · G · Espacio</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+            <section class="grid" id="gallery">
+                <a class="card" href="web/rose_3d.html" data-tags="botanica python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🌹</span>
+                            <div class="badges">
+                                <span class="badge badge-three">3D Z-Buffer</span>
+                            </div>
+                        </div>
+                        <h2>Bloom — Rosa 3D</h2>
+                        <p>
+                            Rosa paramétrica de Paul Nylander en 3D con tallo, hojas con nervadura, hélice verde
+                            luminosa y bloom óptico.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Arrastrar · R · G · Espacio</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/cyber_page.html" data-tags="ascii">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">⚡</span>
-            <div class="badges">
-              <span class="badge badge-three">Interactiva</span>
-              <span class="badge badge-canvas">CyberRain</span>
-            </div>
-          </div>
-          <h2>Cyber Page — Tarjeta Editable</h2>
-          <p>Lluvia de caracteres en español personalizable con carta desplegable 3D y enlaces compartibles por URL.</p>
-        </div>
-        <div class="card-footer">
-          <span>Editar · Enviar URL</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/cyber_page.html" data-tags="ascii">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">⚡</span>
+                            <div class="badges">
+                                <span class="badge badge-three">Interactiva</span>
+                                <span class="badge badge-canvas">CyberRain</span>
+                            </div>
+                        </div>
+                        <h2>Cyber Page — Tarjeta Editable</h2>
+                        <p>
+                            Lluvia de caracteres en español personalizable con carta desplegable 3D y enlaces
+                            compartibles por URL.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Editar · Enviar URL</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/sunflower.html" data-tags="botanica python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">🌻</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Sunflower — Bloom</h2>
-          <p>Girasol botánico con filotaxis en ángulo áureo (137.5°), 34 pétalos, 1,400 semillas y bloom óptico.</p>
-        </div>
-        <div class="card-footer">
-          <span>Click / R · Espacio</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/sunflower.html" data-tags="botanica python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🌻</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Sunflower — Bloom</h2>
+                        <p>
+                            Girasol botánico con filotaxis en ángulo áureo (137.5°), 34 pétalos, 1,400 semillas y bloom
+                            óptico.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Click / R · Espacio</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/corazon_mariposas.html" data-tags="corazones python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">🦋</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Corazón de Mariposas</h2>
-          <p>Mariposas Morpho azules volando desde los 4 bordes para formar un corazón luminoso con destellos plateados.</p>
-        </div>
-        <div class="card-footer">
-          <span>Click · Z zoom · G glow</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/corazon_mariposas.html" data-tags="corazones python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🦋</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Corazón de Mariposas</h2>
+                        <p>
+                            Mariposas Morpho azules volando desde los 4 bordes para formar un corazón luminoso con
+                            destellos plateados.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Click · Z zoom · G glow</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/corazon.html" data-tags="corazones python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">❤️</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Love Heart — 64 Idiomas</h2>
-          <p>Corazón paramétrico empaquetado sin colisiones con "Te amo" en 64 idiomas y balanceo anti-repetición.</p>
-        </div>
-        <div class="card-footer">
-          <span>Click chispas · R · Espacio</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/corazon.html" data-tags="corazones python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">❤️</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Love Heart — 64 Idiomas</h2>
+                        <p>
+                            Corazón paramétrico empaquetado sin colisiones con "Te amo" en 64 idiomas y balanceo
+                            anti-repetición.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Click chispas · R · Espacio</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/carta.html" data-tags="ascii python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">💌</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Carta — Sobre a Rosa ASCII</h2>
-          <p>Sobre ASCII con sello de corazón que se abre y florece en una rosa roja luminosa.</p>
-        </div>
-        <div class="card-footer">
-          <span>Click chispas · R · Espacio</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/carta.html" data-tags="ascii python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">💌</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Carta — Sobre a Rosa ASCII</h2>
+                        <p>Sobre ASCII con sello de corazón que se abre y florece en una rosa roja luminosa.</p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Click chispas · R · Espacio</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/peces_koi.html" data-tags="ascii python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">🐟</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Golden Koi — The Endless Flow</h2>
-          <p>Peces Koi ASCII que crecen de bebés a adultos Yin-Yang con ondas y miguitas de luz interactivas.</p>
-        </div>
-        <div class="card-footer">
-          <span>Click ondas · G glow · R</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/peces_koi.html" data-tags="ascii python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🐟</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Golden Koi — The Endless Flow</h2>
+                        <p>
+                            Peces Koi ASCII que crecen de bebés a adultos Yin-Yang con ondas y miguitas de luz
+                            interactivas.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Click ondas · G glow · R</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/gatito.html" data-tags="ascii python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">🐱</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Gatito Navideño — ASCII Lights</h2>
-          <p>Escena ASCII nevada donde los ojos y la cabeza del gatito siguen suavemente el cursor.</p>
-        </div>
-        <div class="card-footer">
-          <span>Mouse · Click corazones · R</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/gatito.html" data-tags="ascii python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🐱</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Gatito Navideño — ASCII Lights</h2>
+                        <p>Escena ASCII nevada donde los ojos y la cabeza del gatito siguen suavemente el cursor.</p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Mouse · Click corazones · R</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/vela.html" data-tags="ascii python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">🕯️</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Vela — Incendio ASCII</h2>
-          <p>Fósforo que enciende una vela temblorosa que cae y desata fuego turbulento sensible a la brisa del mouse.</p>
-        </div>
-        <div class="card-footer">
-          <span>Mouse brisa · Click brasas · R</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/vela.html" data-tags="ascii python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🕯️</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Vela — Incendio ASCII</h2>
+                        <p>
+                            Fósforo que enciende una vela temblorosa que cae y desata fuego turbulento sensible a la
+                            brisa del mouse.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Mouse brisa · Click brasas · R</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/kokoro.html" data-tags="corazones python">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">💗</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Kokoro — Para ti</h2>
-          <p>Corazón paramétrico de 45 nodos pulsantes con texto "I Love You" distribuido por longitud de arco.</p>
-        </div>
-        <div class="card-footer">
-          <span>Animación continua</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/kokoro.html" data-tags="corazones python">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">💗</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Corazón — Para ti</h2>
+                        <p>
+                            Corazón paramétrico de 45 nodos pulsantes con texto "I Love You" distribuido por longitud de
+                            arco.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Animación continua</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/corazon_3d.html" data-tags="corazones">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">💎</span>
-            <div class="badges">
-              <span class="badge badge-three">3D Canvas</span>
-            </div>
-          </div>
-          <h2>Corazón 3D — Diamante &amp; Partículas</h2>
-          <p>Corazón diamante 3D facetado rodeado de partículas luminosas y corazoncitos flotantes interactivos.</p>
-        </div>
-        <div class="card-footer">
-          <span>Arrastrar · R · Espacio</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/corazon_3d.html" data-tags="corazones">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">💎</span>
+                            <div class="badges">
+                                <span class="badge badge-three">3D Canvas</span>
+                            </div>
+                        </div>
+                        <h2>Corazón 3D — Diamante &amp; Partículas</h2>
+                        <p>
+                            Corazón diamante 3D facetado rodeado de partículas luminosas y corazoncitos flotantes
+                            interactivos.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Arrastrar · R · Espacio</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/Flor.html" data-tags="botanica">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">🌸</span>
-            <div class="badges">
-              <span class="badge badge-canvas">Canvas 2D</span>
-            </div>
-          </div>
-          <h2>Flor Animada — Crecimiento Botánico</h2>
-          <p>Flor creciendo paso a paso desde la semilla: tallo curvo, hojas con nervadura, pétalos en capas, polen y mariposas.</p>
-        </div>
-        <div class="card-footer">
-          <span>Click polen · R · Espacio</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/Flor.html" data-tags="botanica">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🌸</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">Canvas 2D</span>
+                            </div>
+                        </div>
+                        <h2>Flor Animada — Crecimiento Botánico</h2>
+                        <p>
+                            Flor creciendo paso a paso desde la semilla: tallo curvo, hojas con nervadura, pétalos en
+                            capas, polen y mariposas.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Click polen · R · Espacio</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/Para_Ti.html" data-tags="corazones">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">🎀</span>
-            <div class="badges">
-              <span class="badge badge-canvas">HTML5 / JS</span>
-            </div>
-          </div>
-          <h2>Para Ti</h2>
-          <p>Escena romántica interactiva para navegador con tipografía dedicada.</p>
-        </div>
-        <div class="card-footer">
-          <span>Escena web</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
+                <a class="card" href="web/Para_Ti.html" data-tags="corazones">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🎀</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">HTML5 / JS</span>
+                            </div>
+                        </div>
+                        <h2>Para Ti</h2>
+                        <p>Escena romántica interactiva para navegador con tipografía dedicada.</p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Escena web</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
 
-      <a class="card" href="web/aleatorio.html" data-tags="ascii">
-        <div>
-          <div class="card-top">
-            <span class="card-icon">💫</span>
-            <div class="badges">
-              <span class="badge badge-canvas">HTML5 / JS</span>
-            </div>
-          </div>
-          <h2>Animación de Amor</h2>
-          <p>Animación generativa aleatoria de detalles románticos en pantalla completa.</p>
-        </div>
-        <div class="card-footer">
-          <span>Escena web</span>
-          <span class="open-hint">Abrir →</span>
-        </div>
-      </a>
-    </section>
-  </main>
+                <a class="card" href="web/aleatorio.html" data-tags="ascii">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">💫</span>
+                            <div class="badges">
+                                <span class="badge badge-canvas">HTML5 / JS</span>
+                            </div>
+                        </div>
+                        <h2>Animación de Amor</h2>
+                        <p>Animación generativa aleatoria de detalles románticos en pantalla completa.</p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Escena web</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
+            </section>
+        </main>
 
-  <script>
-    (() => {
-      const STORAGE_KEY = 'love_gallery_state';
-      const buttons = document.querySelectorAll('.filter-btn');
-      const cards = document.querySelectorAll('.card');
-      let activeFilter = 'all';
-      let saveScheduled = false;
+        <script>
+            (() => {
+                const STORAGE_KEY = "love_gallery_state";
+                const buttons = document.querySelectorAll(".filter-btn");
+                const cards = document.querySelectorAll(".card");
+                let activeFilter = "all";
+                let saveScheduled = false;
 
-      if ('scrollRestoration' in history) {
-        history.scrollRestoration = 'manual';
-      }
+                if ("scrollRestoration" in history) {
+                    history.scrollRestoration = "manual";
+                }
 
-      function saveState() {
-        try {
-          sessionStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({ scrollY: window.scrollY || window.pageYOffset || 0, filter: activeFilter })
-          );
-        } catch {
-          // Ignorar si sessionStorage está restringido
-        }
-      }
+                function saveState() {
+                    try {
+                        sessionStorage.setItem(
+                            STORAGE_KEY,
+                            JSON.stringify({
+                                scrollY: window.scrollY || window.pageYOffset || 0,
+                                filter: activeFilter,
+                            }),
+                        );
+                    } catch {
+                        // Ignorar si sessionStorage está restringido
+                    }
+                }
 
-      function applyFilter(filter) {
-        const valid = Array.from(buttons).some((b) => b.dataset.filter === filter);
-        activeFilter = valid ? filter : 'all';
-        buttons.forEach((b) => b.classList.toggle('active', b.dataset.filter === activeFilter));
-        cards.forEach((card) => {
-          const tags = (card.dataset.tags || '').split(' ');
-          const match = activeFilter === 'all' || tags.includes(activeFilter);
-          card.classList.toggle('hidden', !match);
-        });
-      }
+                function applyFilter(filter) {
+                    const valid = Array.from(buttons).some(b => b.dataset.filter === filter);
+                    activeFilter = valid ? filter : "all";
+                    buttons.forEach(b => b.classList.toggle("active", b.dataset.filter === activeFilter));
+                    cards.forEach(card => {
+                        const tags = (card.dataset.tags || "").split(" ");
+                        const match = activeFilter === "all" || tags.includes(activeFilter);
+                        card.classList.toggle("hidden", !match);
+                    });
+                }
 
-      function restoreState() {
-        let saved = null;
-        try {
-          const raw = sessionStorage.getItem(STORAGE_KEY);
-          if (raw) saved = JSON.parse(raw);
-        } catch {
-          saved = null;
-        }
-        if (!saved) return;
-        if (saved.filter) {
-          applyFilter(saved.filter);
-        }
-        if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
-          const targetY = saved.scrollY;
-          window.scrollTo(0, targetY);
-          requestAnimationFrame(() => window.scrollTo(0, targetY));
-        }
-      }
+                function restoreState() {
+                    let saved = null;
+                    try {
+                        const raw = sessionStorage.getItem(STORAGE_KEY);
+                        if (raw) saved = JSON.parse(raw);
+                    } catch {
+                        saved = null;
+                    }
+                    if (!saved) return;
+                    if (saved.filter) {
+                        applyFilter(saved.filter);
+                    }
+                    if (typeof saved.scrollY === "number" && saved.scrollY > 0) {
+                        const targetY = saved.scrollY;
+                        window.scrollTo(0, targetY);
+                        requestAnimationFrame(() => window.scrollTo(0, targetY));
+                    }
+                }
 
-      buttons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          applyFilter(btn.dataset.filter);
-          saveState();
-        });
-      });
+                buttons.forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        applyFilter(btn.dataset.filter);
+                        saveState();
+                    });
+                });
 
-      cards.forEach((card) => {
-        card.addEventListener('click', () => saveState());
-      });
+                cards.forEach(card => {
+                    card.addEventListener("click", () => saveState());
+                });
 
-      window.addEventListener('scroll', () => {
-        if (saveScheduled) return;
-        saveScheduled = true;
-        requestAnimationFrame(() => {
-          saveScheduled = false;
-          saveState();
-        });
-      }, { passive: true });
+                window.addEventListener(
+                    "scroll",
+                    () => {
+                        if (saveScheduled) return;
+                        saveScheduled = true;
+                        requestAnimationFrame(() => {
+                            saveScheduled = false;
+                            saveState();
+                        });
+                    },
+                    { passive: true },
+                );
 
-      window.addEventListener('pagehide', saveState);
-      window.addEventListener('beforeunload', saveState);
-      window.addEventListener('pageshow', restoreState);
+                window.addEventListener("pagehide", saveState);
+                window.addEventListener("beforeunload", saveState);
+                window.addEventListener("pageshow", restoreState);
 
-      restoreState();
-    })();
-  </script>
-</body>
+                restoreState();
+            })();
+        </script>
+    </body>
 </html>
