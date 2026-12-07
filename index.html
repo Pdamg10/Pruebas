@@ -6,19 +6,19 @@
   <title>Love — Galería de Escenas Generativas</title>
   <style>
     :root {
-      --bg: #070911;
-      --surface: #0e1322;
-      --surface-hover: #141b30;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-hover: rgba(244, 114, 182, 0.42);
-      --text: #f3f5fa;
-      --muted: #98a2bc;
+      --bg: #140407;
+      --surface: rgba(20, 6, 10, 0.72);
+      --surface-hover: rgba(40, 11, 19, 0.86);
+      --border: rgba(255, 200, 210, 0.13);
+      --border-hover: rgba(244, 114, 182, 0.52);
+      --text: #faf3f5;
+      --muted: #d2b4bd;
       --accent: #f472b6;
-      --accent-soft: rgba(244, 114, 182, 0.14);
+      --accent-soft: rgba(244, 114, 182, 0.16);
       --cyan: #67e8f9;
       --cyan-soft: rgba(103, 232, 249, 0.12);
       --gold: #fbbf24;
-      --gold-soft: rgba(251, 191, 36, 0.12);
+      --gold-soft: rgba(251, 191, 36, 0.13);
       --radius: 16px;
     }
 
@@ -30,10 +30,20 @@
 
     body {
       min-height: 100vh;
-      background:
-        radial-gradient(900px 520px at 15% -10%, rgba(244, 114, 182, 0.12), transparent 60%),
-        radial-gradient(800px 480px at 88% 0%, rgba(103, 232, 249, 0.09), transparent 58%),
-        var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(at 76.06844454409664% 76.12139286149493%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
+        radial-gradient(at 41.010250352346944% 19.48753162673098%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
+        radial-gradient(at 60.355949098682785% 74.64769020408862%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
+        radial-gradient(at 71.48135259883807% 91.0722426097601%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
+        radial-gradient(at 38.2884458416644% 50.48802883068031%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
+        radial-gradient(at 8.531053308431302% 46.701726649832565%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
+        radial-gradient(at 56.037317097473974% 82.26505628792124%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
+        radial-gradient(at 62.38666955528303% 20.705059402817994%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
+        radial-gradient(at 98.80995933743102% 92.1957455089243%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%),
+        radial-gradient(at 72.54153486626436% 78.0422603883696%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%, hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%),
+        radial-gradient(at 20.785303134073985% 90.89791634648923%, hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%, hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%);
+      background-attachment: fixed;
       color: var(--text);
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       line-height: 1.5;
@@ -90,6 +100,8 @@
       appearance: none;
       border: 1px solid var(--border);
       background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       color: var(--muted);
       padding: 8px 16px;
       border-radius: 999px;
@@ -123,6 +135,8 @@
       text-decoration: none;
       color: inherit;
       background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 20px;
@@ -237,7 +251,6 @@
         <button class="filter-btn" data-filter="corazones">Corazones (5)</button>
         <button class="filter-btn" data-filter="botanica">Botánica (3)</button>
         <button class="filter-btn" data-filter="ascii">ASCII &amp; Escenas (6)</button>
-        <button class="filter-btn" data-filter="python">Con versión Python (9)</button>
       </nav>
     </header>
 
@@ -422,19 +435,19 @@
         </div>
       </a>
 
-      <a class="card" href="web/3DKokoro.html" data-tags="corazones">
+      <a class="card" href="web/corazon_3d.html" data-tags="corazones">
         <div>
           <div class="card-top">
-            <span class="card-icon">✨</span>
+            <span class="card-icon">💎</span>
             <div class="badges">
-              <span class="badge badge-three">Three.js 3D</span>
+              <span class="badge badge-three">3D Canvas</span>
             </div>
           </div>
-          <h2>3D Kokoro — Partículas</h2>
-          <p>Corazón tridimensional de partículas renderizado en tiempo real con Three.js.</p>
+          <h2>Corazón 3D — Diamante &amp; Partículas</h2>
+          <p>Corazón diamante 3D facetado rodeado de partículas luminosas y corazoncitos flotantes interactivos.</p>
         </div>
         <div class="card-footer">
-          <span>WebGL 3D</span>
+          <span>Arrastrar · R · Espacio</span>
           <span class="open-hint">Abrir →</span>
         </div>
       </a>
@@ -447,11 +460,11 @@
               <span class="badge badge-canvas">Canvas 2D</span>
             </div>
           </div>
-          <h2>Flor Animada — Árbol de Corazón</h2>
-          <p>Composición floral animada que forma un árbol de corazón.</p>
+          <h2>Flor Animada — Crecimiento Botánico</h2>
+          <p>Flor creciendo paso a paso desde la semilla: tallo curvo, hojas con nervadura, pétalos en capas, polen y mariposas.</p>
         </div>
         <div class="card-footer">
-          <span>Escena web</span>
+          <span>Click polen · R · Espacio</span>
           <span class="open-hint">Abrir →</span>
         </div>
       </a>
@@ -493,21 +506,84 @@
   </main>
 
   <script>
-    const buttons = document.querySelectorAll('.filter-btn');
-    const cards = document.querySelectorAll('.card');
+    (() => {
+      const STORAGE_KEY = 'love_gallery_state';
+      const buttons = document.querySelectorAll('.filter-btn');
+      const cards = document.querySelectorAll('.card');
+      let activeFilter = 'all';
+      let saveScheduled = false;
 
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        buttons.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const filter = btn.dataset.filter;
+      if ('scrollRestoration' in history) {
+        history.scrollRestoration = 'manual';
+      }
+
+      function saveState() {
+        try {
+          sessionStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ scrollY: window.scrollY || window.pageYOffset || 0, filter: activeFilter })
+          );
+        } catch {
+          // Ignorar si sessionStorage está restringido
+        }
+      }
+
+      function applyFilter(filter) {
+        const valid = Array.from(buttons).some((b) => b.dataset.filter === filter);
+        activeFilter = valid ? filter : 'all';
+        buttons.forEach((b) => b.classList.toggle('active', b.dataset.filter === activeFilter));
         cards.forEach((card) => {
           const tags = (card.dataset.tags || '').split(' ');
-          const match = filter === 'all' || tags.includes(filter);
+          const match = activeFilter === 'all' || tags.includes(activeFilter);
           card.classList.toggle('hidden', !match);
         });
+      }
+
+      function restoreState() {
+        let saved = null;
+        try {
+          const raw = sessionStorage.getItem(STORAGE_KEY);
+          if (raw) saved = JSON.parse(raw);
+        } catch {
+          saved = null;
+        }
+        if (!saved) return;
+        if (saved.filter) {
+          applyFilter(saved.filter);
+        }
+        if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
+          const targetY = saved.scrollY;
+          window.scrollTo(0, targetY);
+          requestAnimationFrame(() => window.scrollTo(0, targetY));
+        }
+      }
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyFilter(btn.dataset.filter);
+          saveState();
+        });
       });
-    });
+
+      cards.forEach((card) => {
+        card.addEventListener('click', () => saveState());
+      });
+
+      window.addEventListener('scroll', () => {
+        if (saveScheduled) return;
+        saveScheduled = true;
+        requestAnimationFrame(() => {
+          saveScheduled = false;
+          saveState();
+        });
+      }, { passive: true });
+
+      window.addEventListener('pagehide', saveState);
+      window.addEventListener('beforeunload', saveState);
+      window.addEventListener('pageshow', restoreState);
+
+      restoreState();
+    })();
   </script>
 </body>
 </html>

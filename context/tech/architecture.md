@@ -9,6 +9,7 @@ Love/
 ├── README.md                         ← Repository overview, catalog, and usage guide
 ├── index.html                        ← Root zero-dependency web gallery linking all 14 web scenes
 ├── python/
+│   ├── love_core.py                  ← Shared Python core (math/easing, heart geo, import_cv2_safe, run_scene_app)
 │   ├── bloom.py                      ← Reusable botanical rendering & multi-scale optical glow engine
 │   ├── sunflower.py                  ← Declarative consumer of bloom.py (`scene`, `glow`)
 │   ├── {carta,corazon,corazon_mariposas,gatito,peces_koi,vela}.py
@@ -16,11 +17,14 @@ Love/
 │   ├── rose_3d.py                    ← 3D particle engine (NumPy + OpenCV) + PyQt6 viewer + MP4 export
 │   └── kokoro.py                     ← Matplotlib parametric heart animation (merged from Pruebas)
 ├── web/
+│   ├── shared/
+│   │   ├── scene-ui.css              ← Shared floating "← Galería" & .controls dashboard styles
+│   │   └── scene-ui.js               ← LoveSceneUI dashboard builder + LoveMath helpers
 │   ├── {rose_3d,sunflower,carta,corazon,corazon_mariposas,gatito,peces_koi,vela,kokoro}.html
 │   │                                 ← Zero-dependency single-file HTML5 Canvas scenes (Python parity)
 │   ├── cyber_page.html               ← Zero-dependency standalone browser port of apps/cyber-page/
-│   └── {3DKokoro,Flor,Para_Ti,aleatorio}.html
-│                                     ← Additional browser scenes (Canvas / Three.js) from Pruebas
+│   └── {corazon_3d,Flor,Para_Ti,aleatorio}.html
+│                                     ← Additional browser scenes (Canvas 2D / HTML5) from Pruebas
 ├── apps/
 │   └── cyber-page/                   ← React 19 + TypeScript + Vite 7 + Tailwind + Radix UI app
 ├── scripts/aief.py                   ← Python-native AIEF L3 doctor & reference validator
@@ -60,6 +64,6 @@ Love/
 
 ## Architectural Risks & Boundaries
 - **GitHub 100 MB file limit:** `rosa.mp4` (`~151 MB`) MUST remain excluded via `.gitignore` (it is regenerable with `python/rose_3d.py`).
-- **Code duplication across desktop scenes:** Easing helpers and `LOVE_SNAPSHOT` boilerplate are intentionally duplicated across standalone `python/*.py` scripts so each scene stays runnable independently.
+- **Shared modules discipline:** Reusable Python math/Qt/cv2 helpers belong in `python/love_core.py`, and shared web navigation/dashboard UI belongs in `web/shared/scene-ui.css` + `web/shared/scene-ui.js` — avoid copy-pasting boilerplate into new scenes.
 - **Buffer lifetime with `QImage`:** Wrapping NumPy/bytes memory in `QImage` requires holding a reference to the backing buffer during `QPainter.drawImage` or calling `.copy()`.
 - **Dual-target drift:** Updating visual tuning or controls in a `python/*.py` file without updating its paired `web/*.html` file (or vice versa) causes parity drift; track intentional divergences in `context/business/domain-model.md`.

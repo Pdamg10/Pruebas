@@ -16,17 +16,17 @@
 | **Kokoro (Para ti)** | `python/kokoro.py` | `web/kokoro.html` | Parametric heart of 45 arc-length-spaced pulsing `"I Love You"` nodes (`Matplotlib` desktop / `Canvas 2D` web) | Continuous loop (`Matplotlib` window / responsive browser canvas) |
 | **Rosa 3D** | `python/rose_3d.py` | `web/rose_3d.html` | 3D Paul Nylander parametric rose (petals, curved stem + calyx, 2 veined leaves, green comet helix) + 1/4-res Gaussian bloom (`NumPy/OpenCV` desktop / `O(N)` Z-buffer Canvas web) | Drag orbit (web) · `Space` pause · `R` restart · `G` glow · `Esc` exit (desktop) · CLI `--save`, `--duration`, `--size`, `--headless` |
 | **Cyber Page** | *(React/Vite source in `apps/cyber-page/`)* | `web/cyber_page.html` | Spanish-alphabet `CyberRain` canvas + 3D unfolding editable `BirthdayCard` + shareable UTF-8 `?data=` URLs | Collapsible `Cyber Rain` panel · Edit/Save card · `Enviar` copies share URL · `Editar` returns to editor |
-| **3D Kokoro** | *(Web only)* | `web/3DKokoro.html` | 3D particle heart rendered in WebGL using Three.js | Browser WebGL interaction |
-| **Flor Animada** | *(Web only)* | `web/Flor.html` | Animated floral heart-tree composition | Browser canvas scene |
+| **Corazón 3D** | *(Web only)* | `web/corazon_3d.html` | Zero-dependency 3D faceted diamond heart with Phong flat-shading, 3D heart-contour particles, starfield & floating hearts (replaces broken Skypack Three.js `3DKokoro`) | Drag orbit · `Space` pause · `R` reset angle |
+| **Flor Animada** | *(Web only)* | `web/Flor.html` | Multi-stage growing botanical flower on Canvas 2D (seed → curved stem → 4 veined leaves → calyx/bud → 3 layered petal rings → golden stamens, pollen & animated butterflies) | `Click` pollen burst · `Space` pause · `R` replant |
 | **Para Ti** | *(Web only)* | `web/Para_Ti.html` | Romantic interactive web greeting scene | Browser scene |
 | **Animación de Amor** | *(Web only)* | `web/aleatorio.html` | Randomized romantic animation scene | Browser scene |
 
 ## Gallery & Sub-Apps
-- **Web Gallery (`index.html`):** Zero-dependency root landing page with category filtering (`Todas (14)`, `Corazones`, `Botánica`, `ASCII & Escenas`, `Con versión Python`) linking all 14 `web/*.html` scenes directly (works locally and on GitHub Pages).
+- **Web Gallery (`index.html`) & Shared Dashboard (`web/shared/scene-ui.css`, `web/shared/scene-ui.js`):** Zero-dependency root landing page with category filtering (`Todas (14)`, `Corazones`, `Botánica`, `ASCII & Escenas`) linking all 14 `web/*.html` scenes; every scene reuses the shared top bar (`← Galería` + self-contained offline `Descargar` button), floating `.controls` dashboard, and `LoveMath` helpers.
 - **Cyber Page (`web/cyber_page.html` + `apps/cyber-page/`):** Standalone zero-dependency browser version at `web/cyber_page.html` plus full React 19 + Vite 7 + Tailwind + shadcn/ui source in `apps/cyber-page/` (`BirthdayCard.tsx`, `CyberRain.tsx`).
 
 ## Shared Interaction & Experience Rules
 1. **Standardized Controls Contract:** Core PyQt6 & Canvas scenes support `Space` (pause/resume) and `R` (restart animation); PyQt6 scenes also bind `Esc` to exit.
-2. **Self-Contained Web Portability:** `index.html` and the 8 core Canvas scenes in `web/` have zero external dependencies; scenes inherited from `Pruebas` (`web/3DKokoro.html`, `web/Flor.html`, `web/Para_Ti.html`, `web/aleatorio.html`) may reference CDN fonts or Three.js.
+2. **Self-Contained Web Portability & Navigation State:** `index.html` (with crimson velvet mesh background and `sessionStorage` scroll + filter restoration on both `← Galería` and browser Back) and core Canvas scenes in `web/` have zero external JS dependencies; legacy scenes (`web/Para_Ti.html`, `web/aleatorio.html`) only reference optional Google Fonts.
 3. **Deterministic Visual Verification:** Core PyQt6 desktop scenes expose headless render hooks (`LOVE_SNAPSHOT=<t>:<path.png>`, `BLOOM_EXPORT_FRAMES`, or `python/rose_3d.py --headless`).
 4. **Generated Media Artifacts:** Video exports such as `rosa.mp4` (`~151 MB`) are ignored by Git (exceeds GitHub's 100 MB file limit) and regenerated via `python/rose_3d.py`.

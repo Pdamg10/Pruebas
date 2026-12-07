@@ -46,23 +46,17 @@ RAMP_LEN = len(RAMP) - 1
 EMBER_CHARS = [".", "·", "*", "+", "'", "~", "^"]
 
 
-def _clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
-    return lo if v < lo else (hi if v > hi else v)
-
-
-def _smoothstep_scalar(e0: float, e1: float, x: float) -> float:
-    u = _clamp((x - e0) / (e1 - e0))
-    return u * u * (3.0 - 2.0 * u)
+from love_core import (
+    clamp as _clamp,
+    ease_in_out_cubic as _ease_in_out_cubic,
+    run_scene_app,
+    smoothstep as _smoothstep_scalar,
+)
 
 
 def _smoothstep_arr(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
     u = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
     return u * u * (3.0 - 2.0 * u)
-
-
-def _ease_in_out_cubic(t: float) -> float:
-    u = _clamp(t)
-    return 4.0 * u * u * u if u < 0.5 else 1.0 - ((-2.0 * u + 2.0) ** 3) / 2.0
 
 
 def _hash2(ix: np.ndarray, iy: np.ndarray) -> np.ndarray:
@@ -473,19 +467,7 @@ class VelaAsciiWidget(QWidget):
 
 
 def main() -> None:
-    app = QApplication(sys.argv)
-    w = VelaAsciiWidget()
-    snap = os.environ.get("LOVE_SNAPSHOT", "").strip()
-    if snap and ":" in snap:
-        t_s, out = snap.split(":", 1)
-        img = QImage(960, 720, QImage.Format.Format_ARGB32_Premultiplied)
-        p = QPainter(img)
-        w.render_to_painter(p, 960, 720, float(t_s))
-        p.end()
-        img.save(out.strip())
-        return
-    w.show()
-    sys.exit(app.exec())
+    run_scene_app(VelaAsciiWidget, snapshot_size=(960, 720))
 
 
 if __name__ == "__main__":

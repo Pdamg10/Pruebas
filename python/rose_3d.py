@@ -24,17 +24,10 @@ import os
 import sys
 import time
 
-# Guardar env Qt antes de importar cv2 (el wheel de opencv-python modifica
-# QT_QPA_PLATFORM_PLUGIN_PATH apuntando a su Qt5 interno y chocaría con PyQt6).
-_ORIG_QT_PLUGIN_PATH = os.environ.get("QT_QPA_PLATFORM_PLUGIN_PATH")
+from love_core import center_window, import_cv2_safe
 
-import cv2
+cv2 = import_cv2_safe()
 import numpy as np
-
-if _ORIG_QT_PLUGIN_PATH is None:
-    os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)
-else:
-    os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = _ORIG_QT_PLUGIN_PATH
 
 # ---------------------------------------------------------------------------
 # Constantes configurables
@@ -370,19 +363,7 @@ def run_window(bloom: Bloom, w: int, h: int, save_path: str | None, duration: fl
             self.setStyleSheet("background-color: #05070c;")
 
             # Tamaño cómodo en proporción exacta (w:h), centrado en el monitor
-            screen = QApplication.primaryScreen()
-            aspect = w / max(1, h)
-            if screen is not None:
-                avail = screen.availableGeometry()
-                target_h = min(780, int(avail.height() * 0.82))
-                target_w = int(round(target_h * aspect))
-                self.resize(target_w, target_h)
-                self.move(
-                    avail.x() + (avail.width() - target_w) // 2,
-                    avail.y() + (avail.height() - target_h) // 2,
-                )
-            else:
-                self.resize(w, h)
+            center_window(self, w, h, max_h=780, ratio=0.82)
 
             self._writer: cv2.VideoWriter | None = None
             if save_path:

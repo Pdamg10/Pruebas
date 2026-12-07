@@ -1,6 +1,6 @@
 name: love
 display_name: Love
-version: 2.1.0
+version: 2.2.0
 repository:
   remote_origin: https://github.com/Pdamg10/Pruebas.git
   default_branch: main
@@ -24,6 +24,10 @@ runtime:
 architecture:
   type: multi-target-creative-coding-gallery
   pieces:
+    - name: python-shared-core
+      path: python/love_core.py
+      stack: [Python 3.14, PyQt6, OpenCV guard]
+      purpose: Shared easing/math helpers, parametric heart geometry, safe cv2 import guard, window centering, and LOVE_SNAPSHOT scene runner.
     - name: botanical-engine
       path: python/bloom.py
       stack: [Python 3.14, PyQt6, NumPy, Pillow]
@@ -48,6 +52,7 @@ architecture:
     - name: web-gallery-and-scenes
       path: web
       entry: index.html
+      shared_ui: [web/shared/scene-ui.css, web/shared/scene-ui.js]
       files:
         - web/rose_3d.html
         - web/cyber_page.html
@@ -59,11 +64,11 @@ architecture:
         - web/peces_koi.html
         - web/vela.html
         - web/kokoro.html
-        - web/3DKokoro.html
+        - web/corazon_3d.html
         - web/Flor.html
         - web/Para_Ti.html
         - web/aleatorio.html
-      stack: [HTML5, Canvas 2D, Vanilla JS, CSS, Three.js (3DKokoro.html)]
+      stack: [HTML5, Canvas 2D, Vanilla JS, CSS]
       purpose: Root gallery (`index.html`) linking 14 standalone browser scenes (including 3D Z-buffer Rose and standalone Cyber Page).
     - name: cyber-page-app
       path: apps/cyber-page

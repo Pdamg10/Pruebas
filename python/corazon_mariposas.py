@@ -84,22 +84,15 @@ WING_PALETTES = [
 ]
 
 
-def _clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
-    return lo if v < lo else (hi if v > hi else v)
-
-
-def _lerp(a: float, b: float, t: float) -> float:
-    return a + (b - a) * t
-
-
-def _ease_out_cubic(t: float) -> float:
-    u = _clamp(t)
-    return 1.0 - (1.0 - u) ** 3
-
-
-def _smoothstep(e0: float, e1: float, x: float) -> float:
-    u = _clamp((x - e0) / (e1 - e0))
-    return u * u * (3.0 - 2.0 * u)
+from love_core import (
+    clamp as _clamp,
+    ease_out_cubic as _ease_out_cubic,
+    lerp as _lerp,
+    parametric_heart_xy,
+    point_in_polygon,
+    run_scene_app,
+    smoothstep as _smoothstep,
+)
 
 
 def _eval_cubic(p0: float, p1: float, p2: float, p3: float, t: float) -> float:
@@ -113,9 +106,7 @@ def _eval_cubic_d(p0: float, p1: float, p2: float, p3: float, t: float) -> float
 
 
 def heart_point(t: float, scale: float = 1.0) -> tuple[float, float]:
-    s = math.sin(t)
-    x = 16.0 * (s ** 3)
-    y = 13.0 * math.cos(t) - 5.0 * math.cos(2.0 * t) - 2.0 * math.cos(3.0 * t) - math.cos(4.0 * t)
+    x, y = parametric_heart_xy(t)
     sy = y * 1.10 if y < 0.0 else y * 1.02
     return CX + x * 21.5 * scale, CY - sy * 22.0 * scale
 
@@ -150,16 +141,7 @@ HEART_POLY = [heart_point((i / 240.0) * math.tau, 0.96) for i in range(240)]
 
 
 def point_in_heart(px: float, py: float) -> bool:
-    inside = False
-    n = len(HEART_POLY)
-    j = n - 1
-    for i in range(n):
-        xi, yi = HEART_POLY[i]
-        xj, yj = HEART_POLY[j]
-        if (yi > py) != (yj > py) and px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi:
-            inside = not inside
-        j = i
-    return inside
+    return point_in_polygon(px, py, HEART_POLY)
 
 
 def build_wing_sprite(pal: dict) -> QImage:
@@ -736,16 +718,7 @@ class CorazonMariposasWidget(QWidget):
 
 
 def main() -> None:
-    app = QApplication(sys.argv)
-    w = CorazonMariposasWidget()
-    snap = os.environ.get("LOVE_SNAPSHOT", "").strip()
-    if snap and ":" in snap:
-        t_s, out = snap.split(":", 1)
-        frame = w.render_frame(820, 820, float(t_s))
-        frame.save(out.strip())
-        return
-    w.show()
-    sys.exit(app.exec())
+    run_scene_app(CorazonMariposasWidget, snapshot_size=(820, 820))
 
 
 if __name__ == "__main__":

@@ -4,7 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Corazón de Mariposas — Morpho Azul & Plata</title>
+  <link rel="stylesheet" href="shared/scene-ui.css" />
   <style>
+    :root {
+      --love-ui-bg: rgba(4, 12, 26, 0.62);
+      --love-ui-bg-hover: rgba(12, 30, 62, 0.84);
+      --love-ui-border: rgba(150, 218, 255, 0.34);
+      --love-ui-border-hover: rgba(210, 240, 255, 0.66);
+      --love-ui-text: #dff4ff;
+    }
     * {
       box-sizing: border-box;
       margin: 0;
@@ -33,45 +41,6 @@
       display: block;
       touch-action: none;
     }
-
-    .controls {
-      position: fixed;
-      right: max(16px, env(safe-area-inset-right, 16px));
-      bottom: max(16px, env(safe-area-inset-bottom, 16px));
-      display: flex;
-      gap: 8px;
-      z-index: 3;
-      opacity: 0.48;
-      transition: opacity 0.25s ease;
-    }
-
-    .controls:hover,
-    .controls:focus-within {
-      opacity: 1;
-    }
-
-    .btn {
-      appearance: none;
-      border: 1px solid rgba(150, 218, 255, 0.34);
-      background: rgba(4, 12, 26, 0.62);
-      color: #dff4ff;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 0.82rem;
-      cursor: pointer;
-      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
-    }
-
-    .btn:hover {
-      background: rgba(12, 30, 62, 0.84);
-      border-color: rgba(210, 240, 255, 0.66);
-    }
-
-    .btn:active {
-      transform: scale(0.95);
-    }
   </style>
 </head>
 <body>
@@ -84,6 +53,7 @@
     <button class="btn" id="btn-replay" type="button" title="Repetir vuelo (R)">↻ Repetir</button>
   </nav>
 
+  <script src="shared/scene-ui.js"></script>
   <script>
     (() => {
       "use strict";

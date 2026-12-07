@@ -4,8 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cyber Birthday Card — Cyber Rain</title>
+  <link rel="stylesheet" href="shared/scene-ui.css" />
   <style>
     :root {
+      --love-ui-bg: rgba(0, 0, 0, 0.62);
+      --love-ui-bg-hover: rgba(48, 8, 28, 0.85);
+      --love-ui-border: rgba(236, 72, 153, 0.34);
+      --love-ui-border-hover: rgba(244, 114, 182, 0.72);
+      --love-ui-text: #f9a8d4;
       --pink-100: #fce7f3;
       --pink-300: #f9a8d4;
       --pink-400: #f472b6;
@@ -38,29 +44,6 @@
       height: 100%;
       z-index: 0;
       pointer-events: none;
-    }
-
-    .back-link {
-      position: fixed;
-      top: 18px;
-      left: 18px;
-      z-index: 60;
-      text-decoration: none;
-      color: rgba(249, 168, 212, 0.78);
-      background: rgba(0, 0, 0, 0.62);
-      border: 1px solid rgba(236, 72, 153, 0.3);
-      backdrop-filter: blur(8px);
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 500;
-      transition: color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-    }
-
-    .back-link:hover {
-      color: #fff;
-      border-color: rgba(244, 114, 182, 0.7);
-      box-shadow: 0 0 18px rgba(255, 105, 180, 0.3);
     }
 
     .mode-badge {
@@ -497,8 +480,6 @@
 <body>
   <canvas id="rainCanvas"></canvas>
 
-  <a class="back-link" href="../index.html">← Galería</a>
-
   <div class="mode-badge" id="modeBadge">
     <span id="modeIcon">🔓</span>
     <span id="modeText">Modo Edición</span>
@@ -596,6 +577,7 @@
 
   <button class="viewer-edit-btn hidden" id="viewerEditBtn" type="button">⚙ Editar</button>
 
+  <script src="shared/scene-ui.js"></script>
   <script>
     (() => {
       // Estado equivalente a apps/cyber-page/src/App.tsx

@@ -1,377 +1,745 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flor Animada - Árbol de Corazón Perfecto</title>
-    <style>
-        body {
-            margin: 0;
-            overflow: hidden;
-            background: #B0E0E6; /* Azul pastel */
-            font-family: sans-serif;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Flor Animada — Crecimiento Botánico</title>
+  <link rel="stylesheet" href="shared/scene-ui.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-        /* El Sol - Escalable */
-        .sun {
-            position: absolute;
-            top: 5vh;
-            right: 5vw;
-            width: clamp(80px, 12vw, 140px);
-            height: clamp(80px, 12vw, 140px);
-            background: radial-gradient(circle, #fff7b0 0%, #ffdf00 60%, transparent 100%);
-            border-radius: 50%;
-            box-shadow: 0 0 60px 20px rgba(255, 215, 0, 0.4);
-            animation: sunPulse 4s infinite alternate;
-            z-index: 1;
-        }
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #9ad8ec;
+      user-select: none;
+      -webkit-user-select: none;
+    }
 
-        @keyframes sunPulse {
-            0% { transform: scale(1); box-shadow: 0 0 6vw 2vw rgba(255, 215, 0, 0.4); }
-            100% { transform: scale(1.1); box-shadow: 0 0 8vw 3vw rgba(255, 215, 0, 0.6); }
-        }
-
-        /* Las Nubes */
-        .clouds {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none;
-            z-index: 2;
-        }
-
-        .cloud {
-            position: absolute;
-            width: 150px;
-            height: 50px;
-            background: white;
-            border-radius: 50px;
-            opacity: 0.85;
-            left: -250px;
-            animation: drift linear infinite;
-            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.05));
-        }
-
-        .cloud::before, .cloud::after {
-            content: '';
-            position: absolute;
-            background: white;
-            border-radius: 50%;
-        }
-
-        .cloud::before {
-            width: 70px;
-            height: 70px;
-            top: -30px;
-            left: 20px;
-        }
-
-        .cloud::after {
-            width: 90px;
-            height: 90px;
-            top: -45px;
-            right: 20px;
-        }
-
-        @keyframes drift {
-            from { left: -300px; }
-            to { left: 120vw; }
-        }
-
-        /* El Pasto (Suelo) */
-        .ground {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            height: 12vh;
-            background: #6ab04c;
-            border-top: clamp(4px, 1vh, 8px) solid #badc58;
-            z-index: 5;
-        }
-
-        .grass-tuft {
-            position: absolute;
-            bottom: 12vh;
-            width: 0; height: 0;
-            border-left: clamp(4px, 1vw, 8px) solid transparent;
-            border-right: clamp(4px, 1vw, 8px) solid transparent;
-            border-bottom: clamp(15px, 4vh, 35px) solid #badc58;
-            z-index: 4;
-        }
-
-        /* Contenedor Responsivo de la Planta */
-        .plant-container {
-            position: absolute;
-            bottom: 10vh; /* Se asienta justo sobre o ligeramente dentro del pasto */
-            left: 0;
-            width: 100vw;
-            height: 85vh; /* Ocupa casi toda la altura visible */
-            z-index: 10;
-            pointer-events: none;
-            display: flex;
-            justify-content: center;
-            align-items: flex-end; /* Alinea el SVG a la parte inferior del contenedor */
-        }
-
-        svg {
-            width: 100%;
-            height: 100%;
-            /* Esto permite que las flores en los bordes no se corten abruptamente */
-            overflow: visible; 
-        }
-
-        /* Animación de la semilla */
-        #seed {
-            transform-origin: 500px 780px; 
-            animation: seedDrop 2.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
-        }
-
-        @keyframes seedDrop {
-            0% { transform: scale(0) translateY(-1000px); opacity: 0; }
-            15% { transform: scale(1.5) translateY(0); opacity: 1; }
-            20% { transform: scale(2.0, 0.8) translateY(15px); }
-            25% { transform: scale(1.2, 1.4) translateY(-15px); }
-            35% { transform: scale(1.5) translateY(0); opacity: 1; }
-            60% { transform: scale(1.5); opacity: 1; }
-            80% { transform: scale(2.0) translateY(5px); opacity: 1; }
-            100% { transform: scale(3.0); opacity: 0; }
-        }
-
-        /* Animaciones para las ramas y flores */
-        @keyframes growPath {
-            to { stroke-dashoffset: 0; }
-        }
-
-        @keyframes popFlowerHeart {
-            0% { transform: scale(0); opacity: 0; }
-            70% { transform: scale(1.3); opacity: 1; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-
-        @keyframes fallFlower {
-            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-            80% { opacity: 1; }
-            100% { transform: translateY(800px) rotate(180deg); opacity: 0; }
-        }
-
-        /* Mariposas */
-        #butterflies-container {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none;
-            z-index: 20;
-        }
-
-        .butterfly {
-            position: absolute;
-            font-size: clamp(2rem, 5vw, 3.5rem);
-            transition: left 6s cubic-bezier(0.4, 0, 0.2, 1), top 6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.8s;
-            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.2));
-            opacity: 0;
-            animation: fadeIn 2s forwards;
-        }
-
-        .butterfly span {
-            display: inline-block;
-            animation: flutter 0.15s infinite alternate;
-            transform-origin: center;
-        }
-
-        @keyframes flutter {
-            0% { transform: rotateY(0deg) rotate(10deg); }
-            100% { transform: rotateY(70deg) rotate(-10deg); }
-        }
-
-        @keyframes fadeIn {
-            to { opacity: 1; }
-        }
-
-        /* Ajustes extra para móviles muy pequeños */
-        @media (max-width: 480px) {
-            .cloud {
-                transform: scale(0.6);
-            }
-        }
-    </style>
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+  </style>
 </head>
 <body>
+  <canvas id="stage" aria-label="Animación botánica de una flor creciendo desde una semilla"></canvas>
 
-    <div class="sky">
-        <div class="sun"></div>
-        <div class="clouds">
-            <div class="cloud" style="top: 15vh; animation-duration: 45s; animation-delay: -10s; transform: scale(1.2)"></div>
-            <div class="cloud" style="top: 30vh; animation-duration: 35s; animation-delay: -25s; transform: scale(0.8)"></div>
-            <div class="cloud" style="top: 10vh; animation-duration: 50s; animation-delay: -40s; transform: scale(1)"></div>
-            <div class="cloud" style="top: 20vh; animation-duration: 40s; animation-delay: -5s; transform: scale(0.9)"></div>
-        </div>
-    </div>
+  <script src="shared/scene-ui.js" data-auto-back="false"></script>
+  <script>
+    (() => {
+      "use strict";
 
-    <div id="grass-container"></div>
-    <div class="ground"></div>
-    <div id="butterflies-container"></div>
+      const { clamp, lerp, easeOutCubic, easeInOutCubic, easeOutBack, smoothstep } = window.LoveMath;
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d");
 
-    <div class="plant-container">
-        <!-- viewBox ajustado (150 0 700 800) encierra justo el tamaño máximo del árbol 
-             y xMidYMax meet garantiza que NUNCA se corten los bordes, adaptándose a cualquier pantalla -->
-        <svg id="plant-svg" viewBox="150 0 700 800" preserveAspectRatio="xMidYMax meet">
-            <ellipse id="seed" cx="500" cy="780" rx="15" ry="10" fill="#5c3a21" />
-        </svg>
-    </div>
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    <script>
-        const grassContainer = document.getElementById('grass-container');
-        for(let i=0; i<35; i++) {
-            const tuft = document.createElement('div');
-            tuft.className = 'grass-tuft';
-            tuft.style.left = `${Math.random() * 100}vw`;
-            tuft.style.transform = `scale(${Math.random() * 0.8 + 0.5})`;
-            tuft.style.borderBottomColor = Math.random() > 0.5 ? '#badc58' : '#8cbf3f';
-            grassContainer.appendChild(tuft);
+      // Estado de animación
+      let elapsed = 0;
+      let lastTs = performance.now();
+      let paused = false;
+
+      // Elementos de entorno generados una sola vez
+      const clouds = [
+        { x: 0.14, y: 0.15, scale: 1.05, speed: 0.008 },
+        { x: 0.48, y: 0.24, scale: 0.82, speed: 0.006 },
+        { x: 0.78, y: 0.12, scale: 0.94, speed: 0.007 },
+        { x: 0.94, y: 0.29, scale: 0.70, speed: 0.0095 },
+      ];
+
+      const grassBlades = Array.from({ length: 68 }, (_, i) => ({
+        u: (i + Math.random() * 0.8) / 68,
+        h: 22 + Math.random() * 34,
+        lean: (Math.random() - 0.5) * 18,
+        phase: Math.random() * Math.PI * 2,
+        tone: Math.random() > 0.45 ? "#78be47" : "#9bd45c",
+      }));
+
+      const pollen = Array.from({ length: 34 }, () => ({
+        x: (Math.random() - 0.5) * 260,
+        y: (Math.random() - 0.5) * 200,
+        vy: 10 + Math.random() * 18,
+        vx: (Math.random() - 0.5) * 14,
+        r: 1.8 + Math.random() * 2.6,
+        phase: Math.random() * Math.PI * 2,
+      }));
+
+      const butterflies = [
+        { angle: 0.3, rx: 195, ry: 95, speed: 0.42, yOff: -45, colorA: "#7dd3fc", colorB: "#38bdf8", flap: 0 },
+        { angle: 2.4, rx: 230, ry: 115, speed: -0.34, yOff: 15, colorA: "#fbcfe8", colorB: "#f472b6", flap: 1.6 },
+        { angle: 4.5, rx: 165, ry: 80, speed: 0.52, yOff: -85, colorA: "#fde68a", colorB: "#f59e0b", flap: 3.1 },
+      ];
+
+      const bursts = [];
+
+      // Dashboard compartido (← Galería + Pausar + Repetir)
+      const ui = window.LoveSceneUI.mount({
+        hint: "Click para polen",
+        theme: {
+          bg: "rgba(18, 44, 34, 0.56)",
+          bgHover: "rgba(24, 62, 46, 0.82)",
+          border: "rgba(255, 255, 255, 0.34)",
+          borderHover: "rgba(255, 232, 148, 0.85)",
+          text: "#f8fff8",
+        },
+        buttons: [
+          {
+            id: "btn-pause",
+            label: "Pausar",
+            title: "Pausar o reanudar (Espacio)",
+            onClick: togglePause,
+          },
+          {
+            id: "btn-replay",
+            label: "↻ Plantar de nuevo",
+            title: "Reiniciar crecimiento (R)",
+            onClick: restart,
+          },
+        ],
+      });
+
+      function togglePause() {
+        paused = !paused;
+        ui["btn-pause"].textContent = paused ? "Reanudar" : "Pausar";
+      }
+
+      function restart() {
+        elapsed = 0;
+        paused = false;
+        bursts.length = 0;
+        ui["btn-pause"].textContent = "Pausar";
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "r" || e.key === "R") {
+          restart();
         }
+      });
 
-        const plantSvg = document.getElementById('plant-svg');
-        
-        // Generar el tronco y las ramas base (Mucho más grandes ahora)
-        const branchData = [
-            { path: "M 500 780 C 490 700, 510 650, 500 630", delay: 2.0, type: 'trunk', width: "45" },
-            { path: "M 500 630 Q 400 500 250 350", delay: 2.5, type: 'branch', width: "22" },
-            { path: "M 500 630 Q 600 500 750 350", delay: 2.5, type: 'branch', width: "22" },
-            { path: "M 500 630 Q 420 350 350 200", delay: 3.0, type: 'branch', width: "16" },
-            { path: "M 500 630 Q 580 350 650 200", delay: 3.0, type: 'branch', width: "16" },
-            { path: "M 500 630 Q 500 450 500 250", delay: 3.2, type: 'branch', width: "14" }
-        ];
+      canvas.addEventListener("pointerdown", (e) => {
+        const x = e.clientX;
+        const y = e.clientY;
+        for (let i = 0; i < 16; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 45 + Math.random() * 110;
+          bursts.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 35,
+            age: 0,
+            life: 1.0 + Math.random() * 0.9,
+            size: 3 + Math.random() * 4.5,
+            petal: i % 3 === 0,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 4,
+          });
+        }
+      });
 
-        branchData.forEach(data => {
-            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-            path.setAttribute("d", data.path);
-            path.setAttribute("fill", "none");
-            path.setAttribute("stroke", "#6b4226"); // Marrón para que parezca un árbol
-            path.setAttribute("stroke-width", data.width);
-            path.setAttribute("stroke-linecap", "round");
-            
-            plantSvg.appendChild(path);
-            
-            const length = path.getTotalLength();
-            path.style.strokeDasharray = length;
-            path.style.strokeDashoffset = length;
-            path.style.animation = `growPath 1.5s ease-out forwards`;
-            path.style.animationDelay = `${data.delay}s`;
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // Utilidad curva Bézier cúbica para el tallo
+      function evalCubic(p0, p1, p2, p3, u) {
+        const inv = 1 - u;
+        const inv2 = inv * inv;
+        const u2 = u * u;
+        return {
+          x: inv2 * inv * p0.x + 3 * inv2 * u * p1.x + 3 * inv * u2 * p2.x + u2 * u * p3.x,
+          y: inv2 * inv * p0.y + 3 * inv2 * u * p1.y + 3 * inv * u2 * p2.y + u2 * u * p3.y,
+        };
+      }
+
+      function evalCubicTangent(p0, p1, p2, p3, u) {
+        const inv = 1 - u;
+        const dx = 3 * inv * inv * (p1.x - p0.x) + 6 * inv * u * (p2.x - p1.x) + 3 * u * u * (p3.x - p2.x);
+        const dy = 3 * inv * inv * (p1.y - p0.y) + 6 * inv * u * (p2.y - p1.y) + 3 * u * u * (p3.y - p2.y);
+        return Math.atan2(dy, dx);
+      }
+
+      function drawSkyAndGround(t) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+        skyGrad.addColorStop(0, "#87ceeb");
+        skyGrad.addColorStop(0.62, "#cdeefb");
+        skyGrad.addColorStop(0.88, "#eef9df");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Sol cálido con pulso suave
+        const sunX = W * 0.85;
+        const sunY = H * 0.14;
+        const sunR = clamp(Math.min(W, H) * 0.075, 36, 68);
+        const pulse = 1 + 0.06 * Math.sin(t * 1.4);
+
+        const halo = ctx.createRadialGradient(sunX, sunY, sunR * 0.25, sunX, sunY, sunR * 2.8 * pulse);
+        halo.addColorStop(0, "rgba(255, 250, 200, 0.96)");
+        halo.addColorStop(0.32, "rgba(255, 224, 102, 0.55)");
+        halo.addColorStop(1, "rgba(255, 224, 102, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR * 2.8 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fff7b8";
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR * 0.82, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nubes suaves
+        clouds.forEach((c) => {
+          const cx = (((c.x + t * c.speed) % 1.35) - 0.17) * W;
+          const cy = c.y * H;
+          const s = c.scale * clamp(W / 1100, 0.65, 1.15);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(s, s);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+          ctx.beginPath();
+          ctx.arc(-42, 4, 24, 0, Math.PI * 2);
+          ctx.arc(-12, -10, 34, 0, Math.PI * 2);
+          ctx.arc(24, -4, 28, 0, Math.PI * 2);
+          ctx.arc(48, 8, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         });
 
-        // Ecuación paramétrica de un corazón PERFECTO (ya no parecerá un triángulo)
-        function getHeartPoint(scale) {
-            const t = Math.random() * Math.PI * 2;
-            // Usar la raíz cuadrada hace que la distribución sea uniforme en toda el área
-            const r = Math.sqrt(Math.random());
-            
-            // Fórmulas paramétricas exactas del corazón
-            const hx = 16 * Math.pow(Math.sin(t), 3);
-            const hy = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
-            
-            return {
-                x: 500 + (hx * scale * r),
-                y: 324 - (hy * scale * r) // Invertir Y para ajustarlo al SVG
-            };
+        // Colinas y pradera
+        const groundY = H * 0.87;
+        ctx.fillStyle = "#8bc34a";
+        ctx.beginPath();
+        ctx.moveTo(0, groundY + 14);
+        ctx.quadraticCurveTo(W * 0.28, groundY - 26, W * 0.56, groundY + 6);
+        ctx.quadraticCurveTo(W * 0.82, groundY + 28, W, groundY - 12);
+        ctx.lineTo(W, H);
+        ctx.lineTo(0, H);
+        ctx.closePath();
+        ctx.fill();
+
+        const meadowGrad = ctx.createLinearGradient(0, groundY - 10, 0, H);
+        meadowGrad.addColorStop(0, "#6ab04c");
+        meadowGrad.addColorStop(1, "#3f7d32");
+        ctx.fillStyle = meadowGrad;
+        ctx.fillRect(0, groundY, W, H - groundY);
+
+        // Briznas de pasto meciendo con la brisa
+        grassBlades.forEach((b) => {
+          const bx = b.u * W;
+          const sway = Math.sin(t * 1.9 + b.phase) * 5;
+          ctx.strokeStyle = b.tone;
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(bx, groundY + 6);
+          ctx.quadraticCurveTo(bx + b.lean * 0.4 + sway * 0.5, groundY - b.h * 0.5, bx + b.lean + sway, groundY - b.h);
+          ctx.stroke();
+        });
+
+        // Pequeño montículo de tierra fértil en la base de la flor
+        const moundW = clamp(W * 0.08, 42, 76);
+        ctx.fillStyle = "#5c3d28";
+        ctx.beginPath();
+        ctx.ellipse(W * 0.5, groundY + 8, moundW, 13, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        return groundY + 6;
+      }
+
+      function drawSeed(t, baseX, groundY) {
+        if (t > 1.85) return;
+        const dropP = clamp(t / 0.85, 0, 1);
+        const bounce = dropP < 1 ? easeOutCubic(dropP) : 1;
+        const hop = t > 0.85 && t < 1.15 ? Math.sin(((t - 0.85) / 0.3) * Math.PI) * 14 : 0;
+        const sink = smoothstep(1.1, 1.75, t);
+        const alpha = 1 - smoothstep(1.35, 1.85, t);
+
+        const sx = baseX;
+        const sy = lerp(-40, groundY - 4, bounce) - hop + sink * 12;
+
+        // Destello cálido al germinar
+        if (t > 0.95) {
+          const glowP = Math.sin(clamp((t - 0.95) / 0.9, 0, 1) * Math.PI);
+          const g = ctx.createRadialGradient(baseX, groundY, 2, baseX, groundY, 44 * glowP + 6);
+          g.addColorStop(0, `rgba(255, 240, 150, ${0.75 * glowP})`);
+          g.addColorStop(1, "rgba(255, 240, 150, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(baseX, groundY, 44 * glowP + 6, 0, Math.PI * 2);
+          ctx.fill();
         }
 
-        const flowerEmojis = ["🌻", "🌻", "🌼", "🏵️"]; 
-        const numFlowers = 850; // ¡Aún más flores para llenar perfectamente los lóbulos curvos!
-        const heartScale = 18;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(sx, sy);
+        ctx.rotate(lerp(-0.4, 0.15, bounce));
+        ctx.fillStyle = "#6d4324";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 11, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#b07c4f";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-6, -1);
+        ctx.quadraticCurveTo(0, -3, 6, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
 
-        for (let i = 0; i < numFlowers; i++) {
-            const pt = getHeartPoint(heartScale);
-            const x = pt.x;
-            const y = pt.y;
+      function drawLeaf(x, y, angle, length, width, growth, side) {
+        if (growth <= 0.005) return;
+        const g = easeOutBack(growth, 1.15);
+        const len = length * g;
+        const wid = width * easeOutCubic(growth);
 
-            // delay: aparecen desde abajo (y=630) hacia arriba (y=108)
-            const normalizedY = Math.max(0, Math.min(1, (630 - y) / (630 - 108))); 
-            const delay = 3.5 + normalizedY * 3.0 + Math.random() * 0.5; // Entre 3.5s y 7.0s
-            
-            const size = Math.random() * 35 + 35; // 35px a 70px 
-            
-            createFlower(x, y, size, delay);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+
+        // Sombra y cuerpo de hoja botánica
+        const grad = ctx.createLinearGradient(0, 0, len, 0);
+        grad.addColorStop(0, "#2d6a36");
+        grad.addColorStop(0.55, "#4ea847");
+        grad.addColorStop(1, "#8bd45c");
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(len * 0.28, -wid * side, len * 0.72, -wid * 0.78 * side, len, 0);
+        ctx.bezierCurveTo(len * 0.72, wid * 0.65 * side, len * 0.28, wid * 0.72 * side, 0, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Nervadura central
+        ctx.strokeStyle = "rgba(218, 250, 175, 0.65)";
+        ctx.lineWidth = Math.max(1.2, wid * 0.065);
+        ctx.beginPath();
+        ctx.moveTo(2, 0);
+        ctx.quadraticCurveTo(len * 0.5, -wid * 0.06 * side, len * 0.92, 0);
+        ctx.stroke();
+
+        // Venas laterales suaves
+        ctx.lineWidth = Math.max(0.8, wid * 0.032);
+        ctx.strokeStyle = "rgba(218, 250, 175, 0.36)";
+        for (let k = 1; k <= 4; k++) {
+          const f = k / 5.4;
+          const vx = len * f;
+          const span = wid * Math.sin(f * Math.PI) * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(vx, 0);
+          ctx.lineTo(vx + len * 0.11, -span * side);
+          ctx.moveTo(vx, 0);
+          ctx.lineTo(vx + len * 0.11, span * 0.8 * side);
+          ctx.stroke();
         }
 
-        function createFlower(x, y, size, delay) {
-            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-            const rot = Math.random() * 360;
-            g.setAttribute("transform", `translate(${x}, ${y}) rotate(${rot})`);
-            
-            const flower = document.createElementNS("http://www.w3.org/2000/svg", "text");
-            flower.setAttribute("x", 0);
-            flower.setAttribute("y", 0);
-            flower.setAttribute("font-size", size);
-            flower.setAttribute("text-anchor", "middle");
-            flower.setAttribute("dominant-baseline", "central");
-            
-            flower.textContent = flowerEmojis[Math.floor(Math.random() * flowerEmojis.length)];
-            
-            flower.style.transformOrigin = `0px 0px`;
-            flower.style.transform = `scale(0)`;
-            flower.style.animation = `popFlowerHeart 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards`;
-            flower.style.animationDelay = `${delay}s`;
-            
-            g.appendChild(flower);
-            plantSvg.appendChild(g);
+        ctx.restore();
+      }
+
+      function drawSepal(len, width, spreadAngle) {
+        ctx.save();
+        ctx.rotate(spreadAngle);
+        const grad = ctx.createLinearGradient(0, 0, 0, -len);
+        grad.addColorStop(0, "#2f6e34");
+        grad.addColorStop(1, "#66b852");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 4);
+        ctx.bezierCurveTo(-width, -len * 0.35, -width * 0.65, -len * 0.85, 0, -len);
+        ctx.bezierCurveTo(width * 0.65, -len * 0.85, width, -len * 0.35, 0, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPetal(angle, length, width, openP, cInner, cMid, cOuter) {
+        if (openP <= 0.005) return;
+        const p = easeOutCubic(openP);
+        const len = length * lerp(0.28, 1.0, p);
+        const wid = width * lerp(0.32, 1.0, p);
+
+        ctx.save();
+        ctx.rotate(angle);
+
+        const grad = ctx.createLinearGradient(0, 0, 0, -len);
+        grad.addColorStop(0, cInner);
+        grad.addColorStop(0.55, cMid);
+        grad.addColorStop(1, cOuter);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-wid * 0.95, -len * 0.30, -wid * 0.92, -len * 0.84, 0, -len);
+        ctx.bezierCurveTo(wid * 0.92, -len * 0.84, wid * 0.95, -len * 0.30, 0, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Contorno luminoso y nervadura sutil
+        ctx.strokeStyle = "rgba(255, 245, 250, 0.32)";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, -len * 0.1);
+        ctx.lineTo(0, -len * 0.78);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawFlowerHead(tipX, tipY, headScale, t, wind) {
+        const budP = clamp((t - 3.1) / 1.35, 0, 1);
+        if (budP <= 0.005) return;
+
+        const bloomOuter = clamp((t - 4.05) / 1.9, 0, 1);
+        const bloomMid = clamp((t - 4.65) / 1.8, 0, 1);
+        const bloomInner = clamp((t - 5.2) / 1.7, 0, 1);
+        const centerP = clamp((t - 5.3) / 1.6, 0, 1);
+
+        ctx.save();
+        ctx.translate(tipX, tipY);
+        ctx.rotate(wind * 0.055);
+
+        // Resplandor cálido detrás de la flor al abrirse
+        if (bloomOuter > 0.05) {
+          const glowR = headScale * 1.45 * easeOutCubic(bloomOuter);
+          const halo = ctx.createRadialGradient(0, 0, headScale * 0.1, 0, 0, glowR);
+          halo.addColorStop(0, `rgba(255, 195, 220, ${0.42 * bloomOuter})`);
+          halo.addColorStop(0.55, `rgba(255, 224, 150, ${0.2 * bloomOuter})`);
+          halo.addColorStop(1, "rgba(255, 224, 150, 0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+          ctx.fill();
         }
 
-        // Flores que caen (También más grandes)
-        for(let i=0; i<15; i++) {
-            setTimeout(() => {
-                const fallingFlower = document.createElementNS("http://www.w3.org/2000/svg", "text");
-                const pt = getHeartPoint(heartScale); // Nacen desde dentro del corazón
-                
-                fallingFlower.setAttribute("x", pt.x);
-                fallingFlower.setAttribute("y", pt.y);
-                fallingFlower.setAttribute("font-size", Math.random() * 20 + 25);
-                fallingFlower.setAttribute("text-anchor", "middle");
-                fallingFlower.textContent = "🌻";
-                
-                fallingFlower.style.animation = `fallFlower ${Math.random() * 5 + 6}s linear forwards`;
-                
-                plantSvg.appendChild(fallingFlower);
-            }, 8000 + Math.random() * 10000);
+        // Sépalos del cáliz abriéndose conforme florece
+        const sepalLen = headScale * 0.56 * easeOutCubic(budP);
+        const sepalSpread = lerp(0.28, 1.35, easeInOutCubic(bloomOuter));
+        for (let i = -2; i <= 2; i++) {
+          drawSepal(sepalLen, headScale * 0.14, i * sepalSpread * 0.58 + Math.PI * 0.02 * i);
         }
 
-        // Mariposas
-        const butterflyContainer = document.getElementById('butterflies-container');
-        for(let i=0; i<8; i++) {
-            const butterfly = document.createElement('div');
-            butterfly.className = 'butterfly';
-            butterfly.innerHTML = '<span>🦋</span>';
-            
-            butterfly.style.left = `${Math.random() * 100}vw`;
-            butterfly.style.top = `${Math.random() * 50 + 10}vh`;
-            butterfly.style.animationDelay = `${6 + Math.random() * 2}s`; 
-            
-            butterflyContainer.appendChild(butterfly);
-            
-            setTimeout(() => {
-                animateButterfly(butterfly);
-            }, 8000 + Math.random() * 2000);
+        // Capullo cerrado antes de abrirse por completo
+        if (bloomOuter < 0.85) {
+          const bAlpha = 1 - smoothstep(0.35, 0.85, bloomOuter);
+          const bs = easeOutBack(budP, 1.1);
+          ctx.save();
+          ctx.globalAlpha = bAlpha;
+          const bGrad = ctx.createLinearGradient(0, 6, 0, -headScale * 0.62 * bs);
+          bGrad.addColorStop(0, "#d81b60");
+          bGrad.addColorStop(0.65, "#f472b6");
+          bGrad.addColorStop(1, "#ffe4ef");
+          ctx.fillStyle = bGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, 4);
+          ctx.bezierCurveTo(-headScale * 0.34 * bs, -headScale * 0.22 * bs, -headScale * 0.24 * bs, -headScale * 0.55 * bs, 0, -headScale * 0.68 * bs);
+          ctx.bezierCurveTo(headScale * 0.24 * bs, -headScale * 0.55 * bs, headScale * 0.34 * bs, -headScale * 0.22 * bs, 0, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
         }
 
-        function animateButterfly(el) {
-            const tx = Math.random() * 110 - 5; // Pueden salir un poco de la pantalla
-            const ty = Math.random() * 60 + 5; 
-            
-            const duration = Math.random() * 4 + 6; 
-            
-            const currentX = parseFloat(el.style.left) || 50;
-            let scaleX = tx < currentX ? -1 : 1;
-            
-            el.style.transition = `left ${duration}s ease-in-out, top ${duration}s ease-in-out, transform 0.5s`;
-            el.style.transform = `scaleX(${scaleX})`;
-            
-            setTimeout(() => {
-                el.style.left = `${tx}vw`;
-                el.style.top = `${ty}vh`;
-            }, 50);
-            
-            setTimeout(() => {
-                animateButterfly(el);
-            }, duration * 1000 + 200);
+        // Capa 1 — 10 pétalos exteriores (fucsia suave → rosa luminoso)
+        const nOuter = 10;
+        for (let i = 0; i < nOuter; i++) {
+          const delay = (i / nOuter) * 0.25;
+          const p = clamp((bloomOuter - delay) / (1 - delay), 0, 1);
+          const ang = (i / nOuter) * Math.PI * 2 + Math.sin(t * 0.9 + i) * 0.015;
+          drawPetal(ang, headScale * 1.02, headScale * 0.34, p, "#b91c5c", "#ec4899", "#fbcfe8");
         }
-    </script>
+
+        // Capa 2 — 10 pétalos intermedios (coral rosado cálido)
+        const nMid = 10;
+        for (let i = 0; i < nMid; i++) {
+          const delay = (i / nMid) * 0.25;
+          const p = clamp((bloomMid - delay) / (1 - delay), 0, 1);
+          const ang = ((i + 0.5) / nMid) * Math.PI * 2 + Math.cos(t * 1.1 + i) * 0.014;
+          drawPetal(ang, headScale * 0.78, headScale * 0.29, p, "#db2777", "#fb7185", "#ffe4e6");
+        }
+
+        // Capa 3 — 8 pétalos interiores (crema rosado delicado)
+        const nInner = 8;
+        for (let i = 0; i < nInner; i++) {
+          const delay = (i / nInner) * 0.22;
+          const p = clamp((bloomInner - delay) / (1 - delay), 0, 1);
+          const ang = (i / nInner) * Math.PI * 2 + 0.22;
+          drawPetal(ang, headScale * 0.52, headScale * 0.22, p, "#f43f5e", "#fda4af", "#fff5f7");
+        }
+
+        // Centro dorado + corona de estambres
+        if (centerP > 0.01) {
+          const cp = easeOutBack(centerP, 1.2);
+          const cr = headScale * 0.24 * cp;
+
+          // Estambres irradiando del centro
+          const stamens = 18;
+          for (let i = 0; i < stamens; i++) {
+            const ang = (i / stamens) * Math.PI * 2 + Math.sin(t * 1.6 + i) * 0.04;
+            const len = headScale * (0.30 + (i % 2) * 0.06) * easeOutCubic(centerP);
+            const ex = Math.cos(ang) * len;
+            const ey = Math.sin(ang) * len;
+            ctx.strokeStyle = "rgba(255, 241, 168, 0.85)";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+
+            ctx.fillStyle = "#f59e0b";
+            ctx.beginPath();
+            ctx.arc(ex, ey, Math.max(2, headScale * 0.032 * cp), 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Corazón dorado con espiral de semillas
+          const cGrad = ctx.createRadialGradient(-cr * 0.25, -cr * 0.25, cr * 0.1, 0, 0, cr);
+          cGrad.addColorStop(0, "#fff3a6");
+          cGrad.addColorStop(0.55, "#f59e0b");
+          cGrad.addColorStop(1, "#b45309");
+          ctx.fillStyle = cGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, cr, 0, Math.PI * 2);
+          ctx.fill();
+
+          const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+          ctx.fillStyle = "rgba(120, 53, 15, 0.45)";
+          for (let i = 1; i <= 38; i++) {
+            const r = cr * 0.82 * Math.sqrt(i / 38);
+            const a = i * goldenAngle;
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * r, Math.sin(a) * r, Math.max(1.1, cr * 0.075), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function drawButterfly(x, y, heading, flapPhase, cA, cB, alpha) {
+        if (alpha <= 0.01) return;
+        const wingScale = 0.28 + 0.72 * Math.abs(Math.sin(flapPhase));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(x, y);
+        ctx.rotate(heading);
+
+        // Alas superiores e inferiores (izq y der)
+        [-1, 1].forEach((side) => {
+          ctx.save();
+          ctx.scale(1, side * wingScale);
+
+          const grad = ctx.createRadialGradient(2, -8, 1, 2, -10, 18);
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.35, cA);
+          grad.addColorStop(1, cB);
+          ctx.fillStyle = grad;
+
+          // Ala delantera
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(10, -18, 22, -12, 12, -2);
+          ctx.closePath();
+          ctx.fill();
+
+          // Ala trasera
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(-12, -14, -14, -4, -3, -1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Cuerpo
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(6, 0);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawFrame(t, dt) {
+        const groundY = drawSkyAndGround(t);
+        const baseX = W * 0.5;
+        const flowerHeight = clamp(H * 0.52, 240, 440);
+        const headScale = clamp(Math.min(W, H) * 0.145, 68, 128);
+        const wind = Math.sin(t * 1.35) * 0.65 + Math.sin(t * 2.4) * 0.25;
+
+        // 1) Semilla cayendo y germinando
+        drawSeed(t, baseX, groundY);
+
+        // 2) Tallo creciendo orgánicamente en curva S
+        const stemP = easeInOutCubic(clamp((t - 1.05) / 2.45, 0, 1));
+        const p0 = { x: baseX, y: groundY };
+        const p1 = { x: baseX - flowerHeight * 0.08 + wind * 8, y: groundY - flowerHeight * 0.34 };
+        const p2 = { x: baseX + flowerHeight * 0.09 + wind * 18, y: groundY - flowerHeight * 0.72 };
+        const p3 = { x: baseX + wind * 26, y: groundY - flowerHeight };
+
+        let tip = p0;
+        if (stemP > 0.005) {
+          const steps = 48;
+          const maxStep = Math.max(2, Math.floor(steps * stemP));
+
+          for (let i = 0; i < maxStep; i++) {
+            const a = evalCubic(p0, p1, p2, p3, (i / maxStep) * stemP);
+            const b = evalCubic(p0, p1, p2, p3, ((i + 1) / maxStep) * stemP);
+            const progress = ((i + 0.5) / maxStep) * stemP;
+            const thickness = lerp(12, 5.2, progress);
+
+            ctx.strokeStyle = "#2f7a38";
+            ctx.lineWidth = thickness + 2;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#6cc255";
+            ctx.lineWidth = thickness * 0.55;
+            ctx.beginPath();
+            ctx.moveTo(a.x - thickness * 0.16, a.y);
+            ctx.lineTo(b.x - thickness * 0.16, b.y);
+            ctx.stroke();
+          }
+
+          tip = evalCubic(p0, p1, p2, p3, stemP);
+
+          // 3) Hojas botánicas naciendo del tallo
+          const leafConfigs = [
+            { u: 0.30, start: 1.85, dur: 1.3, side: -1, len: headScale * 1.05, wid: headScale * 0.36, tilt: -2.42 },
+            { u: 0.44, start: 2.25, dur: 1.3, side: 1, len: headScale * 0.96, wid: headScale * 0.33, tilt: -0.72 },
+            { u: 0.62, start: 2.70, dur: 1.25, side: -1, len: headScale * 0.78, wid: headScale * 0.27, tilt: -2.52 },
+            { u: 0.72, start: 2.95, dur: 1.25, side: 1, len: headScale * 0.72, wid: headScale * 0.25, tilt: -0.62 },
+          ];
+
+          leafConfigs.forEach((lf) => {
+            if (stemP < lf.u) return;
+            const lp = clamp((t - lf.start) / lf.dur, 0, 1);
+            const pos = evalCubic(p0, p1, p2, p3, lf.u);
+            const tang = evalCubicTangent(p0, p1, p2, p3, lf.u) + Math.PI * 0.5;
+            drawLeaf(pos.x, pos.y, lf.tilt + tang * 0.35 + wind * 0.06 * lf.side, lf.len, lf.wid, lp, lf.side);
+          });
+
+          // 4) Cáliz, capullo y floración en capas
+          drawFlowerHead(tip.x, tip.y, headScale, t, wind);
+        }
+
+        // 5) Polen flotando al abrir la flor
+        const pollenAlpha = smoothstep(5.4, 7.2, t);
+        if (pollenAlpha > 0.01) {
+          pollen.forEach((pt) => {
+            if (!paused) {
+              pt.y -= pt.vy * dt;
+              pt.x += (pt.vx + Math.sin(t * 1.4 + pt.phase) * 10) * dt;
+              if (pt.y < -H * 0.55) {
+                pt.y = 20 + Math.random() * 40;
+                pt.x = (Math.random() - 0.5) * headScale * 1.4;
+              }
+            }
+            const px = tip.x + pt.x;
+            const py = tip.y + pt.y;
+            const a = pollenAlpha * (0.45 + 0.45 * Math.sin(t * 2.5 + pt.phase));
+            ctx.fillStyle = `rgba(255, 242, 160, ${a.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(px, py, pt.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // 6) Mariposas animadas revoloteando alrededor de la flor
+        const bAlpha = smoothstep(5.8, 7.6, t);
+        if (bAlpha > 0.01) {
+          butterflies.forEach((b) => {
+            const ang = b.angle + t * b.speed;
+            const rx = Math.min(b.rx, W * 0.38);
+            const ry = Math.min(b.ry, H * 0.18);
+            const bx = tip.x + Math.cos(ang) * rx;
+            const by = tip.y + b.yOff + Math.sin(ang * 1.5) * ry;
+            const dx = -Math.sin(ang) * rx * b.speed;
+            const dy = Math.cos(ang * 1.5) * 1.5 * ry * b.speed;
+            const heading = Math.atan2(dy, dx);
+            drawButterfly(bx, by, heading, t * 11 + b.flap, b.colorA, b.colorB, bAlpha);
+          });
+        }
+
+        // 7) Estallidos interactivos al hacer click
+        for (let i = bursts.length - 1; i >= 0; i--) {
+          const bp = bursts[i];
+          if (!paused) {
+            bp.age += dt;
+            bp.x += bp.vx * dt;
+            bp.y += bp.vy * dt;
+            bp.vy += 45 * dt;
+            bp.rot += bp.vrot * dt;
+          }
+          if (bp.age >= bp.life) {
+            bursts.splice(i, 1);
+            continue;
+          }
+          const a = 1 - bp.age / bp.life;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(bp.x, bp.y);
+          ctx.rotate(bp.rot);
+          if (bp.petal) {
+            ctx.fillStyle = "#f472b6";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, bp.size * 1.4, bp.size * 0.75, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath();
+            ctx.arc(0, 0, bp.size * 0.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) {
+          elapsed += dt;
+        }
+        drawFrame(elapsed, dt);
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
 </body>
 </html>

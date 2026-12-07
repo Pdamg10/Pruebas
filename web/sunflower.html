@@ -4,7 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Sunflower — Bloom</title>
+  <link rel="stylesheet" href="shared/scene-ui.css" />
   <style>
+    :root {
+      --love-ui-bg: rgba(12, 18, 36, 0.56);
+      --love-ui-bg-hover: rgba(22, 32, 64, 0.78);
+      --love-ui-border: rgba(255, 224, 130, 0.28);
+      --love-ui-border-hover: rgba(255, 224, 130, 0.58);
+      --love-ui-text: #fff7dc;
+    }
     :root {
       --bg-fallback: #02040a;
       --text-main: #fff6dc;
@@ -78,46 +86,6 @@
       line-height: 1.45;
     }
 
-    /* Controles minimalistas (no compiten con la flor) */
-    .controls {
-      position: fixed;
-      right: max(16px, env(safe-area-inset-right, 16px));
-      bottom: max(16px, env(safe-area-inset-bottom, 16px));
-      display: flex;
-      gap: 8px;
-      z-index: 3;
-      opacity: 0.55;
-      transition: opacity 0.25s ease;
-    }
-
-    .controls:hover,
-    .controls:focus-within {
-      opacity: 1;
-    }
-
-    .btn {
-      appearance: none;
-      border: 1px solid var(--glass-border);
-      background: var(--glass-bg);
-      color: var(--text-main);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 0.82rem;
-      letter-spacing: 0.02em;
-      cursor: pointer;
-      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
-    }
-
-    .btn:hover {
-      background: rgba(22, 32, 64, 0.72);
-      border-color: rgba(255, 224, 130, 0.48);
-    }
-
-    .btn:active {
-      transform: scale(0.95);
-    }
   </style>
 </head>
 <body>
@@ -133,6 +101,7 @@
     <button class="btn" id="btn-replay" type="button" title="Repetir florecimiento (R)">↻ Repetir</button>
   </nav>
 
+  <script src="shared/scene-ui.js"></script>
   <script>
     (() => {
       "use strict";

@@ -94,17 +94,12 @@ KOI_PALETTES = [
 ]
 
 
-def _clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
-    return lo if v < lo else (hi if v > hi else v)
-
-
-def _lerp(a: float, b: float, t: float) -> float:
-    return a + (b - a) * t
-
-
-def _ease_out_cubic(t: float) -> float:
-    u = _clamp(t)
-    return 1.0 - (1.0 - u) ** 3
+from love_core import (
+    clamp as _clamp,
+    ease_out_cubic as _ease_out_cubic,
+    lerp as _lerp,
+    run_scene_app,
+)
 
 
 def _koi_half_width(s: float, body_scale: float) -> float:
@@ -602,16 +597,7 @@ class PecesKoiWidget(QWidget):
 
 
 def main() -> None:
-    app = QApplication(sys.argv)
-    w = PecesKoiWidget()
-    snap = os.environ.get("LOVE_SNAPSHOT", "").strip()
-    if snap and ":" in snap:
-        t_s, out = snap.split(":", 1)
-        frame = w.render_frame(820, 820, float(t_s))
-        frame.save(out.strip())
-        return
-    w.show()
-    sys.exit(app.exec())
+    run_scene_app(PecesKoiWidget, snapshot_size=(820, 820))
 
 
 if __name__ == "__main__":

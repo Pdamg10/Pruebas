@@ -1,6 +1,6 @@
 # Love — Galería de Escenas Generativas & Arte Visual
 
-Colección unificada de animaciones procedurales, arte ASCII luminoso, partículas 3D y tarjetas interactivas en **Python** (`PyQt6` / `NumPy` / `Pillow` / `OpenCV` / `Matplotlib`), **Web standalone** (`HTML5 Canvas` / `Three.js`) y **React + Vite** (`apps/cyber-page`).
+Colección unificada de animaciones procedurales, arte ASCII luminoso, partículas 3D y tarjetas interactivas en **Python** (`PyQt6` / `NumPy` / `Pillow` / `OpenCV` / `Matplotlib`), **Web standalone** (`HTML5 Canvas`) y **React + Vite** (`apps/cyber-page`).
 
 ---
 
@@ -29,8 +29,8 @@ python3 -m http.server 8000
 | **Gatito Navideño** | `web/gatito.html` | `python/gatito.py` | Mover mouse (ojos/cabeza) · `Click` corazones · `R` repetir |
 | **Vela — Incendio ASCII** | `web/vela.html` | `python/vela.py` | Mover mouse (brisa) · `Click` brasas · `R` reiniciar |
 | **Kokoro — Para ti** | `web/kokoro.html` | `python/kokoro.py` | Animación paramétrica continua (`Canvas 2D` / `Matplotlib`) |
-| **3D Kokoro (Three.js)** | `web/3DKokoro.html` | — | Escena WebGL 3D en navegador |
-| **Flor Animada** | `web/Flor.html` | — | Árbol de corazón floral en navegador |
+| **Corazón 3D** | `web/corazon_3d.html` | — | Corazón diamante 3D facetado + partículas · Arrastrar · `Espacio` pausa · `R` centrar |
+| **Flor Animada** | `web/Flor.html` | — | Crecimiento botánico paso a paso · `Click` polen · `Espacio` pausa · `R` plantar |
 | **Para Ti** | `web/Para_Ti.html` | — | Escena romántica interactiva |
 | **Animación de Amor** | `web/aleatorio.html` | — | Composición generativa aleatoria |
 
@@ -41,8 +41,8 @@ python3 -m http.server 8000
 ```text
 Love/
 ├── index.html          # Galería web principal (14 escenas con filtros, cero dependencias)
-├── python/             # Escenas de escritorio PyQt6 / OpenCV / Matplotlib + motor bloom.py
-├── web/                # 14 escenas web navegables directamente en el navegador
+├── python/             # Escenas de escritorio PyQt6 / OpenCV / Matplotlib + love_core.py + bloom.py
+├── web/                # 14 escenas web + dashboard/utilidades compartidas en web/shared/
 ├── apps/
 │   └── cyber-page/     # Código fuente React 19 + TypeScript + Vite 7 + Tailwind + Radix UI
 ├── scripts/aief.py     # Validador AIEF L3 nativo en Python (cero dependencias)

@@ -35,24 +35,16 @@ from PyQt6.QtWidgets import QApplication, QWidget
 # ---------------------------------------------------------------------------
 
 
-def _clamp(value: float, low: float = 0.0, high: float = 1.0) -> float:
-    return low if value < low else (high if value > high else value)
-
-
-def _ease_out_cubic(t: float) -> float:
-    t = _clamp(t)
-    return 1.0 - (1.0 - t) ** 3
-
-
-def _ease_in_out_cubic(t: float) -> float:
-    t = _clamp(t)
-    return 4.0 * t * t * t if t < 0.5 else 1.0 - ((-2.0 * t + 2.0) ** 3) / 2.0
+from love_core import (
+    clamp as _clamp,
+    ease_in_out_cubic as _ease_in_out_cubic,
+    ease_out_back as _love_ease_out_back,
+    ease_out_cubic as _ease_out_cubic,
+)
 
 
 def _ease_out_back(t: float, overshoot: float = 1.25) -> float:
-    t = _clamp(t)
-    c3 = overshoot + 1.0
-    return 1.0 + c3 * ((t - 1.0) ** 3) + overshoot * ((t - 1.0) ** 2)
+    return _love_ease_out_back(t, overshoot)
 
 
 def _cubic_bezier(

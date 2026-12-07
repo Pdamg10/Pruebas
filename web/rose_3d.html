@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bloom — Rosa 3D</title>
+  <link rel="stylesheet" href="shared/scene-ui.css" />
   <style>
     * {
       box-sizing: border-box;
@@ -32,79 +33,15 @@
     canvas:active {
       cursor: grabbing;
     }
-
-    .back-link {
-      position: fixed;
-      top: 16px;
-      left: 16px;
-      z-index: 20;
-      text-decoration: none;
-      color: rgba(243, 245, 250, 0.72);
-      background: rgba(10, 14, 24, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(8px);
-      padding: 7px 13px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
-    }
-
-    .back-link:hover {
-      color: #fff;
-      border-color: rgba(255, 92, 122, 0.55);
-      background: rgba(20, 14, 24, 0.82);
-    }
-
-    .hud {
-      position: fixed;
-      bottom: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 20;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(10, 14, 24, 0.62);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(8px);
-      font-size: 0.76rem;
-      color: rgba(226, 232, 240, 0.78);
-      white-space: nowrap;
-    }
-
-    .hud button {
-      appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      color: #f8fafc;
-      font-size: 0.74rem;
-      padding: 3px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: border-color 0.18s ease, background 0.18s ease;
-    }
-
-    .hud button:hover {
-      border-color: rgba(255, 92, 122, 0.6);
-      background: rgba(255, 92, 122, 0.16);
-    }
   </style>
 </head>
 <body>
-  <a class="back-link" href="../index.html">← Galería</a>
   <canvas id="canvas"></canvas>
-  <div class="hud">
-    <span>Arrastra para rotar</span>
-    <button id="btnPause" type="button">Espacio: Pausar</button>
-    <button id="btnRestart" type="button">R: Reiniciar</button>
-    <button id="btnGlow" type="button">G: Glow ON</button>
-  </div>
 
+  <script src="shared/scene-ui.js" data-auto-back="false"></script>
   <script>
     (() => {
+      const { clamp, easeOutCubic } = window.LoveMath;
       const canvas = document.getElementById('canvas');
       const ctx = canvas.getContext('2d', { alpha: false });
 
@@ -153,16 +90,6 @@
         while (u === 0) u = rand();
         while (v === 0) v = rand();
         return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-      }
-
-      function clamp(x, lo, hi) {
-        return x < lo ? lo : x > hi ? hi : x;
-      }
-
-      function easeOutCubic(x) {
-        const u = clamp(x, 0.0, 1.0);
-        const inv = 1.0 - u;
-        return 1.0 - inv * inv * inv;
       }
 
       function stemSpine(u) {
@@ -378,13 +305,25 @@
       let lastX = 0;
       let lastY = 0;
 
-      const btnPause = document.getElementById('btnPause');
-      const btnRestart = document.getElementById('btnRestart');
-      const btnGlow = document.getElementById('btnGlow');
+      const ui = window.LoveSceneUI.mount({
+        hint: 'Arrastra para rotar',
+        theme: {
+          bg: 'rgba(18, 8, 12, 0.62)',
+          bgHover: 'rgba(46, 14, 22, 0.84)',
+          border: 'rgba(255, 92, 122, 0.34)',
+          borderHover: 'rgba(255, 130, 152, 0.68)',
+          text: '#ffe6ec',
+        },
+        buttons: [
+          { id: 'btnGlow', label: 'Glow: ON', title: 'Activar / desactivar brillo (G)', onClick: toggleGlow },
+          { id: 'btnPause', label: 'Pausar', title: 'Pausar o reanudar (Espacio)', onClick: togglePause },
+          { id: 'btnRestart', label: '↻ Repetir', title: 'Reiniciar ensamblado (R)', onClick: restart },
+        ],
+      });
 
       function syncHud() {
-        btnPause.textContent = paused ? 'Espacio: Reanudar' : 'Espacio: Pausar';
-        btnGlow.textContent = glowEnabled ? 'G: Glow ON' : 'G: Glow OFF';
+        ui.btnPause.textContent = paused ? 'Reanudar' : 'Pausar';
+        ui.btnGlow.textContent = glowEnabled ? 'Glow: ON' : 'Glow: OFF';
       }
 
       function togglePause() {
@@ -404,10 +343,6 @@
         glowEnabled = !glowEnabled;
         syncHud();
       }
-
-      btnPause.addEventListener('click', togglePause);
-      btnRestart.addEventListener('click', restart);
-      btnGlow.addEventListener('click', toggleGlow);
 
       window.addEventListener('keydown', (e) => {
         if (e.code === 'Space') {

@@ -15,9 +15,10 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 
 ## Organized Source Inventory
 
-### Python Modules (`python/`, 10 files)
+### Python Modules (`python/`, 11 files)
 | File | Lines | Primary Classes / Entry | Dependencies |
 |------|-------|-------------------------|--------------|
+| `python/love_core.py` | ~140 | Shared core: `clamp`, `lerp`, `ease_*`, `smoothstep`, `parametric_heart_xy`, `point_in_polygon`, `import_cv2_safe()`, `center_window()`, `run_scene_app()` | `PyQt6` (lazy), `cv2` (lazy) |
 | `python/bloom.py` | 1,044 | `Scene`, `GlowEffect`, `_BloomRenderer`, `_BloomCanvasWidget`, `scene()`, `glow()` | `PyQt6`, `numpy`, `Pillow` |
 | `python/corazon_mariposas.py` | 752 | `Butterfly`, `CorazonMariposasWidget`, `build_wing_sprite()`, `main()` | `PyQt6`, `numpy`, `Pillow` |
 | `python/gatito.py` | 735 | `GatitoAsciiWidget`, `main()` | `PyQt6`, `numpy` |
@@ -42,11 +43,15 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `web/vela.html` | 724 | Vela — Incendio ASCII | Zero-dep Canvas 2D |
 | `web/carta.html` | 670 | Carta — Sobre a Rosa ASCII | Zero-dep Canvas 2D |
 | `web/corazon.html` | 601 | Love Heart — En Todos los Idiomas | Zero-dep Canvas 2D |
-| `web/Flor.html` | 377 | Flor Animada - Árbol de Corazón Perfecto | Merged from `Pruebas/kokoro/` |
+| `web/Flor.html` | ~510 | Flor Animada — Crecimiento Botánico | Redesigned multi-stage growing flower (Canvas 2D + `web/shared/scene-ui.js`) |
 | `web/Para_Ti.html` | 326 | Para Ti | Merged from `Pruebas/kokoro/` (Google Fonts) |
-| `web/3DKokoro.html` | 318 | Corazón de Partículas - Three.js | Merged from `Pruebas/kokoro/` (Three.js CDN) |
+| `web/corazon_3d.html` | ~385 | Corazón 3D — Diamante & Partículas | Zero-dep 3D Canvas diamond heart + particles (replaces broken Skypack `3DKokoro`) |
 | `web/aleatorio.html` | 276 | Animación de Amor | Merged from `Pruebas/kokoro/` (Google Fonts) |
 | `web/kokoro.html` | 150 | Para ti ❤️ | Renamed from legacy Kokoro entry page (Zero-dep Canvas 2D) |
+
+### Shared Web Dashboard (`web/shared/`)
+- `web/shared/scene-ui.css` — Unified glassmorphic top bar (`← Galería` + `Descargar`) and bottom-right `.controls` / `.btn` dashboard styles themed via `--love-ui-*` CSS variables.
+- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, smart gallery back navigation, self-contained offline HTML downloader (`buildStandaloneHtml()`), and `LoveMath` helpers shared across all 14 `web/*.html` scenes.
 
 ### Frontend Sub-App (`apps/cyber-page/`)
 - `apps/cyber-page/package.json` — React 19 + TypeScript 5.9 + Vite 7 + Tailwind CSS 3 + Radix UI + Framer Motion (`src/pages/Home.tsx`, `src/sections/BirthdayCard.tsx`, `src/sections/CyberRain.tsx`, 53 UI primitives in `src/components/ui/`).

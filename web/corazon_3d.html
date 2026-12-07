@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Corazón 3D — Diamante & Partículas</title>
+  <link rel="stylesheet" href="shared/scene-ui.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #040108;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #stage:active {
+      cursor: grabbing;
+    }
+
+    #text {
+      position: fixed;
+      top: 9%;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      color: rgba(255, 245, 250, 0.94);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-weight: 600;
+      letter-spacing: 0.34em;
+      text-indent: 0.34em;
+      font-size: clamp(1.2rem, 3.2vw, 2.1rem);
+      text-shadow: 0 0 22px rgba(255, 77, 109, 0.72), 0 0 42px rgba(255, 0, 85, 0.4);
+      pointer-events: none;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id="text">PARA TI</div>
+  <canvas id="stage" aria-label="Corazón 3D diamante facetado rodeado de partículas y corazoncitos luminosos"></canvas>
+
+  <script src="shared/scene-ui.js" data-auto-back="false"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const { clamp, heartPoint } = window.LoveMath;
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Estado de animación y rotación interactiva
+      let elapsed = 0;
+      let lastTs = performance.now();
+      let paused = false;
+      let rotY = 0.25;
+      let rotX = 0.12;
+      let drag = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      // Dashboard compartido (← Galería + Pausar + Repetir)
+      const ui = window.LoveSceneUI.mount({
+        hint: "Arrastra para rotar",
+        theme: {
+          bg: "rgba(24, 6, 16, 0.65)",
+          bgHover: "rgba(56, 12, 34, 0.86)",
+          border: "rgba(255, 92, 138, 0.36)",
+          borderHover: "rgba(255, 148, 178, 0.75)",
+          text: "#ffe6ef",
+        },
+        buttons: [
+          { id: "btn-pause", label: "Pausar", title: "Pausar o reanudar (Espacio)", onClick: togglePause },
+          { id: "btn-replay", label: "↻ Centrar", title: "Reiniciar ángulo (R)", onClick: restart },
+        ],
+      });
+
+      function togglePause() {
+        paused = !paused;
+        ui["btn-pause"].textContent = paused ? "Reanudar" : "Pausar";
+      }
+
+      function restart() {
+        elapsed = 0;
+        rotY = 0.25;
+        rotX = 0.12;
+        paused = false;
+        ui["btn-pause"].textContent = "Pausar";
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "r" || e.key === "R") {
+          restart();
+        }
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        drag = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!drag) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        rotY += dx * 0.008;
+        rotX = clamp(rotX + dy * 0.006, -1.1, 1.1);
+      });
+      canvas.addEventListener("pointerup", () => { drag = false; });
+      canvas.addEventListener("pointercancel", () => { drag = false; });
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // ---- 1) Sprite pre-renderizado de corazón luminoso para partículas ----
+      function makeHeartSprite(color) {
+        const c = document.createElement("canvas");
+        c.width = 48;
+        c.height = 48;
+        const g = c.getContext("2d");
+        g.translate(24, 17);
+        g.scale(0.32, 0.32);
+
+        const glow = g.createRadialGradient(0, 18, 2, 0, 18, 68);
+        glow.addColorStop(0, color);
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = glow;
+        g.beginPath();
+        g.arc(0, 18, 68, 0, Math.PI * 2);
+        g.fill();
+
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.bezierCurveTo(0, -10, -15, -25, -35, -25);
+        g.bezierCurveTo(-65, -25, -65, 10, -65, 10);
+        g.bezierCurveTo(-65, 30, -35, 50, 0, 75);
+        g.bezierCurveTo(35, 50, 65, 30, 65, 10);
+        g.bezierCurveTo(65, 10, 65, -25, 35, -25);
+        g.bezierCurveTo(15, -25, 0, -10, 0, 0);
+        g.fillStyle = color;
+        g.fill();
+        return c;
+      }
+
+      const heartSprites = [
+        makeHeartSprite("#ff0055"),
+        makeHeartSprite("#ff748c"),
+        makeHeartSprite("#ffffff"),
+      ];
+
+      // ---- 2) Malla 3D facetada del Corazón Diamante central ----
+      // Anillos concéntricos biselados (frente + borde + dorso) con caras planas tipo joya
+      const SEG = 22;
+      const ringOuter = [];
+      const ringBevel = [];
+      const ringInner = [];
+
+      for (let i = 0; i < SEG; i++) {
+        const t = (i / SEG) * Math.PI * 2;
+        const p = heartPoint(t);
+        const x = p.x * 0.088;
+        const y = p.y * 0.088 + 0.16;
+        ringOuter.push({ x, y });
+        ringBevel.push({ x: x * 0.72, y: y * 0.72 + 0.05 });
+        ringInner.push({ x: x * 0.34, y: y * 0.34 + 0.09 });
+      }
+
+      const verts = [];
+      const faces = [];
+
+      const addVert = (x, y, z) => {
+        verts.push([x, y, z]);
+        return verts.length - 1;
+      };
+
+      const vFrontCenter = addVert(0, 0.12, 0.62);
+      const vBackCenter = addVert(0, 0.12, -0.62);
+
+      const idxFInner = ringInner.map((p) => addVert(p.x, p.y, 0.50));
+      const idxFBevel = ringBevel.map((p) => addVert(p.x, p.y, 0.32));
+      const idxFOuter = ringOuter.map((p) => addVert(p.x, p.y, 0.09));
+      const idxBOuter = ringOuter.map((p) => addVert(p.x, p.y, -0.09));
+      const idxBBevel = ringBevel.map((p) => addVert(p.x, p.y, -0.32));
+      const idxBInner = ringInner.map((p) => addVert(p.x, p.y, -0.50));
+
+      for (let i = 0; i < SEG; i++) {
+        const n = (i + 1) % SEG;
+        // Cara frontal facetada (3 coronas)
+        faces.push([vFrontCenter, idxFInner[i], idxFInner[n]]);
+        faces.push([idxFInner[i], idxFBevel[i], idxFBevel[n]]);
+        faces.push([idxFInner[i], idxFBevel[n], idxFInner[n]]);
+        faces.push([idxFBevel[i], idxFOuter[i], idxFOuter[n]]);
+        faces.push([idxFBevel[i], idxFOuter[n], idxFBevel[n]]);
+
+        // Canto lateral del corazón diamante
+        faces.push([idxFOuter[i], idxBOuter[i], idxBOuter[n]]);
+        faces.push([idxFOuter[i], idxBOuter[n], idxFOuter[n]]);
+
+        // Cara trasera facetada (orientación inversa)
+        faces.push([vBackCenter, idxBInner[n], idxBInner[i]]);
+        faces.push([idxBInner[n], idxBBevel[n], idxBBevel[i]]);
+        faces.push([idxBInner[n], idxBBevel[i], idxBInner[i]]);
+        faces.push([idxBBevel[n], idxBOuter[n], idxBOuter[i]]);
+        faces.push([idxBBevel[n], idxBOuter[i], idxBBevel[i]]);
+      }
+
+      // ---- 3) Corazón de partículas + polvo estelar 3D ----
+      const N_HEART_P = 1100;
+      const N_STARS = 750;
+      const totalP = N_HEART_P + N_STARS;
+      const pBaseX = new Float32Array(totalP);
+      const pBaseY = new Float32Array(totalP);
+      const pBaseZ = new Float32Array(totalP);
+      const pColor = new Uint8Array(totalP);
+      const pPhase = new Float32Array(totalP);
+
+      for (let i = 0; i < totalP; i++) {
+        if (i < N_HEART_P) {
+          const t = Math.random() * Math.PI * 2;
+          const p = heartPoint(t);
+          const factor = 0.145;
+          pBaseX[i] = p.x * factor + (Math.random() - 0.5) * 0.08;
+          pBaseY[i] = p.y * factor + 0.16 + (Math.random() - 0.5) * 0.08;
+          pBaseZ[i] = (Math.random() - 0.5) * 0.18;
+        } else {
+          pBaseX[i] = (Math.random() - 0.5) * 16;
+          pBaseY[i] = (Math.random() - 0.5) * 14;
+          pBaseZ[i] = (Math.random() - 0.5) * 12;
+        }
+        pColor[i] = Math.floor(Math.random() * 3);
+        pPhase[i] = Math.random() * Math.PI * 2;
+      }
+
+      // ---- 4) 60 corazoncitos flotantes parpadeantes ----
+      const NUM_FLOAT = 60;
+      const floatHearts = Array.from({ length: NUM_FLOAT }, (_, i) => ({
+        x: (Math.random() - 0.5) * 12,
+        y: (Math.random() - 0.5) * 10,
+        z: (Math.random() - 0.5) * 7 - 1.2,
+        phase: Math.random() * Math.PI * 2,
+        sprite: i % 2,
+        size: 10 + Math.random() * 10,
+      }));
+
+      // Utilidad de rotación 3D (Y luego X)
+      function rotatePt(x, y, z, cy, sy, cx, sx) {
+        const x1 = x * cy + z * sy;
+        const z1 = -x * sy + z * cy;
+        const y2 = y * cx - z1 * sx;
+        const z2 = y * sx + z1 * cx;
+        return [x1, y2, z2];
+      }
+
+      const rotatedVerts = verts.map(() => [0, 0, 0]);
+      const projectedVerts = verts.map(() => [0, 0, 0]);
+
+      // Vector luz normalizado (superior-derecha-frente)
+      const Lx = 0.52, Ly = 0.58, Lz = 0.63;
+
+      function render(t) {
+        // Fondo radial profundo con halo rosado detrás del corazón
+        const bg = ctx.createRadialGradient(W * 0.5, H * 0.52, 10, W * 0.5, H * 0.52, Math.max(W, H) * 0.65);
+        bg.addColorStop(0, "#1d0412");
+        bg.addColorStop(0.45, "#09010b");
+        bg.addColorStop(1, "#020004");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        const camZ = W <= 480 ? 8.2 : W <= 768 ? 6.8 : 5.4;
+        const focal = Math.min(W, H) * 0.92;
+        const cxScreen = W * 0.5;
+        const cyScreen = H * 0.53;
+
+        const cy = Math.cos(rotY);
+        const sy = Math.sin(rotY);
+        const cx = Math.cos(rotX);
+        const sx = Math.sin(rotX);
+        const pulse = 1 + Math.sin(t * 2.1) * 0.032;
+
+        // ---- A) Corazoncitos flotantes de fondo ----
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < NUM_FLOAT; i++) {
+          const fh = floatHearts[i];
+          const prevSin = Math.sin(fh.phase);
+          if (!paused) fh.phase += 0.018;
+          const s = Math.sin(fh.phase);
+          if (s <= 0 && prevSin > 0) {
+            fh.x = (Math.random() - 0.5) * 12;
+            fh.y = (Math.random() - 0.5) * 10;
+            fh.z = (Math.random() - 0.5) * 7 - 1.2;
+          }
+          if (s <= 0.01) continue;
+          const pz = fh.z + camZ;
+          if (pz <= 0.6) continue;
+          const scale = focal / pz;
+          const sxp = cxScreen + fh.x * scale;
+          const syp = cyScreen - fh.y * scale;
+          const sz = clamp(fh.size * (5.2 / pz), 4, 28);
+          ctx.globalAlpha = s * 0.72;
+          ctx.drawImage(heartSprites[fh.sprite], sxp - sz * 0.5, syp - sz * 0.5, sz, sz);
+        }
+        ctx.restore();
+
+        // ---- B) Partículas detrás del diamante + ordenadas ----
+        const frontParticles = [];
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        for (let i = 0; i < totalP; i++) {
+          const isHeart = i < N_HEART_P;
+          const drift = isHeart ? 0.08 : 0.14;
+          const bx = pBaseX[i] * (isHeart ? pulse : 1) + Math.sin(t * 1.9 + pPhase[i]) * drift;
+          const by = pBaseY[i] * (isHeart ? pulse : 1) + Math.cos(t * 2.4 + pPhase[i]) * drift;
+          const bz = pBaseZ[i] + Math.sin(t * 1.4 + pPhase[i]) * drift;
+
+          const [rx, ry, rz] = rotatePt(bx, by, bz, cy, sy, cx, sx);
+          const pz = rz + camZ;
+          if (pz <= 0.5) continue;
+
+          const inv = focal / pz;
+          const sxp = cxScreen + rx * inv;
+          const syp = cyScreen - ry * inv;
+          if (sxp < -24 || sxp > W + 24 || syp < -24 || syp > H + 24) continue;
+
+          const baseSz = isHeart ? 11.5 : 8.5;
+          const sz = clamp(baseSz * (5.0 / pz), 2.5, 20);
+          const alpha = isHeart ? clamp(0.95 - (pz - camZ) * 0.08, 0.35, 0.95) : clamp(0.55 - (pz - camZ) * 0.04, 0.12, 0.65);
+
+          if (rz < 0.05) {
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(heartSprites[pColor[i]], sxp - sz * 0.5, syp - sz * 0.5, sz, sz);
+          } else {
+            frontParticles.push([sxp, syp, sz, alpha, pColor[i]]);
+          }
+        }
+        ctx.restore();
+
+        // ---- C) Corazón Diamante 3D facetado central (flat-shading Phong) ----
+        for (let i = 0; i < verts.length; i++) {
+          const v = verts[i];
+          const [rx, ry, rz] = rotatePt(v[0] * pulse, v[1] * pulse, v[2] * pulse, cy, sy, cx, sx);
+          rotatedVerts[i][0] = rx;
+          rotatedVerts[i][1] = ry;
+          rotatedVerts[i][2] = rz;
+
+          const pz = rz + camZ;
+          const inv = focal / Math.max(0.5, pz);
+          projectedVerts[i][0] = cxScreen + rx * inv;
+          projectedVerts[i][1] = cyScreen - ry * inv;
+          projectedVerts[i][2] = pz;
+        }
+
+        const drawFaces = [];
+        for (let i = 0; i < faces.length; i++) {
+          const [a, b, c] = faces[i];
+          const va = rotatedVerts[a];
+          const vb = rotatedVerts[b];
+          const vc = rotatedVerts[c];
+
+          const ux = vb[0] - va[0], uy = vb[1] - va[1], uz = vb[2] - va[2];
+          const wx = vc[0] - va[0], wy = vc[1] - va[1], wz = vc[2] - va[2];
+          let nx = uy * wz - uz * wy;
+          let ny = uz * wx - ux * wz;
+          let nz = ux * wy - uy * wx;
+          const nlen = Math.hypot(nx, ny, nz) || 1;
+          nx /= nlen; ny /= nlen; nz /= nlen;
+
+          // Orientar normal hacia la cámara (DoubleSide translúcido tipo cristal)
+          if (nz < 0) {
+            nx = -nx; ny = -ny; nz = -nz;
+          }
+
+          const diff = Math.max(0, nx * Lx + ny * Ly + nz * Lz);
+          // Half-vector especular (cámara en +Z)
+          const hx = Lx, hy = Ly, hz = Lz + 1;
+          const hlen = Math.hypot(hx, hy, hz) || 1;
+          const spec = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hlen), 26);
+
+          const avgZ = (projectedVerts[a][2] + projectedVerts[b][2] + projectedVerts[c][2]) / 3;
+          drawFaces.push({ a, b, c, avgZ, diff, spec });
+        }
+
+        // Ordenar de más lejano a más cercano (Painter's algorithm)
+        drawFaces.sort((f1, f2) => f2.avgZ - f1.avgZ);
+
+        // Halo suave detrás de la joya
+        const jewelHalo = ctx.createRadialGradient(cxScreen, cyScreen, 8, cxScreen, cyScreen, Math.min(W, H) * 0.34);
+        jewelHalo.addColorStop(0, "rgba(255, 77, 109, 0.28)");
+        jewelHalo.addColorStop(0.6, "rgba(255, 0, 85, 0.08)");
+        jewelHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = jewelHalo;
+        ctx.beginPath();
+        ctx.arc(cxScreen, cyScreen, Math.min(W, H) * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let i = 0; i < drawFaces.length; i++) {
+          const f = drawFaces[i];
+          const pa = projectedVerts[f.a];
+          const pb = projectedVerts[f.b];
+          const pc = projectedVerts[f.c];
+
+          const amb = 0.24;
+          const r = clamp(Math.round(255 * (amb + 0.78 * f.diff) + 255 * f.spec * 0.85), 0, 255);
+          const g = clamp(Math.round(77 * (amb + 0.72 * f.diff) + 255 * f.spec * 0.85), 0, 255);
+          const b = clamp(Math.round(109 * (amb + 0.75 * f.diff) + 255 * f.spec * 0.90), 0, 255);
+
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.82)`;
+          ctx.strokeStyle = `rgba(255, 200, 220, ${(0.12 + f.spec * 0.45).toFixed(2)})`;
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          ctx.moveTo(pa[0], pa[1]);
+          ctx.lineTo(pb[0], pb[1]);
+          ctx.lineTo(pc[0], pc[1]);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // ---- D) Partículas frente al diamante ----
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < frontParticles.length; i++) {
+          const [sxp, syp, sz, alpha, cIdx] = frontParticles[i];
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(heartSprites[cIdx], sxp - sz * 0.5, syp - sz * 0.5, sz, sz);
+        }
+        ctx.restore();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) {
+          elapsed += dt;
+          if (!drag) {
+            rotY += dt * 0.42;
+            rotX = Math.sin(elapsed * 0.45) * 0.22;
+          }
+        }
+        render(elapsed);
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
