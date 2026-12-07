@@ -2509,10 +2509,15 @@
         }
       }, true);
 
-      // Registrar exportador de alta calidad (imágenes + video compuesto lluvia + tarjeta) en el menú universal Descargar
+      // Registrar exportador de alta calidad (imágenes + video/GIF compuesto lluvia + tarjeta) en el menú universal Descargar
       if (window.LoveSceneUI && typeof window.LoveSceneUI.registerExporter === "function") {
         window.LoveSceneUI.registerExporter({
           getBaseName: () => slugifyFilename(state.title, "png").replace(/\.png$/i, ""),
+          restart: () => {
+            state.rainPaused = false;
+            resizeRain();
+            syncUI();
+          },
           getImageCanvas: () => renderCardToCanvas(),
           getVideoSize: () => ({
             width: Math.max(720, Math.min(1920, Math.round(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2)))),

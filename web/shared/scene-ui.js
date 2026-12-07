@@ -303,6 +303,279 @@
     return canCapture && (hasCustom || Boolean(src));
   }
 
+  function supportsGifExport() {
+    const hasCustom = Boolean(customExporter && typeof customExporter.drawVideoFrame === "function");
+    return hasCustom || Boolean(findPrimaryCanvas());
+  }
+
+  function restartSceneFromBeginning() {
+    if (customExporter && typeof customExporter.restart === "function") {
+      customExporter.restart();
+      return;
+    }
+    const replayBtn = document.getElementById("btn-replay") || document.getElementById("btnRestart");
+    if (replayBtn) {
+      replayBtn.click();
+      return;
+    }
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "r", code: "KeyR", bubbles: true }));
+  }
+
+  // ---- Codificador GIF89a animado puro en JS (mediana-corte 256 colores + LZW, cero dependencias) ----
+  function buildMedianCutPalette(framesRgba, width, height) {
+    const hist = new Int32Array(32768);
+    const totalPixels = width * height;
+    const pixelStep = totalPixels > 160000 ? 4 : totalPixels > 60000 ? 2 : 1;
+    const sampleCount = Math.min(framesRgba.length, 14);
+    for (let s = 0; s < sampleCount; s++) {
+      const fIdx = sampleCount === 1 ? 0 : Math.floor((s * (framesRgba.length - 1)) / (sampleCount - 1));
+      const data = framesRgba[fIdx];
+      for (let p = 0; p < totalPixels; p += pixelStep) {
+        const off = p * 4;
+        const idx = ((data[off] >> 3) << 10) | ((data[off + 1] >> 3) << 5) | (data[off + 2] >> 3);
+        hist[idx]++;
+      }
+    }
+
+    const entries = [];
+    for (let i = 0; i < 32768; i++) {
+      const count = hist[i];
+      if (count > 0) {
+        entries.push({
+          r: ((i >> 10) & 31) * 8 + 4,
+          g: ((i >> 5) & 31) * 8 + 4,
+          b: (i & 31) * 8 + 4,
+          count,
+        });
+      }
+    }
+
+    if (entries.length === 0) {
+      entries.push({ r: 0, g: 0, b: 0, count: 1 });
+    }
+
+    function makeBox(items) {
+      let rMin = 255, rMax = 0, gMin = 255, gMax = 0, bMin = 255, bMax = 0, total = 0;
+      for (let i = 0; i < items.length; i++) {
+        const c = items[i];
+        if (c.r < rMin) rMin = c.r;
+        if (c.r > rMax) rMax = c.r;
+        if (c.g < gMin) gMin = c.g;
+        if (c.g > gMax) gMax = c.g;
+        if (c.b < bMin) bMin = c.b;
+        if (c.b > bMax) bMax = c.b;
+        total += c.count;
+      }
+      const rSpan = rMax - rMin;
+      const gSpan = gMax - gMin;
+      const bSpan = bMax - bMin;
+      const maxSpan = Math.max(rSpan, gSpan, bSpan);
+      return { items, total, rSpan, gSpan, bSpan, maxSpan };
+    }
+
+    const boxes = [makeBox(entries)];
+    while (boxes.length < 256) {
+      let bestIdx = -1;
+      let bestScore = 0;
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i];
+        if (b.items.length < 2 || b.maxSpan === 0) continue;
+        const score = b.total * b.maxSpan;
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx === -1) break;
+      const box = boxes[bestIdx];
+      const ch = box.rSpan >= box.gSpan && box.rSpan >= box.bSpan ? "r" : box.gSpan >= box.bSpan ? "g" : "b";
+      box.items.sort((a, b) => a[ch] - b[ch]);
+      let half = box.total / 2;
+      let acc = 0;
+      let split = 1;
+      for (let i = 0; i < box.items.length - 1; i++) {
+        acc += box.items[i].count;
+        if (acc >= half) {
+          split = i + 1;
+          break;
+        }
+      }
+      boxes.splice(bestIdx, 1, makeBox(box.items.slice(0, split)), makeBox(box.items.slice(split)));
+    }
+
+    const palette = new Uint8Array(768);
+    const palCount = Math.min(256, boxes.length);
+    for (let i = 0; i < palCount; i++) {
+      const items = boxes[i].items;
+      let rSum = 0, gSum = 0, bSum = 0, tot = 0;
+      for (let j = 0; j < items.length; j++) {
+        const c = items[j];
+        rSum += c.r * c.count;
+        gSum += c.g * c.count;
+        bSum += c.b * c.count;
+        tot += c.count;
+      }
+      palette[i * 3] = Math.round(rSum / tot);
+      palette[i * 3 + 1] = Math.round(gSum / tot);
+      palette[i * 3 + 2] = Math.round(bSum / tot);
+    }
+
+    return { palette, palCount };
+  }
+
+  function encodeLzwGif(indexedPixels, outBytes) {
+    const minCodeSize = 8;
+    const clearCode = 256;
+    const eoiCode = 257;
+    outBytes.push(minCodeSize);
+
+    const subBlock = new Uint8Array(256);
+    let subLen = 0;
+    let bitBuf = 0;
+    let bitCount = 0;
+
+    function flushSubBlock() {
+      if (subLen > 0) {
+        outBytes.push(subLen);
+        for (let i = 0; i < subLen; i++) outBytes.push(subBlock[i]);
+        subLen = 0;
+      }
+    }
+
+    function writeCode(code, size) {
+      bitBuf |= code << bitCount;
+      bitCount += size;
+      while (bitCount >= 8) {
+        subBlock[subLen++] = bitBuf & 0xff;
+        bitBuf >>= 8;
+        bitCount -= 8;
+        if (subLen === 255) flushSubBlock();
+      }
+    }
+
+    const HSIZE = 5003;
+    const hKeys = new Int32Array(HSIZE);
+    const hVals = new Int32Array(HSIZE);
+    hKeys.fill(-1);
+
+    let codeSize = minCodeSize + 1;
+    let nextCode = eoiCode + 1;
+
+    function clearTable() {
+      hKeys.fill(-1);
+      codeSize = minCodeSize + 1;
+      nextCode = eoiCode + 1;
+    }
+
+    writeCode(clearCode, codeSize);
+    let prefix = indexedPixels[0];
+
+    for (let i = 1; i < indexedPixels.length; i++) {
+      const k = indexedPixels[i];
+      const fcode = (prefix << 8) | k;
+      let h = ((k << 4) ^ prefix) % HSIZE;
+      if (h < 0) h += HSIZE;
+      let found = -1;
+
+      while (hKeys[h] !== -1) {
+        if (hKeys[h] === fcode) {
+          found = hVals[h];
+          break;
+        }
+        h = (h + 1) % HSIZE;
+      }
+
+      if (found !== -1) {
+        prefix = found;
+      } else {
+        writeCode(prefix, codeSize);
+        if (nextCode < 4096) {
+          hKeys[h] = fcode;
+          hVals[h] = nextCode;
+          if (nextCode === (1 << codeSize) && codeSize < 12) {
+            codeSize++;
+          }
+          nextCode++;
+        } else {
+          writeCode(clearCode, codeSize);
+          clearTable();
+        }
+        prefix = k;
+      }
+    }
+
+    writeCode(prefix, codeSize);
+    writeCode(eoiCode, codeSize);
+    if (bitCount > 0) {
+      subBlock[subLen++] = bitBuf & 0xff;
+    }
+    flushSubBlock();
+    outBytes.push(0x00); // Fin de bloques de imagen
+  }
+
+  function encodeAnimatedGif(framesRgba, width, height, delayCs) {
+    const { palette, palCount } = buildMedianCutPalette(framesRgba, width, height);
+    const lut = new Int16Array(32768);
+    lut.fill(-1);
+
+    function mapPixel(r, g, b) {
+      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      let idx = lut[key];
+      if (idx !== -1) return idx;
+      let best = 0;
+      let bestDist = 1e9;
+      for (let i = 0; i < palCount; i++) {
+        const dr = r - palette[i * 3];
+        const dg = g - palette[i * 3 + 1];
+        const db = b - palette[i * 3 + 2];
+        const d = dr * dr + dg * dg + db * db;
+        if (d < bestDist) {
+          bestDist = d;
+          best = i;
+          if (d === 0) break;
+        }
+      }
+      lut[key] = best;
+      return best;
+    }
+
+    const out = [];
+    // Cabecera GIF89a
+    out.push(0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
+    // Logical Screen Descriptor
+    out.push(width & 0xff, (width >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff, 0xf7, 0x00, 0x00);
+    // Global Color Table (256 colores)
+    for (let i = 0; i < 768; i++) out.push(palette[i]);
+    // NETSCAPE2.0 (loop infinito)
+    out.push(
+      0x21, 0xff, 0x0b,
+      0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30,
+      0x03, 0x01, 0x00, 0x00, 0x00
+    );
+
+    const totalPixels = width * height;
+    const indexed = new Uint8Array(totalPixels);
+    const delayLo = delayCs & 0xff;
+    const delayHi = (delayCs >> 8) & 0xff;
+
+    for (let f = 0; f < framesRgba.length; f++) {
+      const data = framesRgba[f];
+      for (let p = 0; p < totalPixels; p++) {
+        const off = p * 4;
+        indexed[p] = mapPixel(data[off], data[off + 1], data[off + 2]);
+      }
+      // Graphic Control Extension
+      out.push(0x21, 0xf9, 0x04, 0x00, delayLo, delayHi, 0x00, 0x00);
+      // Image Descriptor
+      out.push(0x2c, 0x00, 0x00, 0x00, 0x00, width & 0xff, (width >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff, 0x00);
+      // LZW Image Data
+      encodeLzwGif(indexed, out);
+    }
+
+    out.push(0x3b); // Trailer GIF
+    return new Blob([new Uint8Array(out)], { type: "image/gif" });
+  }
+
   function createDownloadControl() {
     const wrap = document.createElement("div");
     wrap.className = "love-export-wrap";
@@ -331,16 +604,21 @@
 
     let statusResetTimer = 0;
     let activeRecorder = null;
+    let activeGifCancel = null;
     let recRafId = 0;
     let recTickId = 0;
     let recAutoStopId = 0;
+
+    function isRecordingBusy() {
+      return Boolean(activeRecorder || activeGifCancel);
+    }
 
     function setBtnStatus(label, revertMs = 1800) {
       clearTimeout(statusResetTimer);
       btn.innerHTML = `${iconSvg}<span>${label}</span>`;
       if (revertMs > 0) {
         statusResetTimer = setTimeout(() => {
-          if (!activeRecorder) {
+          if (!isRecordingBusy()) {
             btn.innerHTML = defaultMarkup;
             btn.disabled = false;
           }
@@ -356,6 +634,9 @@
     function stopActiveRecording() {
       if (activeRecorder && activeRecorder.state === "recording") {
         activeRecorder.stop();
+      }
+      if (activeGifCancel) {
+        activeGifCancel();
       }
     }
 
@@ -406,7 +687,7 @@
 
     function startVideoRecording(durationSec) {
       closeMenu();
-      if (activeRecorder) {
+      if (isRecordingBusy()) {
         stopActiveRecording();
         return;
       }
@@ -419,116 +700,231 @@
         return;
       }
 
-      let targetW;
-      let targetH;
-      if (hasCustom && typeof customExporter.getVideoSize === "function") {
-        const sz = customExporter.getVideoSize();
-        targetW = sz.width;
-        targetH = sz.height;
-      } else if (src) {
-        targetW = src.width || Math.round(window.innerWidth * (window.devicePixelRatio || 1));
-        targetH = src.height || Math.round(window.innerHeight * (window.devicePixelRatio || 1));
-      } else {
-        targetW = 1280;
-        targetH = 720;
-      }
+      // Reiniciar y reproducir la animación desde el principio antes de grabar
+      restartSceneFromBeginning();
 
-      // Limitar a 1080p y forzar dimensiones pares (requisito de codificadores H.264/MP4)
-      const maxDim = 1920;
-      if (targetW > maxDim || targetH > maxDim) {
-        const ratio = Math.min(maxDim / targetW, maxDim / targetH);
-        targetW = Math.round(targetW * ratio);
-        targetH = Math.round(targetH * ratio);
-      }
-      targetW = Math.max(2, targetW - (targetW % 2));
-      targetH = Math.max(2, targetH - (targetH % 2));
-
-      const recCanvas = document.createElement("canvas");
-      recCanvas.width = targetW;
-      recCanvas.height = targetH;
-      const recCtx = recCanvas.getContext("2d");
-      const bg = getSceneBgColor();
-
-      function drawFrame() {
-        if (hasCustom) {
-          customExporter.drawVideoFrame(recCtx, targetW, targetH);
+      // Esperar 1 frame para que la escena renderice t=0 limpio antes del primer cuadro del video
+      requestAnimationFrame(() => {
+        let targetW;
+        let targetH;
+        if (hasCustom && typeof customExporter.getVideoSize === "function") {
+          const sz = customExporter.getVideoSize();
+          targetW = sz.width;
+          targetH = sz.height;
+        } else if (src) {
+          targetW = src.width || Math.round(window.innerWidth * (window.devicePixelRatio || 1));
+          targetH = src.height || Math.round(window.innerHeight * (window.devicePixelRatio || 1));
         } else {
-          recCtx.fillStyle = bg;
-          recCtx.fillRect(0, 0, targetW, targetH);
-          recCtx.drawImage(src, 0, 0, targetW, targetH);
-          drawOverlayTextIfPresent(recCtx, targetW, targetH);
+          targetW = 1280;
+          targetH = 720;
         }
-        recRafId = requestAnimationFrame(drawFrame);
-      }
-      drawFrame();
 
-      const stream = recCanvas.captureStream(30);
-      const chunks = [];
-      let recorder;
-      try {
-        const options = { videoBitsPerSecond: 6000000 };
-        if (fmt.mime) options.mimeType = fmt.mime;
-        recorder = new MediaRecorder(stream, options);
-      } catch {
-        recorder = new MediaRecorder(stream);
-      }
+        // Limitar a 1080p y forzar dimensiones pares (requisito de codificadores H.264/MP4)
+        const maxDim = 1920;
+        if (targetW > maxDim || targetH > maxDim) {
+          const ratio = Math.min(maxDim / targetW, maxDim / targetH);
+          targetW = Math.round(targetW * ratio);
+          targetH = Math.round(targetH * ratio);
+        }
+        targetW = Math.max(2, targetW - (targetW % 2));
+        targetH = Math.max(2, targetH - (targetH % 2));
 
-      activeRecorder = recorder;
-      const startedAt = Date.now();
-      btn.classList.add("recording");
+        const recCanvas = document.createElement("canvas");
+        recCanvas.width = targetW;
+        recCanvas.height = targetH;
+        const recCtx = recCanvas.getContext("2d");
+        const bg = getSceneBgColor();
 
-      function updateRecLabel() {
-        const sec = Math.floor((Date.now() - startedAt) / 1000);
-        const mm = String(Math.floor(sec / 60)).padStart(2, "0");
-        const ss = String(sec % 60).padStart(2, "0");
+        function drawFrame() {
+          if (hasCustom) {
+            customExporter.drawVideoFrame(recCtx, targetW, targetH);
+          } else {
+            recCtx.fillStyle = bg;
+            recCtx.fillRect(0, 0, targetW, targetH);
+            recCtx.drawImage(src, 0, 0, targetW, targetH);
+            drawOverlayTextIfPresent(recCtx, targetW, targetH);
+          }
+          recRafId = requestAnimationFrame(drawFrame);
+        }
+        drawFrame();
+
+        const stream = recCanvas.captureStream(30);
+        const chunks = [];
+        let recorder;
+        try {
+          const options = { videoBitsPerSecond: 6000000 };
+          if (fmt.mime) options.mimeType = fmt.mime;
+          recorder = new MediaRecorder(stream, options);
+        } catch {
+          recorder = new MediaRecorder(stream);
+        }
+
+        activeRecorder = recorder;
+        const startedAt = Date.now();
+        btn.classList.add("recording");
+
+        function updateRecLabel() {
+          const sec = Math.floor((Date.now() - startedAt) / 1000);
+          const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+          const ss = String(sec % 60).padStart(2, "0");
+          if (durationSec > 0) {
+            const left = Math.max(0, durationSec - sec);
+            btn.innerHTML = `<span>● ${left}s · Detener</span>`;
+          } else {
+            btn.innerHTML = `<span>⏹ ${mm}:${ss} · Detener</span>`;
+          }
+        }
+        updateRecLabel();
+        recTickId = setInterval(updateRecLabel, 350);
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+
+        recorder.onstop = () => {
+          cancelAnimationFrame(recRafId);
+          clearInterval(recTickId);
+          clearTimeout(recAutoStopId);
+          stream.getTracks().forEach((t) => t.stop());
+          activeRecorder = null;
+          btn.classList.remove("recording");
+
+          if (chunks.length === 0) {
+            setBtnStatus("Sin video", 1800);
+            return;
+          }
+          const actualMime = recorder.mimeType || fmt.mime || "video/webm";
+          const isMp4 = actualMime.toLowerCase().includes("mp4");
+          const ext = isMp4 ? "mp4" : "webm";
+          const blob = new Blob(chunks, { type: actualMime });
+          deliverBlob(blob, `${getSceneBaseName()}.${ext}`);
+          setBtnStatus(`✓ ${ext.toUpperCase()} guardado`, 2200);
+        };
+
+        recorder.onerror = () => {
+          cancelAnimationFrame(recRafId);
+          clearInterval(recTickId);
+          clearTimeout(recAutoStopId);
+          stream.getTracks().forEach((t) => t.stop());
+          activeRecorder = null;
+          btn.classList.remove("recording");
+          setBtnStatus("Error video", 2000);
+        };
+
+        recorder.start(250);
         if (durationSec > 0) {
-          const left = Math.max(0, durationSec - sec);
-          btn.innerHTML = `<span>● ${left}s · Detener</span>`;
+          recAutoStopId = setTimeout(stopActiveRecording, durationSec * 1000);
+        }
+      });
+    }
+
+    function startGifRecording(durationSec = 6, fps = 12) {
+      closeMenu();
+      if (isRecordingBusy()) {
+        stopActiveRecording();
+        return;
+      }
+
+      const src = findPrimaryCanvas();
+      const hasCustom = Boolean(customExporter && typeof customExporter.drawVideoFrame === "function");
+      if (!src && !hasCustom) {
+        setBtnStatus("GIF no soportado", 2000);
+        return;
+      }
+
+      // Reiniciar la animación desde el principio automáticamente
+      restartSceneFromBeginning();
+
+      requestAnimationFrame(() => {
+        let baseW;
+        let baseH;
+        if (hasCustom && typeof customExporter.getVideoSize === "function") {
+          const sz = customExporter.getVideoSize();
+          baseW = sz.width;
+          baseH = sz.height;
+        } else if (src) {
+          baseW = src.width || window.innerWidth;
+          baseH = src.height || window.innerHeight;
         } else {
-          btn.innerHTML = `<span>⏹ ${mm}:${ss} · Detener</span>`;
+          baseW = 540;
+          baseH = 540;
         }
-      }
-      updateRecLabel();
-      recTickId = setInterval(updateRecLabel, 350);
 
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-      };
+        const maxGifDim = 540;
+        const ratio = Math.min(1, maxGifDim / Math.max(baseW, baseH));
+        const gifW = Math.max(2, Math.round(baseW * ratio));
+        const gifH = Math.max(2, Math.round(baseH * ratio));
 
-      recorder.onstop = () => {
-        cancelAnimationFrame(recRafId);
-        clearInterval(recTickId);
-        clearTimeout(recAutoStopId);
-        stream.getTracks().forEach((t) => t.stop());
-        activeRecorder = null;
-        btn.classList.remove("recording");
+        const capCanvas = document.createElement("canvas");
+        capCanvas.width = gifW;
+        capCanvas.height = gifH;
+        const capCtx = capCanvas.getContext("2d", { willReadFrequently: true });
+        const bg = getSceneBgColor();
 
-        if (chunks.length === 0) {
-          setBtnStatus("Sin video", 1800);
-          return;
+        const frames = [];
+        const targetFrames = Math.max(6, Math.round(durationSec * fps));
+        const intervalMs = Math.round(1000 / fps);
+        const delayCs = Math.max(2, Math.round(100 / fps));
+        const startedAt = Date.now();
+        let finished = false;
+
+        btn.classList.add("recording");
+
+        function finishGif() {
+          if (finished) return;
+          finished = true;
+          clearInterval(captureTimer);
+          clearInterval(recTickId);
+          activeGifCancel = null;
+          btn.classList.remove("recording");
+
+          if (frames.length === 0) {
+            setBtnStatus("Sin frames", 1800);
+            return;
+          }
+
+          setBtnStatus("⚙ Creando GIF…", 0);
+          setTimeout(() => {
+            try {
+              const gifBlob = encodeAnimatedGif(frames, gifW, gifH, delayCs);
+              deliverBlob(gifBlob, `${getSceneBaseName()}.gif`);
+              setBtnStatus("✓ GIF guardado", 2200);
+            } catch (err) {
+              console.error("Error codificando GIF:", err);
+              setBtnStatus("Error GIF", 2000);
+            }
+          }, 24);
         }
-        const actualMime = recorder.mimeType || fmt.mime || "video/webm";
-        const isMp4 = actualMime.toLowerCase().includes("mp4");
-        const ext = isMp4 ? "mp4" : "webm";
-        const blob = new Blob(chunks, { type: actualMime });
-        deliverBlob(blob, `${getSceneBaseName()}.${ext}`);
-        setBtnStatus(`✓ ${ext.toUpperCase()} guardado`, 2200);
-      };
 
-      recorder.onerror = () => {
-        cancelAnimationFrame(recRafId);
-        clearInterval(recTickId);
-        clearTimeout(recAutoStopId);
-        stream.getTracks().forEach((t) => t.stop());
-        activeRecorder = null;
-        btn.classList.remove("recording");
-        setBtnStatus("Error video", 2000);
-      };
+        activeGifCancel = finishGif;
 
-      recorder.start(250);
-      if (durationSec > 0) {
-        recAutoStopId = setTimeout(stopActiveRecording, durationSec * 1000);
-      }
+        function captureOneFrame() {
+          if (finished) return;
+          if (hasCustom) {
+            customExporter.drawVideoFrame(capCtx, gifW, gifH);
+          } else {
+            capCtx.fillStyle = bg;
+            capCtx.fillRect(0, 0, gifW, gifH);
+            capCtx.drawImage(src, 0, 0, gifW, gifH);
+            drawOverlayTextIfPresent(capCtx, gifW, gifH);
+          }
+          const imgData = capCtx.getImageData(0, 0, gifW, gifH);
+          frames.push(new Uint8Array(imgData.data.buffer));
+          if (frames.length >= targetFrames) {
+            finishGif();
+          }
+        }
+
+        function updateGifLabel() {
+          const left = Math.max(0, durationSec - Math.floor((Date.now() - startedAt) / 1000));
+          btn.innerHTML = `<span>● GIF ${left}s · Detener</span>`;
+        }
+
+        updateGifLabel();
+        captureOneFrame();
+        const captureTimer = setInterval(captureOneFrame, intervalMs);
+        recTickId = setInterval(updateGifLabel, 300);
+      });
     }
 
     function addMenuSection(title) {
@@ -575,14 +971,20 @@
       addMenuItem("📷", "Foto JPG (HD)", "Ligera, ideal para WhatsApp / redes", () => exportImage("jpg"));
       addMenuItem("⚡", "Foto WebP (HD)", "Alta calidad y peso mínimo", () => exportImage("webp"));
 
-      if (supportsVideoExport()) {
-        const fmt = pickBestVideoFormat();
+      if (supportsVideoExport() || supportsGifExport()) {
+        const hasVideo = supportsVideoExport();
+        const fmt = hasVideo ? pickBestVideoFormat() : null;
         const fmtLabel = fmt ? fmt.label : "WebM";
         addMenuDivider();
-        addMenuSection(`Video animado (${fmtLabel} HD)`);
-        addMenuItem("🎬", `Video corto · 8 s (.${fmtLabel.toLowerCase()})`, "Grabación automática en 30 FPS", () => startVideoRecording(8));
-        addMenuItem("🎞", `Video completo · 15 s (.${fmtLabel.toLowerCase()})`, "Ideal para florecimientos completos", () => startVideoRecording(15));
-        addMenuItem("⏺", `Grabar libre (.${fmtLabel.toLowerCase()})`, "Inicia ahora y detén cuando quieras", () => startVideoRecording(0));
+        addMenuSection(hasVideo ? `Video y GIF (desde el inicio)` : "GIF animado (desde el inicio)");
+        if (supportsGifExport()) {
+          addMenuItem("✨", "GIF animado · 6 s (.gif)", "Bucle infinito compatible con WhatsApp", () => startGifRecording(6, 12));
+        }
+        if (hasVideo) {
+          addMenuItem("🎬", `Video corto · 8 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 8 s en 30 FPS", () => startVideoRecording(8));
+          addMenuItem("🎞", `Video completo · 15 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba florecimiento completo", () => startVideoRecording(15));
+          addMenuItem("⏺", `Grabar libre (.${fmtLabel.toLowerCase()})`, "Reinicia ahora y detén cuando quieras", () => startVideoRecording(0));
+        }
       } else {
         addMenuDivider();
         const note = document.createElement("div");
@@ -595,7 +997,7 @@
     btn.addEventListener("pointerdown", (e) => e.stopPropagation());
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (activeRecorder) {
+      if (isRecordingBusy()) {
         stopActiveRecording();
         return;
       }

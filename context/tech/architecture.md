@@ -7,8 +7,8 @@
 ```text
 Love/
 ├── README.md                         ← Repository overview, catalog, and usage guide
-├── index.html                        ← Root zero-dependency web gallery linking all 14 web scenes
-├── love_offline.html                 ← Single-file offline portable bundle (all 14 scenes embedded, ~482 KB)
+├── index.html                        ← Root zero-dependency web gallery linking all 15 web scenes
+├── love_offline.html                 ← Single-file offline portable bundle (all 15 scenes embedded, ~566 KB)
 ├── python/
 │   ├── love_core.py                  ← Shared Python core (math/easing, heart geo, import_cv2_safe, run_scene_app)
 │   ├── bloom.py                      ← Reusable botanical rendering & multi-scale optical glow engine
@@ -20,12 +20,12 @@ Love/
 ├── web/
 │   ├── shared/
 │   │   ├── scene-ui.css              ← Shared floating "← Galería", multi-format export menu & .controls styles
-│   │   └── scene-ui.js               ← LoveSceneUI dashboard, universal HTML/PNG/JPG/WebP/Video exporter & LoveMath
+│   │   └── scene-ui.js               ← LoveSceneUI dashboard, universal HTML/PNG/JPG/WebP/GIF/Video exporter & LoveMath
 │   ├── {rose_3d,sunflower,carta,corazon,corazon_mariposas,gatito,peces_koi,vela,kokoro}.html
 │   │                                 ← Zero-dependency single-file HTML5 Canvas scenes (Python parity)
 │   ├── cyber_page.html               ← Zero-dependency standalone browser port of apps/cyber-page/
-│   └── {corazon_3d,Flor,Para_Ti,aleatorio}.html
-│                                     ← Additional browser scenes (Canvas 2D / HTML5) from Pruebas
+│   └── {lirio_arana,corazon_3d,Flor,Para_Ti,aleatorio}.html
+│                                     ← Additional browser scenes (Canvas 2D / HTML5) including editable Spider Lily
 ├── apps/
 │   └── cyber-page/                   ← React 19 + TypeScript + Vite 7 + Tailwind + Radix UI app
 ├── scripts/
@@ -61,10 +61,10 @@ Love/
 - **Critical invariant:** Saves and restores `QT_QPA_PLATFORM_PLUGIN_PATH` around `import cv2` so OpenCV's bundled Qt5 plugin path never hijacks PyQt6.
 
 ### 6. Web Gallery (`index.html`), Standalone Scenes (`web/`), and `apps/cyber-page/`
-- `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 14 `web/*.html` scenes.
+- `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 15 `web/*.html` scenes.
 - `web/rose_3d.html` uses typed `Float32Array` particle buffers + an `O(N)` per-pixel Z-buffer + 1/4-resolution GPU-filtered bloom pass to match `python/rose_3d.py` smoothly at 60 FPS in browsers.
 - `web/cyber_page.html` provides a zero-build standalone dedication studio over a movie-grade Matrix digital rain engine (staggered grid-aligned column streams, white-hot glowing heads, phosphor trails, live shimmer, selectable katakana/Spanish/binary/romantic/custom-word charsets) where the message is always visible, all customizations live in a 4-tab drawer toggled from the top-right `Editar` button (`Texto`, `Tarjeta`, `Lluvia`, `Compartir`), and users can export lossless HD PNGs in 4 aspect ratios (`4:5`, `9:16`, `1:1`, `16:9`) or open/download a clean standalone dedicated page (`?data=...&view=1` or `.html`), while `apps/cyber-page/` keeps the React/Vite source (`apps/cyber-page/package.json`, `vite.config.ts`, `src/`).
-- `scripts/build_portable.py` generates `love_offline.html` (~482 KB), embedding all 14 scenes plus deduplicated `web/shared/scene-ui.{css,js}` in strict JSON and launching scenes inside a fullscreen `srcdoc` iframe viewer (with `postMessage` bridge for `← Galería`, standalone `.html` downloads, raw binary `Blob` downloads for `.mp4`/`.webm`, PNG/JPG/WebP data-URL downloads, standalone dedicated HTML exports, `Esc`, and mobile Back button via `history.pushState`/`popstate`). This bypasses Android/iOS `content://` and `file://` restrictions on relative HTML links.
+- `scripts/build_portable.py` generates `love_offline.html` (~566 KB), embedding all 15 scenes plus deduplicated `web/shared/scene-ui.{css,js}` in strict JSON and launching scenes inside a fullscreen `srcdoc` iframe viewer (with `postMessage` bridge for `← Galería`, standalone `.html` downloads, raw binary `Blob` downloads for `.mp4`/`.webm`, PNG/JPG/WebP data-URL downloads, standalone dedicated HTML exports, `Esc`, and mobile Back button via `history.pushState`/`popstate`). This bypasses Android/iOS `content://` and `file://` restrictions on relative HTML links.
 
 ## Architectural Risks & Boundaries
 - **GitHub 100 MB file limit:** `rosa.mp4` (`~151 MB`) MUST remain excluded via `.gitignore` (it is regenerable with `python/rose_3d.py`).

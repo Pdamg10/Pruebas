@@ -2,22 +2,23 @@
 <html lang="es">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         <title>Love — Galería de Escenas Generativas</title>
         <style>
             :root {
-                --bg: #140407;
-                --surface: rgba(20, 6, 10, 0.72);
-                --surface-hover: rgba(40, 11, 19, 0.86);
-                --border: rgba(255, 200, 210, 0.13);
-                --border-hover: rgba(244, 114, 182, 0.52);
-                --text: #faf3f5;
-                --muted: #d2b4bd;
+                --bg: #110307;
+                --surface: rgba(22, 6, 13, 0.72);
+                --surface-hover: rgba(38, 10, 22, 0.88);
+                --border: rgba(255, 200, 218, 0.14);
+                --border-hover: rgba(244, 114, 182, 0.56);
+                --text: #fcf5f8;
+                --muted: #d6b6c2;
                 --accent: #f472b6;
+                --accent-bright: #ff85c1;
                 --accent-soft: rgba(244, 114, 182, 0.16);
                 --cyan: #67e8f9;
                 --cyan-soft: rgba(103, 232, 249, 0.12);
-                --radius: 16px;
+                --radius: 20px;
             }
 
             * {
@@ -26,64 +27,39 @@
                 padding: 0;
             }
 
+            html {
+                scroll-behavior: smooth;
+            }
+
             body {
                 min-height: 100vh;
+                min-height: 100dvh;
                 background-color: var(--bg);
                 background-image:
                     radial-gradient(
-                        at 76.06844454409664% 76.12139286149493%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                        circle at 18% 12%,
+                        rgba(244, 63, 94, 0.24) 0%,
+                        rgba(244, 63, 94, 0) 44%
                     ),
                     radial-gradient(
-                        at 41.010250352346944% 19.48753162673098%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
+                        circle at 82% 18%,
+                        rgba(192, 38, 211, 0.2) 0%,
+                        rgba(192, 38, 211, 0) 46%
                     ),
                     radial-gradient(
-                        at 60.355949098682785% 74.64769020408862%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                        circle at 74% 78%,
+                        rgba(159, 18, 57, 0.42) 0%,
+                        rgba(159, 18, 57, 0) 56%
                     ),
                     radial-gradient(
-                        at 71.48135259883807% 91.0722426097601%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
+                        circle at 22% 84%,
+                        rgba(136, 19, 55, 0.36) 0%,
+                        rgba(136, 19, 55, 0) 54%
                     ),
                     radial-gradient(
-                        at 38.2884458416644% 50.48802883068031%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
-                    ),
-                    radial-gradient(
-                        at 8.531053308431302% 46.701726649832565%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
-                    ),
-                    radial-gradient(
-                        at 56.037317097473974% 82.26505628792124%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
-                    ),
-                    radial-gradient(
-                        at 62.38666955528303% 20.705059402817994%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
-                    ),
-                    radial-gradient(
-                        at 98.80995933743102% 92.1957455089243%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
-                    ),
-                    radial-gradient(
-                        at 72.54153486626436% 78.0422603883696%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 1) 0%,
-                        hsla(345.4054054054054, 69.81132075471699%, 10.392156862745098%, 0) 100%
-                    ),
-                    radial-gradient(
-                        at 20.785303134073985% 90.89791634648923%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 1) 0%,
-                        hsla(0, 69.56521739130434%, 27.058823529411764%, 0) 100%
+                        circle at 50% 48%,
+                        rgba(88, 12, 36, 0.34) 0%,
+                        rgba(17, 3, 7, 0) 68%
                     );
                 background-attachment: fixed;
                 color: var(--text);
@@ -96,44 +72,158 @@
                     sans-serif;
                 line-height: 1.5;
                 -webkit-font-smoothing: antialiased;
+                overflow-x: hidden;
+            }
+
+            #ambientCanvas {
+                position: fixed;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                z-index: 0;
+                pointer-events: none;
+            }
+
+            /* Sutil brillo radial superior */
+            .hero-aura {
+                position: fixed;
+                top: -220px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: min(920px, 120vw);
+                height: 460px;
+                border-radius: 50%;
+                background: radial-gradient(
+                    ellipse at center,
+                    rgba(244, 114, 182, 0.22) 0%,
+                    rgba(190, 24, 93, 0.1) 42%,
+                    rgba(17, 3, 7, 0) 74%
+                );
+                filter: blur(22px);
+                pointer-events: none;
+                z-index: 0;
             }
 
             .container {
-                max-width: 1120px;
+                position: relative;
+                z-index: 2;
+                max-width: 1160px;
                 margin: 0 auto;
-                padding: 48px 24px 64px;
+                padding: 56px 24px 72px;
             }
 
             header {
                 text-align: center;
-                margin-bottom: 36px;
+                margin-bottom: 40px;
             }
 
             .eyebrow {
-                display: inline-block;
-                font-size: 0.75rem;
-                letter-spacing: 0.14em;
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 0.74rem;
+                font-weight: 600;
+                letter-spacing: 0.15em;
                 text-transform: uppercase;
-                color: var(--accent);
-                background: var(--accent-soft);
-                border: 1px solid rgba(244, 114, 182, 0.25);
-                padding: 5px 12px;
+                color: #ffd0e6;
+                background: linear-gradient(
+                    135deg,
+                    rgba(244, 114, 182, 0.22),
+                    rgba(190, 24, 93, 0.14)
+                );
+                border: 1px solid rgba(244, 114, 182, 0.36);
+                box-shadow: 0 0 24px rgba(244, 114, 182, 0.18);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                padding: 6px 15px;
                 border-radius: 999px;
-                margin-bottom: 14px;
+                margin-bottom: 18px;
+            }
+
+            .eyebrow::before {
+                content: "";
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: var(--accent-bright);
+                box-shadow: 0 0 10px var(--accent-bright);
+                animation: pulseDot 2.2s ease-in-out infinite;
+            }
+
+            @keyframes pulseDot {
+                0%,
+                100% {
+                    opacity: 0.65;
+                    transform: scale(0.92);
+                }
+                50% {
+                    opacity: 1;
+                    transform: scale(1.22);
+                }
             }
 
             h1 {
-                font-size: clamp(1.9rem, 3.6vw, 2.75rem);
-                font-weight: 700;
-                letter-spacing: -0.025em;
-                margin-bottom: 10px;
+                font-size: clamp(2.05rem, 4.4vw, 3.25rem);
+                font-weight: 800;
+                letter-spacing: -0.03em;
+                line-height: 1.12;
+                margin-bottom: 14px;
+                background: linear-gradient(
+                    135deg,
+                    #ffffff 0%,
+                    #ffe2ef 46%,
+                    #f472b6 100%
+                );
+                -webkit-background-clip: text;
+                background-clip: text;
+                color: transparent;
+                filter: drop-shadow(0 6px 26px rgba(244, 114, 182, 0.24));
             }
 
             .subtitle {
                 color: var(--muted);
                 max-width: 640px;
-                margin: 0 auto;
-                font-size: 0.98rem;
+                margin: 0 auto 22px;
+                font-size: clamp(0.94rem, 1.8vw, 1.04rem);
+                line-height: 1.6;
+            }
+
+            .hero-stats {
+                display: inline-flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                padding: 6px 10px;
+                border-radius: 999px;
+                background: rgba(18, 5, 11, 0.66);
+                border: 1px solid rgba(255, 200, 218, 0.14);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                margin-bottom: 28px;
+            }
+
+            .stat-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 0.75rem;
+                font-weight: 500;
+                color: rgba(252, 236, 243, 0.86);
+                padding: 4px 10px;
+                border-radius: 999px;
+            }
+
+            .stat-pill strong {
+                color: #ffd0e6;
+                font-weight: 700;
+            }
+
+            .stat-sep {
+                width: 3px;
+                height: 3px;
+                border-radius: 50%;
+                background: rgba(244, 114, 182, 0.5);
             }
 
             .filters {
@@ -141,70 +231,142 @@
                 flex-wrap: wrap;
                 justify-content: center;
                 gap: 10px;
-                margin: 28px 0 32px;
+                margin: 0 0 36px;
             }
 
             .filter-btn {
                 appearance: none;
                 border: 1px solid var(--border);
-                background: var(--surface);
-                backdrop-filter: blur(10px);
-                -webkit-backdrop-filter: blur(10px);
+                background: rgba(20, 6, 12, 0.68);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
                 color: var(--muted);
-                padding: 8px 16px;
+                padding: 9px 18px;
                 border-radius: 999px;
-                font-size: 0.86rem;
-                font-weight: 500;
+                font-family: inherit;
+                font-size: 0.85rem;
+                font-weight: 600;
                 cursor: pointer;
                 transition:
-                    background 0.18s ease,
-                    color 0.18s ease,
-                    border-color 0.18s ease;
+                    transform 0.16s ease,
+                    background 0.2s ease,
+                    color 0.2s ease,
+                    border-color 0.2s ease,
+                    box-shadow 0.2s ease;
             }
 
             .filter-btn:hover {
                 color: var(--text);
-                border-color: rgba(255, 255, 255, 0.2);
+                border-color: rgba(244, 114, 182, 0.36);
+                transform: translateY(-1px);
             }
 
             .filter-btn.active {
-                background: var(--accent-soft);
-                color: var(--text);
-                border-color: rgba(244, 114, 182, 0.5);
+                background: linear-gradient(
+                    135deg,
+                    rgba(244, 114, 182, 0.3),
+                    rgba(190, 24, 93, 0.24)
+                );
+                color: #fff;
+                border-color: rgba(244, 114, 182, 0.72);
+                box-shadow: 0 0 22px rgba(244, 114, 182, 0.28);
             }
 
             .grid {
                 display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-                gap: 18px;
+                grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+                gap: 20px;
             }
 
             .card {
+                --card-accent: #f472b6;
+                --mx: 50%;
+                --my: 0%;
+                position: relative;
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
                 text-decoration: none;
                 color: inherit;
-                background: var(--surface);
-                backdrop-filter: blur(10px);
-                -webkit-backdrop-filter: blur(10px);
-                border: 1px solid var(--border);
+                background:
+                    radial-gradient(
+                        320px circle at var(--mx) var(--my),
+                        color-mix(in srgb, var(--card-accent) 16%, transparent),
+                        transparent 70%
+                    ),
+                    linear-gradient(
+                        160deg,
+                        rgba(28, 8, 17, 0.82) 0%,
+                        rgba(16, 4, 10, 0.88) 100%
+                    );
+                backdrop-filter: blur(14px);
+                -webkit-backdrop-filter: blur(14px);
+                border: 1px solid rgba(255, 206, 224, 0.14);
                 border-radius: var(--radius);
-                padding: 20px;
+                padding: 22px;
+                overflow: hidden;
+                box-shadow:
+                    0 10px 30px rgba(0, 0, 0, 0.32),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.08);
                 transition:
-                    transform 0.18s ease,
-                    background 0.18s ease,
-                    border-color 0.18s ease;
+                    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                    border-color 0.24s ease,
+                    box-shadow 0.24s ease,
+                    background 0.24s ease;
+                animation: cardFadeIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+            }
+
+            /* Línea luminosa superior acorde al tema de cada escena */
+            .card::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 18px;
+                right: 18px;
+                height: 2px;
+                border-radius: 999px;
+                background: linear-gradient(
+                    90deg,
+                    transparent,
+                    var(--card-accent),
+                    transparent
+                );
+                opacity: 0.45;
+                transition: opacity 0.24s ease, left 0.24s ease, right 0.24s ease;
             }
 
             .card:hover {
-                transform: translateY(-3px);
-                background: var(--surface-hover);
-                border-color: var(--border-hover);
+                transform: translateY(-5px);
+                border-color: color-mix(in srgb, var(--card-accent) 62%, transparent);
+                box-shadow:
+                    0 18px 42px rgba(0, 0, 0, 0.48),
+                    0 0 32px color-mix(in srgb, var(--card-accent) 22%, transparent),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+            }
+
+            .card:hover::before {
+                opacity: 1;
+                left: 10px;
+                right: 10px;
+            }
+
+            .card:active {
+                transform: translateY(-2px) scale(0.99);
             }
 
             .card.hidden {
                 display: none;
+            }
+
+            @keyframes cardFadeIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(14px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
             }
 
             .card-top {
@@ -212,19 +374,26 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 12px;
-                margin-bottom: 12px;
+                margin-bottom: 14px;
             }
 
             .card-icon {
-                width: 38px;
-                height: 38px;
-                border-radius: 10px;
+                width: 44px;
+                height: 44px;
+                border-radius: 13px;
                 display: grid;
                 place-items: center;
-                font-size: 1.15rem;
-                background: rgba(255, 255, 255, 0.04);
-                border: 1px solid var(--border);
+                font-size: 1.32rem;
+                background: color-mix(in srgb, var(--card-accent) 14%, rgba(255, 255, 255, 0.03));
+                border: 1px solid color-mix(in srgb, var(--card-accent) 34%, transparent);
+                box-shadow: 0 0 18px color-mix(in srgb, var(--card-accent) 18%, transparent);
                 flex-shrink: 0;
+                transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+            }
+
+            .card:hover .card-icon {
+                transform: scale(1.08) rotate(-3deg);
+                box-shadow: 0 0 24px color-mix(in srgb, var(--card-accent) 36%, transparent);
             }
 
             .badges {
@@ -235,9 +404,10 @@
             }
 
             .badge {
-                font-size: 0.72rem;
-                font-weight: 500;
-                padding: 3px 9px;
+                font-size: 0.7rem;
+                font-weight: 600;
+                letter-spacing: 0.03em;
+                padding: 4px 10px;
                 border-radius: 999px;
                 border: 1px solid transparent;
                 white-space: nowrap;
@@ -246,64 +416,136 @@
             .badge-canvas {
                 color: var(--cyan);
                 background: var(--cyan-soft);
-                border-color: rgba(103, 232, 249, 0.2);
+                border-color: rgba(103, 232, 249, 0.24);
             }
 
             .badge-three {
-                color: var(--accent);
-                background: var(--accent-soft);
-                border-color: rgba(244, 114, 182, 0.24);
+                color: color-mix(in srgb, var(--card-accent) 76%, #fff);
+                background: color-mix(in srgb, var(--card-accent) 16%, transparent);
+                border-color: color-mix(in srgb, var(--card-accent) 32%, transparent);
             }
 
             .card h2 {
-                font-size: 1.08rem;
-                font-weight: 600;
-                margin-bottom: 6px;
+                font-size: 1.12rem;
+                font-weight: 700;
+                letter-spacing: -0.01em;
+                margin-bottom: 7px;
+                color: #fff;
             }
 
             .card p {
                 color: var(--muted);
-                font-size: 0.88rem;
-                margin-bottom: 16px;
+                font-size: 0.89rem;
+                line-height: 1.55;
+                margin-bottom: 18px;
             }
 
             .card-footer {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                gap: 8px;
-                padding-top: 12px;
-                border-top: 1px solid var(--border);
-                font-size: 0.78rem;
-                color: var(--muted);
+                gap: 10px;
+                padding-top: 13px;
+                border-top: 1px solid rgba(255, 206, 224, 0.12);
+                font-size: 0.77rem;
+                color: rgba(214, 182, 194, 0.84);
             }
 
             .open-hint {
-                color: var(--accent);
-                font-weight: 600;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                color: color-mix(in srgb, var(--card-accent) 82%, #fff);
+                font-weight: 700;
+                white-space: nowrap;
+                transition: transform 0.2s ease;
+            }
+
+            .card:hover .open-hint {
+                transform: translateX(4px);
+            }
+
+            .gallery-foot {
+                margin-top: 48px;
+                text-align: center;
+                font-size: 0.78rem;
+                color: rgba(214, 182, 194, 0.62);
+                letter-spacing: 0.02em;
+            }
+
+            @media (max-width: 640px) {
+                .container {
+                    padding: 36px 16px 52px;
+                }
+                .grid {
+                    grid-template-columns: 1fr;
+                    gap: 14px;
+                }
+                .hero-stats {
+                    border-radius: 16px;
+                    padding: 8px 12px;
+                }
+                .stat-sep {
+                    display: none;
+                }
+                .card {
+                    padding: 18px;
+                }
             }
         </style>
     </head>
     <body>
+        <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+        <div class="hero-aura" aria-hidden="true"></div>
+
         <main class="container">
             <header>
                 <span class="eyebrow">Love · Creative Coding Gallery</span>
                 <h1>Escenas Generativas &amp; Arte Visual</h1>
                 <p class="subtitle">
-                    Colección de animaciones interactivas, arte generativo y escenas visuales para navegador, listas
-                    para explorar y descargar.
+                    Colección interactiva de animaciones procedurales, partículas 3D, botánica luminosa y dedicatorias
+                    personalizables listas para explorar y descargar.
                 </p>
 
+                <div class="hero-stats" aria-label="Resumen de la colección">
+                    <span class="stat-pill"><strong>15</strong> escenas</span>
+                    <span class="stat-sep" aria-hidden="true"></span>
+                    <span class="stat-pill">Descarga en <strong>HTML · PNG · JPG · WebP · GIF · Video</strong></span>
+                    <span class="stat-sep" aria-hidden="true"></span>
+                    <span class="stat-pill"><strong>100%</strong> interactivas</span>
+                </div>
+
                 <nav class="filters" aria-label="Filtrar escenas">
-                    <button class="filter-btn active" data-filter="all">Todas (14)</button>
+                    <button class="filter-btn active" data-filter="all">Todas (15)</button>
                     <button class="filter-btn" data-filter="corazones">Corazones (5)</button>
-                    <button class="filter-btn" data-filter="botanica">Botánica (3)</button>
+                    <button class="filter-btn" data-filter="botanica">Botánica (4)</button>
                     <button class="filter-btn" data-filter="ascii">ASCII &amp; Escenas (6)</button>
                 </nav>
             </header>
 
             <section class="grid" id="gallery">
-                <a class="card" href="web/rose_3d.html" data-tags="botanica python">
+                <a class="card" href="web/lirio_arana.html" data-tags="botanica" style="--card-accent: #ff2a55">
+                    <div>
+                        <div class="card-top">
+                            <span class="card-icon">🌺</span>
+                            <div class="badges">
+                                <span class="badge badge-three">Editable</span>
+                                <span class="badge badge-canvas">Bloom 2D</span>
+                            </div>
+                        </div>
+                        <h2>Lirio de Araña — Higanbana</h2>
+                        <p>
+                            Lirios rojos de araña floreciendo desde el tallo con pétalos rizados, estambres luminosos,
+                            partículas, bloom óptico y editor de color.
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <span>Editar color · Click luces · R · G</span>
+                        <span class="open-hint">Abrir →</span>
+                    </div>
+                </a>
+
+                <a class="card" href="web/rose_3d.html" data-tags="botanica python" style="--card-accent: #fb7185">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">🌹</span>
@@ -323,19 +565,19 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/cyber_page.html" data-tags="ascii">
+                <a class="card" href="web/cyber_page.html" data-tags="ascii" style="--card-accent: #ff69b4">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">⚡</span>
                             <div class="badges">
-                                <span class="badge badge-three">Interactiva</span>
-                                <span class="badge badge-canvas">CyberRain</span>
+                                <span class="badge badge-three">Estudio</span>
+                                <span class="badge badge-canvas">Matrix Rain</span>
                             </div>
                         </div>
                         <h2>Cyber Page — Dedicatoria Editable</h2>
                         <p>
-                            Dedicatoria siempre visible sobre lluvia de caracteres personalizable, con editor en la
-                            esquina superior derecha, exportación PNG HD y página aparte para compartir.
+                            Dedicatoria siempre visible sobre lluvia estilo Matrix personalizable, con estudio de 4
+                            pestañas, temas, PNG HD y página aparte.
                         </p>
                     </div>
                     <div class="card-footer">
@@ -344,7 +586,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/sunflower.html" data-tags="botanica python">
+                <a class="card" href="web/sunflower.html" data-tags="botanica python" style="--card-accent: #fbbf24">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">🌻</span>
@@ -364,7 +606,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/corazon_mariposas.html" data-tags="corazones python">
+                <a class="card" href="web/corazon_mariposas.html" data-tags="corazones python" style="--card-accent: #38bdf8">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">🦋</span>
@@ -384,7 +626,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/corazon.html" data-tags="corazones python">
+                <a class="card" href="web/corazon.html" data-tags="corazones python" style="--card-accent: #f43f5e">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">❤️</span>
@@ -404,7 +646,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/carta.html" data-tags="ascii python">
+                <a class="card" href="web/carta.html" data-tags="ascii python" style="--card-accent: #f472b6">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">💌</span>
@@ -421,7 +663,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/peces_koi.html" data-tags="ascii python">
+                <a class="card" href="web/peces_koi.html" data-tags="ascii python" style="--card-accent: #f59e0b">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">🐟</span>
@@ -441,7 +683,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/gatito.html" data-tags="ascii python">
+                <a class="card" href="web/gatito.html" data-tags="ascii python" style="--card-accent: #a78bfa">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">🐱</span>
@@ -458,7 +700,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/vela.html" data-tags="ascii python">
+                <a class="card" href="web/vela.html" data-tags="ascii python" style="--card-accent: #fb923c">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">🕯️</span>
@@ -478,7 +720,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/kokoro.html" data-tags="corazones python">
+                <a class="card" href="web/kokoro.html" data-tags="corazones python" style="--card-accent: #ec4899">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">💗</span>
@@ -498,7 +740,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/corazon_3d.html" data-tags="corazones">
+                <a class="card" href="web/corazon_3d.html" data-tags="corazones" style="--card-accent: #22d3ee">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">💎</span>
@@ -518,7 +760,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/Flor.html" data-tags="botanica">
+                <a class="card" href="web/Flor.html" data-tags="botanica" style="--card-accent: #e879f9">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">🌸</span>
@@ -538,7 +780,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/Para_Ti.html" data-tags="corazones">
+                <a class="card" href="web/Para_Ti.html" data-tags="corazones" style="--card-accent: #fb7185">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">🎀</span>
@@ -555,7 +797,7 @@
                     </div>
                 </a>
 
-                <a class="card" href="web/aleatorio.html" data-tags="ascii">
+                <a class="card" href="web/aleatorio.html" data-tags="ascii" style="--card-accent: #c084fc">
                     <div>
                         <div class="card-top">
                             <span class="card-icon">💫</span>
@@ -572,10 +814,16 @@
                     </div>
                 </a>
             </section>
+
+            <footer class="gallery-foot">
+                Toca cualquier escena para abrirla · Usa <strong>Descargar ▾</strong> dentro de cada animación para
+                exportar en HTML, imagen HD o video
+            </footer>
         </main>
 
         <script>
             (() => {
+                "use strict";
                 const STORAGE_KEY = "love_gallery_state";
                 const buttons = document.querySelectorAll(".filter-btn");
                 const cards = document.querySelectorAll(".card");
@@ -585,6 +833,16 @@
                 if ("scrollRestoration" in history) {
                     history.scrollRestoration = "manual";
                 }
+
+                // Entrada escalonada limpia para tarjetas
+                cards.forEach((card, idx) => {
+                    card.style.animationDelay = `${Math.min(idx * 35, 360)}ms`;
+                    card.addEventListener("pointermove", e => {
+                        const rect = card.getBoundingClientRect();
+                        card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+                        card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+                    });
+                });
 
                 function saveState() {
                     try {
@@ -659,6 +917,79 @@
                 window.addEventListener("pageshow", restoreState);
 
                 restoreState();
+
+                // Partículas ambientales suaves (destellos rosados y dorados en profundidad)
+                const canvas = document.getElementById("ambientCanvas");
+                const ctx = canvas && canvas.getContext("2d");
+                const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                if (canvas && ctx && !reduceMotion) {
+                    const PALETTE = [
+                        [244, 114, 182],
+                        [251, 113, 133],
+                        [255, 214, 232],
+                        [251, 191, 36],
+                        [192, 132, 252],
+                    ];
+                    let w = 0;
+                    let h = 0;
+                    let motes = [];
+
+                    function initMotes() {
+                        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                        w = window.innerWidth;
+                        h = window.innerHeight;
+                        canvas.width = Math.floor(w * dpr);
+                        canvas.height = Math.floor(h * dpr);
+                        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                        const count = Math.min(54, Math.max(24, Math.floor((w * h) / 28000)));
+                        motes = Array.from({ length: count }, () => {
+                            const c = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+                            return {
+                                x: Math.random() * w,
+                                y: Math.random() * h,
+                                r: 1.1 + Math.random() * 2.4,
+                                vx: (Math.random() - 0.5) * 0.22,
+                                vy: -(0.12 + Math.random() * 0.36),
+                                phase: Math.random() * Math.PI * 2,
+                                speed: 0.012 + Math.random() * 0.02,
+                                rgb: c,
+                            };
+                        });
+                    }
+
+                    window.addEventListener("resize", initMotes, { passive: true });
+                    initMotes();
+
+                    function animateMotes() {
+                        ctx.clearRect(0, 0, w, h);
+                        for (let i = 0; i < motes.length; i++) {
+                            const m = motes[i];
+                            m.x += m.vx + Math.sin(m.phase) * 0.14;
+                            m.y += m.vy;
+                            m.phase += m.speed;
+
+                            if (m.y < -12) {
+                                m.y = h + 12;
+                                m.x = Math.random() * w;
+                            }
+                            if (m.x < -12) m.x = w + 12;
+                            if (m.x > w + 12) m.x = -12;
+
+                            const alpha = 0.18 + 0.42 * (0.5 + 0.5 * Math.sin(m.phase));
+                            const [r, g, b] = m.rgb;
+                            const glow = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 5.2);
+                            glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.95).toFixed(3)})`);
+                            glow.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.25).toFixed(3)})`);
+                            glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+                            ctx.fillStyle = glow;
+                            ctx.beginPath();
+                            ctx.arc(m.x, m.y, m.r * 5.2, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                        requestAnimationFrame(animateMotes);
+                    }
+                    requestAnimationFrame(animateMotes);
+                }
             })();
         </script>
     </body>

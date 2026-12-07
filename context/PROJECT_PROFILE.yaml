@@ -54,6 +54,7 @@ architecture:
       entry: index.html
       shared_ui: [web/shared/scene-ui.css, web/shared/scene-ui.js]
       files:
+        - web/lirio_arana.html
         - web/rose_3d.html
         - web/cyber_page.html
         - web/sunflower.html
@@ -69,7 +70,7 @@ architecture:
         - web/Para_Ti.html
         - web/aleatorio.html
       stack: [HTML5, Canvas 2D, Vanilla JS, CSS]
-      purpose: Root gallery (`index.html`) linking 14 standalone browser scenes (including 3D Z-buffer Rose and standalone Cyber Page).
+      purpose: Root gallery (`index.html`) linking 15 standalone browser scenes (including editable Red Spider Lily, 3D Z-buffer Rose, and Cyber Page studio).
     - name: cyber-page-app
       path: apps/cyber-page
       stack: [React 19, TypeScript 5.9, Vite 7, Tailwind CSS 3, Radix UI, Framer Motion]

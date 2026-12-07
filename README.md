@@ -6,7 +6,7 @@ Colección unificada de animaciones procedurales, arte ASCII luminoso, partícul
 
 ## Vista rápida de la galería web
 
-Abre `index.html` desde un servidor local (o activa **GitHub Pages** desde la rama `main`, carpeta `/`) para navegar las **14 escenas interactivas** sin pasos de compilación:
+Abre `index.html` desde un servidor local (o activa **GitHub Pages** desde la rama `main`, carpeta `/`) para navegar las **15 escenas interactivas** sin pasos de compilación:
 
 ```bash
 python3 -m http.server 8000
@@ -19,6 +19,7 @@ python3 -m http.server 8000
 
 | Escena | Web (`web/`) | Escritorio (`python/`) | Controles principales |
 | --- | --- | --- | --- |
+| **Lirio de Araña — Higanbana** | `web/lirio_arana.html` | — | Florecimiento desde tallo + bloom + partículas · `Editar` color de pétalos · `Click` luces · `G` glow · `R` repetir |
 | **Bloom — Rosa 3D** | `web/rose_3d.html` | `python/rose_3d.py` | Arrastrar para rotar · `Espacio` pausa · `R` reiniciar · `G` glow · `--save rosa.mp4` |
 | **Cyber Page** | `web/cyber_page.html` | *(React/Vite en `apps/cyber-page/`)* | Panel `Cyber Rain` · Editar carta · `Enviar` copia URL `?data=...` |
 | **Sunflower — Bloom** | `web/sunflower.html` | `python/sunflower.py` + `python/bloom.py` | `Click` / `R` reiniciar · `Espacio` pausa · `Esc` salir |
@@ -40,9 +41,10 @@ python3 -m http.server 8000
 
 ```text
 Love/
-├── index.html          # Galería web principal (14 escenas con filtros, cero dependencias)
+├── index.html          # Galería web principal (15 escenas con filtros, cero dependencias)
+├── love_offline.html   # Bundle portátil de un solo archivo con las 15 escenas 100% offline
 ├── python/             # Escenas de escritorio PyQt6 / OpenCV / Matplotlib + love_core.py + bloom.py
-├── web/                # 14 escenas web + dashboard/utilidades compartidas en web/shared/
+├── web/                # 15 escenas web + dashboard/exportador multi-formato en web/shared/
 ├── apps/
 │   └── cyber-page/     # Código fuente React 19 + TypeScript + Vite 7 + Tailwind + Radix UI
 ├── scripts/aief.py     # Validador AIEF L3 nativo en Python (cero dependencias)
