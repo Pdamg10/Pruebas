@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gatito Navideño — ASCII Lights</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000000;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Mono", Consolas, monospace;
+      color: #f4efe8;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .controls {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right, 16px));
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+      opacity: 0.52;
+      transition: opacity 0.25s ease;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 210, 140, 0.28);
+      background: rgba(12, 12, 18, 0.64);
+      color: #f4efe8;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(34, 24, 30, 0.82);
+      border-color: rgba(255, 224, 165, 0.56);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Animación ASCII de gatito navideño con luces, árbol de Navidad y ventana con nieve"></canvas>
+
+  <nav class="controls" aria-label="Controles de animación">
+    <button class="btn" id="btn-pause" type="button" title="Pausar o reanudar (Espacio)">Pausar</button>
+    <button class="btn" id="btn-replay" type="button" title="Repetir animación (R)">↻ Repetir</button>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =====================================================================
+      // CONFIGURACIÓN PERSONALIZABLE (edita aquí a tu gusto)
+      // =====================================================================
+      const CONFIG = {
+        cols: 112,
+        rows: 66,
+        ramp: " .,:;-=+*#%@",
+        greetingLine1: "Merry",
+        greetingLine2: "Christmas",
+        greetingAppearAt: 8.4,
+        speed: 1.0,
+        snowflakes: 42,         // Nieve dentro de la ventana
+        bgSnowflakes: 145,      // Nieve cayendo por todo el fondo
+        fgSnowflakes: 26,       // Copos suaves en primer plano
+        snowyGround: true,      // Suelo nevado bajo el gatito y el árbol
+        interactiveLook: true,
+      };
+
+      // =====================================================================
+      // UTILIDADES
+      // =====================================================================
+      const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+      const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
+      const easeInOutCubic = (t) => {
+        const u = clamp(t);
+        return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      };
+      const smoothstep = (e0, e1, x) => {
+        const u = clamp((x - e0) / (e1 - e0));
+        return u * u * (3 - 2 * u);
+      };
+
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let r = Math.imul(a ^ (a >>> 15), 1 | a);
+          r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const rng = createRng(1225);
+      const COLS = CONFIG.cols;
+      const ROWS = CONFIG.rows;
+      const ramp = CONFIG.ramp;
+      const rampLen = ramp.length - 1;
+
+      // Offscreen rasterizer (1 pixel = 1 celda ASCII)
+      const srcCanvas = document.createElement("canvas");
+      srcCanvas.width = COLS;
+      srcCanvas.height = ROWS;
+      const sctx = srcCanvas.getContext("2d", { willReadFrequently: true });
+
+      // =====================================================================
+      // ELEMENTOS PRECOMPUTADOS DE LA ESCENA
+      // =====================================================================
+
+      // Silueta del gatito para el trazo del cometa inicial (00:00 -> 00:01.8)
+      const catOutline = [
+        [37, 58], [32, 54], [30, 47], [32, 39], [35, 34],
+        [33, 27], [34, 18], [41, 22], [47, 21], [53, 22],
+        [60, 18], [61, 27], [59, 34], [62, 39], [64, 47],
+        [63, 55], [70, 56], [75, 52], [74, 47], [68, 49],
+        [62, 58], [50, 59], [37, 58],
+      ];
+
+      // Guirnalda de bombillos rodeando al gatito (como en catlights.py)
+      const bulbColors = [
+        [255, 72, 72],
+        [72, 238, 122],
+        [255, 215, 74],
+        [82, 188, 255],
+        [255, 118, 210],
+      ];
+      const catLights = [
+        { x: 35, y: 40, c: 0, ph: 0.2 },
+        { x: 42, y: 42, c: 2, ph: 1.1 },
+        { x: 50, y: 43, c: 1, ph: 2.0 },
+        { x: 58, y: 41, c: 3, ph: 2.9 },
+        { x: 63, y: 46, c: 0, ph: 3.7 },
+        { x: 57, y: 50, c: 2, ph: 4.5 },
+        { x: 48, y: 52, c: 4, ph: 5.2 },
+        { x: 38, y: 51, c: 1, ph: 0.7 },
+        { x: 31, y: 54, c: 2, ph: 1.8 },
+        { x: 41, y: 57, c: 0, ph: 2.5 },
+        { x: 54, y: 58, c: 1, ph: 3.4 },
+        { x: 66, y: 56, c: 0, ph: 4.1 },
+        { x: 73, y: 52, c: 2, ph: 5.0 },
+      ];
+
+      // Luces del árbol de Navidad a la derecha
+      const treeCx = 91;
+      const treeTopY = 12;
+      const treeBotY = 55;
+      const treeLights = Array.from({ length: 34 }, (_, i) => {
+        const frac = (i + 0.5) / 34;
+        const y = treeTopY + 4 + frac * (treeBotY - treeTopY - 6);
+        const halfW = 1.5 + frac * 14.5;
+        const x = treeCx + (rng() * 2 - 1) * halfW * 0.86;
+        return {
+          x,
+          y,
+          c: i % bulbColors.length,
+          ph: rng() * Math.PI * 2,
+          spd: 2.2 + rng() * 2.4,
+        };
+      });
+
+      // Copos de nieve dentro de la ventana (izquierda)
+      const snow = Array.from({ length: CONFIG.snowflakes }, () => ({
+        x: 6 + rng() * 24,
+        y: 8 + rng() * 29,
+        vy: 3.2 + rng() * 4.5,
+        vx: -0.8 + rng() * 1.6,
+        ph: rng() * Math.PI * 2,
+      }));
+
+      // Nieve cayendo por todo el fondo (capas lejana y media)
+      const snowChars = [".", "·", "*", "+", "❄", "°"];
+      const bgSnow = Array.from({ length: CONFIG.bgSnowflakes }, () => {
+        const depth = rng(); // 0 = lejos, 1 = más cerca
+        return {
+          x: rng(),
+          y: rng(),
+          vy: 0.032 + depth * 0.068,
+          vx: -0.008 + rng() * 0.022,
+          swayAmp: 0.008 + depth * 0.014,
+          swaySpd: 0.7 + rng() * 1.3,
+          ph: rng() * Math.PI * 2,
+          alpha: 0.22 + depth * 0.52,
+          sizeMul: 0.72 + depth * 0.55,
+          char: depth > 0.72 ? snowChars[Math.floor(rng() * snowChars.length)] : (depth > 0.35 ? "*" : "·"),
+        };
+      });
+
+      // Copos suaves en primer plano para sensación de profundidad
+      const fgSnow = Array.from({ length: CONFIG.fgSnowflakes }, () => ({
+        x: rng(),
+        y: rng(),
+        vy: 0.075 + rng() * 0.055,
+        vx: -0.012 + rng() * 0.028,
+        swayAmp: 0.016 + rng() * 0.016,
+        swaySpd: 0.8 + rng() * 1.1,
+        ph: rng() * Math.PI * 2,
+        alpha: 0.25 + rng() * 0.32,
+        char: rng() > 0.45 ? "*" : "·",
+      }));
+
+      // Corazoncitos rosados flotando sobre el gatito (t > 6.4s)
+      const hearts = [
+        { ox: -6, delay: 0.0, spd: 3.2, size: 1.05 },
+        { ox:  3, delay: 0.7, spd: 2.8, size: 0.90 },
+        { ox: -1, delay: 1.5, spd: 3.5, size: 1.15 },
+        { ox:  7, delay: 2.3, spd: 2.9, size: 0.85 },
+      ];
+
+      // Corazones interactivos al tocar / hacer click
+      const userHearts = [];
+
+      // Puntero para que los ojos del gatito sigan suavemente el cursor
+      const pointer = { nx: 0, ny: 0, sx: 0, sy: 0 };
+
+      // =====================================================================
+      // DIBUJO DE CADA ELEMENTO EN EL FRAMEBUFFER ASCII (112×66)
+      // =====================================================================
+      function drawSnowyGround(g, t) {
+        if (!CONFIG.snowyGround) return;
+        const vis = smoothstep(1.3, 2.8, t);
+        if (vis <= 0.01) return;
+
+        g.save();
+        g.globalAlpha = vis * 0.88;
+
+        // Colinas suaves de nieve al fondo/suelo bajo el gatito y el árbol
+        const grad = g.createLinearGradient(0, ROWS - 11, 0, ROWS);
+        grad.addColorStop(0.0, "#7b96ba");
+        grad.addColorStop(0.45, "#a9c2e0");
+        grad.addColorStop(1.0, "#dcebff");
+        g.fillStyle = grad;
+
+        g.beginPath();
+        g.moveTo(0, ROWS);
+        g.lineTo(0, ROWS - 6.5);
+        g.bezierCurveTo(COLS * 0.22, ROWS - 10.5, COLS * 0.44, ROWS - 5.5, COLS * 0.65, ROWS - 8.5);
+        g.bezierCurveTo(COLS * 0.80, ROWS - 10.8, COLS * 0.92, ROWS - 7.5, COLS, ROWS - 6.0);
+        g.lineTo(COLS, ROWS);
+        g.closePath();
+        g.fill();
+
+        g.restore();
+      }
+
+      function drawWindow(g, t) {
+        const vis = smoothstep(1.8, 3.2, t);
+        if (vis <= 0.01) return;
+
+        const wx = 5;
+        const wy = 7;
+        const ww = 25;
+        const wh = 31;
+
+        g.save();
+        g.globalAlpha = vis;
+
+        // Cielo nocturno azul oscuro dentro de la ventana
+        const sky = g.createLinearGradient(wx, wy, wx, wy + wh);
+        sky.addColorStop(0.0, "#101b3d");
+        sky.addColorStop(0.65, "#192a54");
+        sky.addColorStop(1.0, "#243b68");
+        g.fillStyle = sky;
+        g.fillRect(wx, wy, ww, wh);
+
+        // Luna brillante arriba a la derecha de la ventana
+        const moonGrad = g.createRadialGradient(wx + 19, wy + 7, 0.5, wx + 19, wy + 7, 5.5);
+        moonGrad.addColorStop(0.0, "rgba(255, 250, 224, 1)");
+        moonGrad.addColorStop(0.45, "rgba(210, 226, 255, 0.65)");
+        moonGrad.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+        g.fillStyle = moonGrad;
+        g.beginPath();
+        g.arc(wx + 19, wy + 7, 5.5, 0, Math.PI * 2);
+        g.fill();
+
+        // Nieve cayendo dentro del marco de la ventana
+        g.save();
+        g.beginPath();
+        g.rect(wx + 1, wy + 1, ww - 2, wh - 2);
+        g.clip();
+        g.fillStyle = "#e6f2ff";
+        for (const f of snow) {
+          const sy = wy + (((f.y - wy + t * f.vy) % wh) + wh) % wh;
+          const sx = wx + (((f.x - wx + t * f.vx + Math.sin(t * 1.8 + f.ph) * 1.4) % ww) + ww) % ww;
+          g.fillRect(sx, sy, 1.0, 1.0);
+        }
+        // Nieve acumulada en el alféizar inferior
+        g.fillStyle = "#cddff5";
+        g.fillRect(wx + 1, wy + wh - 3, ww - 2, 2.5);
+        g.restore();
+
+        // Marco y cruceta de la ventana
+        g.strokeStyle = "#6c7a96";
+        g.lineWidth = 1.6;
+        g.strokeRect(wx, wy, ww, wh);
+        g.beginPath();
+        g.moveTo(wx + ww * 0.5, wy);
+        g.lineTo(wx + ww * 0.5, wy + wh);
+        g.moveTo(wx, wy + wh * 0.52);
+        g.lineTo(wx + ww, wy + wh * 0.52);
+        g.stroke();
+
+        // Alféizar inferior
+        g.fillStyle = "#8896b0";
+        g.fillRect(wx - 1.5, wy + wh, ww + 3, 2);
+
+        g.restore();
+      }
+
+      function drawChristmasTree(g, t) {
+        const vis = smoothstep(1.3, 2.9, t);
+        if (vis <= 0.01) return;
+
+        g.save();
+        g.globalAlpha = vis;
+
+        // Tronco
+        g.fillStyle = "#5c3820";
+        g.fillRect(treeCx - 2.2, treeBotY - 1, 4.4, 6);
+
+        // Capas de ramas del pino (triángulos superpuestos con degradado verde bosque)
+        const tiers = [
+          { y0: treeTopY + 2,  y1: treeTopY + 14, w: 6.5 },
+          { y0: treeTopY + 10, y1: treeTopY + 24, w: 10.5 },
+          { y0: treeTopY + 19, y1: treeTopY + 35, w: 13.8 },
+          { y0: treeTopY + 29, y1: treeBotY,      w: 16.8 },
+        ];
+
+        for (const tr of tiers) {
+          const tg = g.createLinearGradient(treeCx - tr.w, tr.y0, treeCx + tr.w, tr.y1);
+          tg.addColorStop(0.0, "#194d26");
+          tg.addColorStop(0.5, "#2b753a");
+          tg.addColorStop(1.0, "#143b1e");
+          g.fillStyle = tg;
+          g.beginPath();
+          g.moveTo(treeCx, tr.y0);
+          g.lineTo(treeCx - tr.w, tr.y1);
+          g.lineTo(treeCx + tr.w, tr.y1);
+          g.closePath();
+          g.fill();
+        }
+
+        // Guirnalda dorada diagonal sobre el árbol
+        g.strokeStyle = "rgba(255, 212, 102, 0.55)";
+        g.lineWidth = 1.1;
+        for (let i = 0; i < 4; i++) {
+          const yL = treeTopY + 11 + i * 10;
+          const span = 4 + i * 3.4;
+          g.beginPath();
+          g.moveTo(treeCx - span, yL);
+          g.quadraticCurveTo(treeCx, yL + 3.2, treeCx + span, yL + 1.5);
+          g.stroke();
+        }
+
+        // Luces navideñas parpadeando
+        for (const l of treeLights) {
+          const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * l.spd + l.ph));
+          const [r, gr, b] = bulbColors[l.c];
+          const lg = g.createRadialGradient(l.x, l.y, 0.2, l.x, l.y, 2.4);
+          lg.addColorStop(0.0, `rgba(${r}, ${gr}, ${b}, ${tw.toFixed(2)})`);
+          lg.addColorStop(0.5, `rgba(${r}, ${gr}, ${b}, ${(tw * 0.45).toFixed(2)})`);
+          lg.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          g.fillStyle = lg;
+          g.beginPath();
+          g.arc(l.x, l.y, 2.4, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Estrella dorada brillante en la punta del árbol
+        const starPulse = 0.85 + 0.15 * Math.sin(t * 3.6);
+        const sg = g.createRadialGradient(treeCx, treeTopY, 0.4, treeCx, treeTopY, 6.2 * starPulse);
+        sg.addColorStop(0.0, "rgba(255, 252, 210, 1)");
+        sg.addColorStop(0.4, "rgba(255, 206, 66, 0.82)");
+        sg.addColorStop(1.0, "rgba(255, 160, 20, 0)");
+        g.fillStyle = sg;
+        g.beginPath();
+        g.arc(treeCx, treeTopY, 6.2 * starPulse, 0, Math.PI * 2);
+        g.fill();
+
+        // Regalos debajo del árbol
+        g.fillStyle = "#c9323e";
+        g.fillRect(treeCx - 11, treeBotY + 1, 7, 5);
+        g.fillStyle = "#ffd25a";
+        g.fillRect(treeCx - 8, treeBotY + 1, 1.3, 5);
+
+        g.fillStyle = "#2d7dd2";
+        g.fillRect(treeCx + 4, treeBotY + 2, 7, 4);
+        g.fillStyle = "#ff6b81";
+        g.fillRect(treeCx + 7, treeBotY + 2, 1.3, 4);
+
+        g.restore();
+      }
+
+      function drawCat(g, t) {
+        const fillP = smoothstep(1.2, 2.5, t);
+        if (fillP <= 0.01) return;
+
+        const cx = 47;
+        const bodyY = 47;
+        const breathe = Math.sin(t * 2.1) * 0.45;
+
+        // Inclinación curiosa de la cabeza (como en 00:07-00:09 del video)
+        const tiltWave =
+          Math.sin(clamp((t - 6.6) / 2.8) * Math.PI) * 0.14 +
+          Math.sin(t * 0.9) * 0.03 +
+          (CONFIG.interactiveLook ? pointer.sx * 0.06 : 0);
+
+        g.save();
+        g.globalAlpha = fillP;
+
+        // 1) Cola rizada atigrada (balanceo suave)
+        const tailWag = Math.sin(t * 2.4) * 2.2;
+        g.strokeStyle = "#adb6c2";
+        g.lineWidth = 3.4;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(cx + 12, bodyY + 9);
+        g.bezierCurveTo(
+          cx + 22, bodyY + 12,
+          cx + 28 + tailWag * 0.5, bodyY + 6 + tailWag * 0.4,
+          cx + 25 + tailWag, bodyY + 1 + tailWag * 0.3
+        );
+        g.stroke();
+
+        // Rayas oscuras en la cola
+        g.strokeStyle = "#4c5360";
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(cx + 20, bodyY + 9);
+        g.lineTo(cx + 21, bodyY + 12);
+        g.moveTo(cx + 25 + tailWag * 0.5, bodyY + 5);
+        g.lineTo(cx + 27 + tailWag * 0.5, bodyY + 7);
+        g.stroke();
+
+        // 2) Cuerpo sentado esponjoso (degradado gris atigrado con pecho blanco cremoso)
+        const bodyGrad = g.createRadialGradient(cx, bodyY - 2, 2, cx, bodyY + 2, 18);
+        bodyGrad.addColorStop(0.0, "#eef2f7");
+        bodyGrad.addColorStop(0.55, "#b7c0cc");
+        bodyGrad.addColorStop(1.0, "#687282");
+        g.fillStyle = bodyGrad;
+        g.beginPath();
+        g.ellipse(cx, bodyY + breathe * 0.4, 15.2, 13.5, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // Pecho blanco esponjoso
+        g.fillStyle = "#f4f6fa";
+        g.beginPath();
+        g.ellipse(cx, bodyY + 1.5, 7.6, 8.8, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // Rayas atigradas en los flancos del cuerpo
+        g.strokeStyle = "#565e6d";
+        g.lineWidth = 1.3;
+        for (const side of [-1, 1]) {
+          for (let k = 0; k < 3; k++) {
+            const ry = bodyY - 2 + k * 4.2;
+            g.beginPath();
+            g.moveTo(cx + side * 14, ry);
+            g.quadraticCurveTo(cx + side * 10, ry + 1.2, cx + side * 8, ry + 0.5);
+            g.stroke();
+          }
+        }
+
+        // Patitas delanteras blancas
+        g.fillStyle = "#eef2f8";
+        g.beginPath();
+        g.ellipse(cx - 5.2, bodyY + 11.2, 4.2, 2.8, 0, 0, Math.PI * 2);
+        g.ellipse(cx + 5.2, bodyY + 11.2, 4.2, 2.8, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // 3) Cabeza (con inclinación y pivote en el cuello)
+        const headCx = cx;
+        const headCy = 29 + breathe * 0.5;
+
+        g.save();
+        g.translate(headCx, headCy);
+        g.rotate(tiltWave);
+
+        // Orejas puntiagudas (con leve movimiento)
+        const earTwitch = Math.sin(t * 3.1) > 0.92 ? 0.14 : 0;
+        for (const side of [-1, 1]) {
+          g.save();
+          g.translate(side * 9.5, -8.5);
+          g.rotate(side * (0.22 + (side > 0 ? earTwitch : 0)));
+          // Exterior de oreja
+          g.fillStyle = "#9aa4b2";
+          g.beginPath();
+          g.moveTo(-4.8, 3.5);
+          g.lineTo(0, -7.2);
+          g.lineTo(4.8, 3.5);
+          g.closePath();
+          g.fill();
+          // Interior rosado suave
+          g.fillStyle = "#e6a8b8";
+          g.beginPath();
+          g.moveTo(-2.5, 2.2);
+          g.lineTo(0, -4.2);
+          g.lineTo(2.5, 2.2);
+          g.closePath();
+          g.fill();
+          g.restore();
+        }
+
+        // Cráneo y mejillas mullidas
+        const headGrad = g.createRadialGradient(0, -1, 2, 0, 0, 15.5);
+        headGrad.addColorStop(0.0, "#edf1f7");
+        headGrad.addColorStop(0.62, "#aeb7c4");
+        headGrad.addColorStop(1.0, "#667080");
+        g.fillStyle = headGrad;
+        g.beginPath();
+        g.ellipse(0, 0, 14.2, 11.5, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // Zona clara del hocico
+        g.fillStyle = "#f2f5fa";
+        g.beginPath();
+        g.ellipse(0, 4.4, 7.2, 4.8, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // Rayas atigradas clásicas en la frente y mejillas
+        g.strokeStyle = "#48505e";
+        g.lineWidth = 1.25;
+        g.lineCap = "round";
+        // Frente (3 rayitas verticales)
+        g.beginPath();
+        g.moveTo(-3.2, -10.2); g.lineTo(-2.4, -6.2);
+        g.moveTo(0, -10.8);    g.lineTo(0, -5.8);
+        g.moveTo(3.2, -10.2);  g.lineTo(2.4, -6.2);
+        // Mejillas
+        for (const side of [-1, 1]) {
+          g.moveTo(side * 13.5, 0.5); g.lineTo(side * 9.5, 1.5);
+          g.moveTo(side * 13.0, 3.4); g.lineTo(side * 9.2, 3.6);
+        }
+        g.stroke();
+
+        // 4) Ojos enormes expresivos (dormido -> despierta en 3.4s -> parpadeo natural)
+        const wakeP = smoothstep(3.3, 4.1, t);
+        const blinkCycle = (t - 4.5) % 3.8;
+        const isBlink = t > 4.5 && blinkCycle > 3.55 && blinkCycle < 3.74;
+        const happyMoment = t > 9.4 && t < 10.6;
+        const eyeOpen = wakeP * (isBlink ? 0.1 : 1.0);
+
+        const lookX = (CONFIG.interactiveLook ? pointer.sx * 1.15 : 0) + Math.sin(t * 0.7) * 0.65;
+        const lookY = (CONFIG.interactiveLook ? pointer.sy * 0.65 : 0);
+
+        for (const side of [-1, 1]) {
+          const ex = side * 5.2;
+          const ey = -0.2;
+
+          if (happyMoment) {
+            // Ojos felices en arco (^ ^)
+            g.strokeStyle = "#1c222b";
+            g.lineWidth = 1.6;
+            g.beginPath();
+            g.arc(ex, ey + 1.2, 3.1, Math.PI * 1.15, Math.PI * 1.85);
+            g.stroke();
+          } else if (eyeOpen < 0.25) {
+            // Ojos cerrados tranquilos (v v)
+            g.strokeStyle = "#222933";
+            g.lineWidth = 1.5;
+            g.beginPath();
+            g.arc(ex, ey - 0.6, 3.0, Math.PI * 0.18, Math.PI * 0.82);
+            g.stroke();
+          } else {
+            // Ojos verdes luminosos abiertos
+            const erY = 3.6 * eyeOpen;
+            // Contorno oscuro
+            g.fillStyle = "#10161c";
+            g.beginPath();
+            g.ellipse(ex, ey, 3.7, erY + 0.4, 0, 0, Math.PI * 2);
+            g.fill();
+
+            // Iris verde esmeralda brillante
+            const irisGrad = g.createRadialGradient(ex, ey + 0.8, 0.3, ex, ey, 3.4);
+            irisGrad.addColorStop(0.0, "#7dff9a");
+            irisGrad.addColorStop(0.65, "#28c85a");
+            irisGrad.addColorStop(1.0, "#0f5e2c");
+            g.fillStyle = irisGrad;
+            g.beginPath();
+            g.ellipse(ex, ey, 3.3, erY, 0, 0, Math.PI * 2);
+            g.fill();
+
+            // Pupila oscura que sigue sutilmente la mirada
+            g.fillStyle = "#080c10";
+            g.beginPath();
+            g.ellipse(ex + lookX, ey + lookY, 1.85, erY * 0.72, 0, 0, Math.PI * 2);
+            g.fill();
+
+            // Brillo especular blanco grande (efecto tierno)
+            g.fillStyle = "#ffffff";
+            g.beginPath();
+            g.arc(ex - 1.1 + lookX * 0.3, ey - 1.2 * eyeOpen, 1.05, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+
+        // Naricita rosada + boquita ":3"
+        g.fillStyle = "#ff859d";
+        g.beginPath();
+        g.moveTo(-1.5, 3.3);
+        g.lineTo(1.5, 3.3);
+        g.lineTo(0, 4.9);
+        g.closePath();
+        g.fill();
+
+        g.strokeStyle = "#3f4654";
+        g.lineWidth = 1.0;
+        g.beginPath();
+        g.arc(-1.4, 5.4, 1.4, 0.1, Math.PI * 0.9);
+        g.arc(1.4, 5.4, 1.4, 0.1, Math.PI * 0.9);
+        g.stroke();
+
+        g.restore(); // fin cabeza
+
+        // 5) Lazo rojo navideño en el cuello
+        const bowY = 39.2 + breathe * 0.4;
+        g.fillStyle = "#e62434";
+        g.beginPath();
+        g.moveTo(cx, bowY);
+        g.lineTo(cx - 6.2, bowY - 2.6);
+        g.lineTo(cx - 5.6, bowY + 2.6);
+        g.closePath();
+        g.moveTo(cx, bowY);
+        g.lineTo(cx + 6.2, bowY - 2.6);
+        g.lineTo(cx + 5.6, bowY + 2.6);
+        g.closePath();
+        g.fill();
+        // Nudo brillante del lazo
+        g.fillStyle = "#ff5c6a";
+        g.beginPath();
+        g.arc(cx, bowY, 1.9, 0, Math.PI * 2);
+        g.fill();
+
+        // 6) Guirnalda de luces enrollada alrededor del gatito
+        const lightsP = smoothstep(1.6, 2.8, t);
+        if (lightsP > 0.02) {
+          g.save();
+          g.globalAlpha *= lightsP;
+          g.strokeStyle = "rgba(85, 110, 95, 0.85)";
+          g.lineWidth = 0.9;
+          g.beginPath();
+          for (let i = 0; i < catLights.length; i++) {
+            const p = catLights[i];
+            if (i === 0) g.moveTo(p.x, p.y);
+            else g.lineTo(p.x, p.y);
+          }
+          g.stroke();
+
+          for (const b of catLights) {
+            const tw = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 3.4 + b.ph));
+            const [r, gr, bl] = bulbColors[b.c];
+            const bg = g.createRadialGradient(b.x, b.y, 0.3, b.x, b.y, 3.2);
+            bg.addColorStop(0.0, `rgba(${r}, ${gr}, ${bl}, ${tw.toFixed(2)})`);
+            bg.addColorStop(0.45, `rgba(${r}, ${gr}, ${bl}, ${(tw * 0.5).toFixed(2)})`);
+            bg.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+            g.fillStyle = bg;
+            g.beginPath();
+            g.arc(b.x, b.y, 3.2, 0, Math.PI * 2);
+            g.fill();
+          }
+          g.restore();
+        }
+
+        g.restore();
+      }
+
+      // Cometa luminoso que dibuja la silueta del gatito al principio (00:00 -> 00:01.9)
+      function drawIntroTrace(g, t) {
+        const traceFade = 1 - smoothstep(1.85, 2.6, t);
+        if (traceFade <= 0.01) return;
+
+        const prog = easeInOutCubic(t / 1.75);
+        const totalSegs = catOutline.length - 1;
+        const fIdx = prog * totalSegs;
+        const whole = Math.floor(fIdx);
+        const frac = fIdx - whole;
+
+        g.save();
+        g.globalAlpha = traceFade;
+        g.strokeStyle = "#d8e6ff";
+        g.lineWidth = 1.4;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(catOutline[0][0], catOutline[0][1]);
+        for (let i = 1; i <= whole && i < catOutline.length; i++) {
+          g.lineTo(catOutline[i][0], catOutline[i][1]);
+        }
+        let tipX = catOutline[catOutline.length - 1][0];
+        let tipY = catOutline[catOutline.length - 1][1];
+        if (whole < totalSegs) {
+          tipX = catOutline[whole][0] + (catOutline[whole + 1][0] - catOutline[whole][0]) * frac;
+          tipY = catOutline[whole][1] + (catOutline[whole + 1][1] - catOutline[whole][1]) * frac;
+          g.lineTo(tipX, tipY);
+        }
+        g.stroke();
+
+        // Cabeza brillante del cometa trazador
+        const cg = g.createRadialGradient(tipX, tipY, 0.5, tipX, tipY, 7.5);
+        cg.addColorStop(0.0, "rgba(255, 252, 232, 1)");
+        cg.addColorStop(0.4, "rgba(255, 214, 128, 0.85)");
+        cg.addColorStop(1.0, "rgba(255, 160, 60, 0)");
+        g.fillStyle = cg;
+        g.beginPath();
+        g.arc(tipX, tipY, 7.5, 0, Math.PI * 2);
+        g.fill();
+
+        g.restore();
+      }
+
+      // Corazoncitos rosados flotantes sobre el gatito (00:06.5+)
+      function drawFloatingHearts(g, t, dt) {
+        const drawHeartShape = (hx, hy, sz, alpha) => {
+          if (alpha <= 0.02) return;
+          g.save();
+          g.translate(hx, hy);
+          g.scale(sz, sz);
+          g.globalAlpha = alpha;
+          g.fillStyle = "#ff6fa5";
+          g.beginPath();
+          g.moveTo(0, 1.9);
+          g.bezierCurveTo(-2.6, 0.1, -2.8, -2.0, -1.2, -2.0);
+          g.bezierCurveTo(-0.3, -2.0, 0, -1.0, 0, -0.7);
+          g.bezierCurveTo(0, -1.0, 0.3, -2.0, 1.2, -2.0);
+          g.bezierCurveTo(2.8, -2.0, 2.6, 0.1, 0, 1.9);
+          g.fill();
+          g.restore();
+        };
+
+        if (t >= 6.4) {
+          for (const h of hearts) {
+            const cycle = ((t - 6.4 - h.delay) % 3.6 + 3.6) % 3.6;
+            if (t - 6.4 < h.delay) continue;
+            const p = cycle / 3.6;
+            const hx = 47 + h.ox + Math.sin(t * 2.2 + h.delay * 3) * 1.8;
+            const hy = 18 - p * 12;
+            const alpha = Math.sin(p * Math.PI) * 0.95;
+            drawHeartShape(hx, hy, h.size, alpha);
+          }
+        }
+
+        // Corazones creados al hacer click/tocar
+        for (let i = userHearts.length - 1; i >= 0; i--) {
+          const uh = userHearts[i];
+          uh.age += dt;
+          if (uh.age >= uh.life) {
+            userHearts.splice(i, 1);
+            continue;
+          }
+          uh.x += uh.vx * dt;
+          uh.y += uh.vy * dt;
+          const a = Math.sin((uh.age / uh.life) * Math.PI);
+          drawHeartShape(uh.x, uh.y, uh.size, a);
+        }
+      }
+
+      // =====================================================================
+      // CANVAS PRINCIPAL & VIEWPORT
+      // =====================================================================
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const btnPause = document.getElementById("btn-pause");
+      const btnReplay = document.getElementById("btn-replay");
+
+      const view = { w: 1000, h: 700, dpr: 1, cellW: 8, cellH: 10, offX: 0, offY: 0, fontSize: 10 };
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+
+        view.w = w;
+        view.h = h;
+        view.dpr = dpr;
+
+        const aspect = 0.62;
+        const maxCellW = (w * 0.96) / COLS;
+        const maxCellH = (h * 0.92) / ROWS;
+        const cellH = Math.min(maxCellH, maxCellW / aspect);
+        const cellW = cellH * aspect;
+
+        view.cellW = cellW;
+        view.cellH = cellH;
+        view.fontSize = Math.max(6, Math.round(cellH * 0.98));
+        view.offX = (w - COLS * cellW) * 0.5;
+        view.offY = (h - ROWS * cellH) * 0.5;
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // =====================================================================
+      // INTERACTIVIDAD
+      // =====================================================================
+      let elapsed = 0;
+      let paused = false;
+      let lastTs = performance.now();
+
+      function restart() {
+        elapsed = 0;
+        paused = false;
+        btnPause.textContent = "Pausar";
+      }
+
+      function togglePause() {
+        paused = !paused;
+        btnPause.textContent = paused ? "Reanudar" : "Pausar";
+      }
+
+      btnReplay.addEventListener("click", restart);
+      btnPause.addEventListener("click", togglePause);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "r" || e.key === "R") {
+          restart();
+        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        pointer.nx = clamp((e.clientX / Math.max(1, view.w)) * 2 - 1, -1, 1);
+        pointer.ny = clamp((e.clientY / Math.max(1, view.h)) * 2 - 1, -1, 1);
+      });
+
+      window.addEventListener("pointerleave", () => {
+        pointer.nx = 0;
+        pointer.ny = 0;
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const gc = (e.clientX - view.offX) / view.cellW;
+        const gr = (e.clientY - view.offY) / view.cellH;
+        for (let i = 0; i < 4; i++) {
+          userHearts.push({
+            x: gc + (Math.random() - 0.5) * 4,
+            y: gr + (Math.random() - 0.5) * 2,
+            vx: (Math.random() - 0.5) * 4,
+            vy: -(4 + Math.random() * 4),
+            size: 0.8 + Math.random() * 0.5,
+            age: 0,
+            life: 1.3 + Math.random() * 0.6,
+          });
+        }
+      });
+
+      // =====================================================================
+      // LOOP PRINCIPAL ASCII (60 FPS)
+      // =====================================================================
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) elapsed += dt * CONFIG.speed;
+
+        pointer.sx += (pointer.nx - pointer.sx) * Math.min(1, dt * 6.0);
+        pointer.sy += (pointer.ny - pointer.sy) * Math.min(1, dt * 6.0);
+
+        // 1) Renderizar toda la escena 2D en el framebuffer 112×66
+        sctx.clearRect(0, 0, COLS, ROWS);
+        drawSnowyGround(sctx, elapsed);
+        drawWindow(sctx, elapsed);
+        drawChristmasTree(sctx, elapsed);
+        drawCat(sctx, elapsed);
+        drawIntroTrace(sctx, elapsed);
+        drawFloatingHearts(sctx, elapsed, dt);
+
+        const pixels = sctx.getImageData(0, 0, COLS, ROWS).data;
+
+        // 2) Fondo nocturno invernal profundo + nieve cayendo por todo el fondo
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        const bgGrad = ctx.createRadialGradient(
+          view.w * 0.5, view.h * 0.45, 0,
+          view.w * 0.5, view.h * 0.5, Math.max(view.w, view.h) * 0.78
+        );
+        bgGrad.addColorStop(0.0, "#0a1326");
+        bgGrad.addColorStop(0.55, "#050914");
+        bgGrad.addColorStop(1.0, "#010308");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, view.w, view.h);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        // Capa de nieve en todo el fondo (detrás de la escena ASCII)
+        const snowFadeIn = smoothstep(0.0, 1.4, elapsed);
+        for (const f of bgSnow) {
+          const fy = (((f.y + elapsed * f.vy) % 1) + 1) % 1;
+          const fx = (((f.x + elapsed * f.vx + Math.sin(elapsed * f.swaySpd + f.ph) * f.swayAmp) % 1) + 1) % 1;
+          const sz = Math.max(7, Math.round(view.fontSize * f.sizeMul));
+          ctx.font = `600 ${sz}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+          ctx.fillStyle = `rgba(206, 226, 255, ${(f.alpha * snowFadeIn).toFixed(2)})`;
+          ctx.fillText(f.char, fx * view.w, fy * view.h);
+        }
+
+        // 3) Grilla ASCII coloreada de la escena principal
+        ctx.font = `700 ${view.fontSize}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+
+        for (let r = 0; r < ROWS; r++) {
+          const py = view.offY + (r + 0.5) * view.cellH;
+          for (let c = 0; c < COLS; c++) {
+            const off = (r * COLS + c) * 4;
+            const alpha = pixels[off + 3];
+            if (alpha < 14) continue;
+
+            const cr = pixels[off];
+            const cg = pixels[off + 1];
+            const cb = pixels[off + 2];
+            const lum = ((0.299 * cr + 0.587 * cg + 0.114 * cb) / 255) * (alpha / 255);
+            if (lum < 0.045) continue;
+
+            const charIdx = Math.min(rampLen, Math.max(1, Math.round(lum * rampLen)));
+            ctx.fillStyle = `rgb(${cr}, ${cg}, ${cb})`;
+            ctx.fillText(ramp[charIdx], view.offX + (c + 0.5) * view.cellW, py);
+          }
+        }
+
+        // 4) Copos suaves en primer plano flotando frente a la escena
+        ctx.font = `700 ${Math.max(8, Math.round(view.fontSize * 1.15))}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+        for (const f of fgSnow) {
+          const fy = (((f.y + elapsed * f.vy) % 1) + 1) % 1;
+          const fx = (((f.x + elapsed * f.vx + Math.sin(elapsed * f.swaySpd + f.ph) * f.swayAmp) % 1) + 1) % 1;
+          ctx.fillStyle = `rgba(232, 244, 255, ${(f.alpha * snowFadeIn).toFixed(2)})`;
+          ctx.fillText(f.char, fx * view.w, fy * view.h);
+        }
+
+        // 3) Texto "Merry Christmas" en script cálido luminoso arriba (00:08.4+)
+        const textP = smoothstep(CONFIG.greetingAppearAt, CONFIG.greetingAppearAt + 1.6, elapsed);
+        if (textP > 0.01 && (CONFIG.greetingLine1 || CONFIG.greetingLine2)) {
+          ctx.save();
+          ctx.globalAlpha = textP;
+          const titleSize = Math.max(20, Math.round(view.cellH * 4.4));
+          ctx.font = `italic 600 ${titleSize}px Georgia, "Brush Script MT", "Segoe Script", serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(255, 214, 130, 0.72)";
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = "#fff5dc";
+
+          const tx = view.offX + COLS * 0.48 * view.cellW;
+          const ty = view.offY + 7.5 * view.cellH;
+          ctx.fillText(CONFIG.greetingLine1, tx, ty);
+          ctx.fillText(CONFIG.greetingLine2, tx, ty + titleSize * 1.05);
+          ctx.restore();
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

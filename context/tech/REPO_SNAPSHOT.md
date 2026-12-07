@@ -1,0 +1,66 @@
+# Repository Snapshot — Love
+
+Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10/Pruebas` and organizing by target type.
+
+## Environment & Runtime
+- **Git repository:** Initialized from `https://github.com/Pdamg10/Pruebas.git` (`origin`, branch `main`, descending cleanly from `2e92a66 Initial commit`).
+- **Python virtualenv:** `.venv` (`Python 3.14.8`).
+- **Core Python libraries:**
+  - `PyQt6` `6.12.0` (`Qt 6.12.0`)
+  - `numpy` `2.5.4`
+  - `Pillow` (`PIL`) `13.0.0`
+  - `opencv-python` (`cv2`) `5.1.0`
+  - `matplotlib` `3.11.2`
+- **Web & Frontend:** Root zero-dependency gallery `index.html`, 12 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind app in `apps/cyber-page/`.
+
+## Organized Source Inventory
+
+### Python Modules (`python/`, 10 files)
+| File | Lines | Primary Classes / Entry | Dependencies |
+|------|-------|-------------------------|--------------|
+| `python/bloom.py` | 1,044 | `Scene`, `GlowEffect`, `_BloomRenderer`, `_BloomCanvasWidget`, `scene()`, `glow()` | `PyQt6`, `numpy`, `Pillow` |
+| `python/corazon_mariposas.py` | 752 | `Butterfly`, `CorazonMariposasWidget`, `build_wing_sprite()`, `main()` | `PyQt6`, `numpy`, `Pillow` |
+| `python/gatito.py` | 735 | `GatitoAsciiWidget`, `main()` | `PyQt6`, `numpy` |
+| `python/peces_koi.py` | 618 | `PecesKoiWidget`, `main()` | `PyQt6`, `numpy`, `Pillow` |
+| `python/carta.py` | 500 | `CartaAsciiWidget`, `main()` | `PyQt6`, `numpy` |
+| `python/rose_3d.py` | 499 | `Bloom`, `run_window()`, `run_video()`, `main()` | `numpy`, `cv2`, `PyQt6` |
+| `python/vela.py` | 492 | `VelaAsciiWidget`, `main()` | `PyQt6`, `numpy` |
+| `python/corazon.py` | 397 | `WordItem`, `LoveHeartWidget`, `main()` | `PyQt6` |
+| `python/kokoro.py` | 98 | `FuncAnimation` parametric heart `"I Love You"` | `numpy`, `matplotlib` |
+| `python/sunflower.py` | 17 | Declarative script importing `scene`, `glow` from `bloom` | `numpy`, `bloom` |
+
+### Web Gallery & HTML5 Scenes (`index.html` + `web/`, 13 files)
+| File | Lines | Title | Notes |
+|------|-------|-------|-------|
+| `index.html` | ~360 | Love — Galería de Escenas Generativas | Root zero-dependency gallery with category filter |
+| `web/corazon_mariposas.html` | 1,038 | Corazón de Mariposas — Morpho Azul & Plata | Zero-dep Canvas 2D |
+| `web/sunflower.html` | 998 | Sunflower — Bloom | Zero-dep Canvas 2D |
+| `web/gatito.html` | 995 | Gatito Navideño — ASCII Lights | Zero-dep Canvas 2D |
+| `web/peces_koi.html` | 912 | Golden Koi — The Endless Flow | Zero-dep Canvas 2D |
+| `web/vela.html` | 724 | Vela — Incendio ASCII | Zero-dep Canvas 2D |
+| `web/carta.html` | 670 | Carta — Sobre a Rosa ASCII | Zero-dep Canvas 2D |
+| `web/corazon.html` | 601 | Love Heart — En Todos los Idiomas | Zero-dep Canvas 2D |
+| `web/Flor.html` | 377 | Flor Animada - Árbol de Corazón Perfecto | Merged from `Pruebas/kokoro/` |
+| `web/Para_Ti.html` | 326 | Para Ti | Merged from `Pruebas/kokoro/` (Google Fonts) |
+| `web/3DKokoro.html` | 318 | Corazón de Partículas - Three.js | Merged from `Pruebas/kokoro/` (Three.js CDN) |
+| `web/aleatorio.html` | 276 | Animación de Amor | Merged from `Pruebas/kokoro/` (Google Fonts) |
+| `web/kokoro.html` | 150 | Para ti ❤️ | Renamed from legacy Kokoro entry page (Zero-dep Canvas 2D) |
+
+### Frontend Sub-App (`apps/cyber-page/`)
+- `apps/cyber-page/package.json` — React 19 + TypeScript 5.9 + Vite 7 + Tailwind CSS 3 + Radix UI + Framer Motion (`src/pages/Home.tsx`, `src/sections/BirthdayCard.tsx`, `src/sections/CyberRain.tsx`, 53 UI primitives in `src/components/ui/`).
+
+### Artifacts & Tooling Directories
+- `.gitignore` — Excludes `.venv/`, `__pycache__/`, `*.mp4` (`rosa.mp4`), `node_modules/`, `dist/`, logs, IDE files.
+- `rosa.mp4` (`~158.7 MB`, gitignored) — Local MP4 render from `python/rose_3d.py`.
+- `.venv/` (gitignored) — Local Python 3.14 virtual environment.
+- `scripts/aief.py` — Zero-dependency AIEF L3 validator (`doctor` & `validate refs`).
+- `AGENTS.md`, `context/`, `workflow/`, `docs/standards/`, `.ai-adapters/`, `.cursor/`, `.github/` — AIEF L3 engineering memory & workflow scaffolding.
+
+## Verified Commands
+- Run a scene: `.venv/bin/python python/<scene>.py`
+- Export 3D rose video: `.venv/bin/python python/rose_3d.py --save rosa.mp4 --duration 12 --size 1080x1920 --headless`
+- Headless snapshot: `QT_QPA_PLATFORM=offscreen LOVE_SNAPSHOT=4.0:/tmp/snap.png .venv/bin/python python/carta.py`
+- Serve gallery locally: `python3 -m http.server 8000` (open `http://localhost:8000/`)
+- Run Cyber Page app: `cd apps/cyber-page && npm install && npm run dev`
+- Syntax check: `.venv/bin/python -m py_compile python/*.py scripts/*.py`
+- AIEF checks: `.venv/bin/python scripts/aief.py doctor` and `.venv/bin/python scripts/aief.py validate refs`

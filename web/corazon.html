@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Love Heart — En Todos los Idiomas</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      color: #ffe5e8;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .controls {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right, 16px));
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+      opacity: 0.52;
+      transition: opacity 0.25s ease;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 92, 114, 0.30);
+      background: rgba(18, 6, 10, 0.58);
+      color: #ffe5e8;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.82rem;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(48, 12, 20, 0.78);
+      border-color: rgba(255, 118, 136, 0.58);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Corazón formado con Te amo en múltiples idiomas"></canvas>
+
+  <nav class="controls" aria-label="Controles de animación">
+    <button class="btn" id="btn-pause" type="button" title="Pausar o reanudar (Espacio)">Pausar</button>
+    <button class="btn" id="btn-replay" type="button" title="Repetir animación (R)">↻ Repetir</button>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =====================================================================
+      // CONFIGURACIÓN PERSONALIZABLE (edita aquí a tu gusto)
+      // =====================================================================
+      const CONFIG = {
+        // 64 idiomas distintos de "Te amo" (puedes agregar o quitar los que quieras)
+        phrases: [
+          "Te amo",
+          "I love you",
+          "Je t'aime",
+          "Ti amo",
+          "Eu te amo",
+          "Ich liebe dich",
+          "Seni seviyorum",
+          "Ik hou van jou",
+          "Jag älskar dig",
+          "Jeg elsker deg",
+          "Jeg elsker dig",
+          "Minä rakastan sinua",
+          "Ég elska þig",
+          "Kocham cię",
+          "Miluji tě",
+          "Ľúbim ťa",
+          "Szeretlek",
+          "Te iubesc",
+          "Σ' αγαπώ",
+          "Я тебя люблю",
+          "Я тебе кохаю",
+          "Обичам те",
+          "Volim te",
+          "Ljubim te",
+          "Aš tave myliu",
+          "Es tevi mīlu",
+          "Ma armastan sind",
+          "Të dua",
+          "T'estimo",
+          "Maite zaitut",
+          "Quérote",
+          "Rwy'n dy garu di",
+          "Tá grá agam duit",
+          "Amo te",
+          "Mi amas vin",
+          "愛してる",
+          "사랑해",
+          "我爱你",
+          "ฉันรักคุณ",
+          "Anh yêu em",
+          "Aku cinta kamu",
+          "Saya cinta padamu",
+          "Mahal kita",
+          "मैं तुमसे प्यार करता हूँ",
+          "আমি তোমায় ভালোবাসি",
+          "أحبك",
+          "دوستت دارم",
+          "אני אוהב אותך",
+          "Nakupenda",
+          "Ngiyakuthanda",
+          "Mo nifẹ rẹ",
+          "Ek is lief vir jou",
+          "Aloha au iā ʻoe",
+          "Aroha ahau ki a koe",
+          "Kuyayki",
+          "Rohayhu",
+          "Nimitztlazohtla",
+          "მიყვარხარ",
+          "Ես սիրում եմ քեզ",
+          "Мен сені сүйемін",
+          "Би чамд хайртай",
+          "Te quiero",
+          "Wo ai ni",
+          "Saranghae",
+        ],
+
+        // Paleta rojo / coral / rosado cálido sobre negro puro
+        colors: [
+          "#ff384c",
+          "#ff4d5e",
+          "#f23548",
+          "#ff6675",
+          "#e62e42",
+          "#ff7a88",
+          "#ff5468",
+          "#d9263a",
+        ],
+
+        // Separación mínima entre palabras para garantizar cero superposición
+        padX: 7,
+        padY: 5,
+
+        // Distancia mínima entre dos apariciones del mismo idioma (en px lógicos)
+        minSamePhraseDist: 210,
+
+        // Duración total del trazado progresivo (contorno + relleno ordenado)
+        contourDuration: 5.8,
+        fillDuration: 7.2,
+
+        heartbeatAfterDone: true,
+        glowStrength: 0.55,
+        speed: 1.0,
+      };
+
+      // =====================================================================
+      // GEOMETRÍA DEL CORAZÓN PARAMÉTRICO
+      // =====================================================================
+      const LOGICAL_W = 1000;
+      const LOGICAL_H = 1000;
+      const HEART_SCALE = 25.0;
+      const CENTER_X = LOGICAL_W * 0.5;
+      const CENTER_Y = LOGICAL_H * 0.47;
+
+      const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+      const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
+      const easeOutBack = (t, s = 1.2) => {
+        const u = clamp(t);
+        return 1 + (s + 1) * Math.pow(u - 1, 3) + s * Math.pow(u - 1, 2);
+      };
+
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let r = Math.imul(a ^ (a >>> 15), 1 | a);
+          r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Ecuación clásica: x = 16 sin³(t), y = 13 cos(t) - 5 cos(2t) - 2 cos(3t) - cos(4t)
+      function heartPoint(t, scale = 1.0) {
+        const sinT = Math.sin(t);
+        const x = 16 * sinT * sinT * sinT;
+        const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        return {
+          x: CENTER_X + x * HEART_SCALE * scale,
+          y: CENTER_Y - y * HEART_SCALE * scale,
+        };
+      }
+
+      // Polígono del contorno del corazón para comprobar exactamente si una caja cabe adentro
+      const heartPoly = Array.from({ length: 180 }, (_, i) =>
+        heartPoint((i / 180) * Math.PI * 2, 0.96)
+      );
+
+      function pointInHeart(px, py) {
+        let inside = false;
+        for (let i = 0, j = heartPoly.length - 1; i < heartPoly.length; j = i++) {
+          const xi = heartPoly[i].x, yi = heartPoly[i].y;
+          const xj = heartPoly[j].x, yj = heartPoly[j].y;
+          const intersect =
+            yi > py !== yj > py &&
+            px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi;
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function boxInsideHeart(x, y, halfW, halfH) {
+        return (
+          pointInHeart(x, y) &&
+          pointInHeart(x - halfW, y - halfH) &&
+          pointInHeart(x + halfW, y - halfH) &&
+          pointInHeart(x - halfW, y + halfH) &&
+          pointInHeart(x + halfW, y + halfH)
+        );
+      }
+
+      // =====================================================================
+      // CANVAS & VIEWPORT
+      // =====================================================================
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const btnPause = document.getElementById("btn-pause");
+      const btnReplay = document.getElementById("btn-replay");
+
+      const view = { w: 800, h: 800, dpr: 1, scale: 1, offX: 0, offY: 0 };
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+
+        view.w = w;
+        view.h = h;
+        view.dpr = dpr;
+        view.scale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+        view.offX = (w - LOGICAL_W * view.scale) * 0.5;
+        view.offY = (h - LOGICAL_H * view.scale) * 0.5;
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // =====================================================================
+      // EMPAQUETADO SIN COLISIONES (BOUNDING-BOX PACKING REAL)
+      // =====================================================================
+      const FONT_STACK = `"Segoe UI", Roboto, "Noto Sans", sans-serif`;
+
+      function buildLayout() {
+        const rng = createRng(2026);
+        const placedBoxes = []; // { x0, y0, x1, y1 }
+        const contourItems = [];
+        const fillItems = [];
+
+        // Control anti-repetición: contador de uso + posiciones de cada idioma
+        const usageCount = new Map();
+        const phrasePositions = new Map();
+        for (const p of CONFIG.phrases) {
+          usageCount.set(p, 0);
+          phrasePositions.set(p, []);
+        }
+
+        // Medir ancho real de cada frase con Canvas measureText
+        const measureCache = new Map();
+        function measurePhrase(text, size) {
+          const key = `${size}|${text}`;
+          let w = measureCache.get(key);
+          if (w === undefined) {
+            ctx.font = `700 ${size}px ${FONT_STACK}`;
+            w = ctx.measureText(text).width;
+            measureCache.set(key, w);
+          }
+          return { w, h: size * 1.15 };
+        }
+
+        function collides(x0, y0, x1, y1) {
+          for (let i = 0; i < placedBoxes.length; i++) {
+            const b = placedBoxes[i];
+            if (x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function tooCloseToSamePhrase(text, x, y, minDist) {
+          const pts = phrasePositions.get(text);
+          if (!pts || pts.length === 0) return false;
+          const minDist2 = minDist * minDist;
+          for (let i = 0; i < pts.length; i++) {
+            const dx = x - pts[i].x;
+            const dy = y - pts[i].y;
+            if (dx * dx + dy * dy < minDist2) return true;
+          }
+          return false;
+        }
+
+        // Barajar copia de frases y priorizar las menos usadas para máxima variedad
+        function getBalancedCandidates() {
+          const list = CONFIG.phrases.map((text) => ({
+            text,
+            count: usageCount.get(text) || 0,
+            tie: rng(),
+          }));
+          list.sort((a, b) => (a.count - b.count) || (a.tie - b.tie));
+          return list;
+        }
+
+        function tryPlace(x, y, minSize, maxSize, requireInsideHeart, targetList, preferredOrder) {
+          const size = Math.round(minSize + rng() * (maxSize - minSize));
+          const candidates = getBalancedCandidates();
+
+          // Dos pasadas: primero distancia estricta, luego fallback más flexible solo si hace falta
+          for (const distFactor of [1.0, 0.65]) {
+            const minDist = CONFIG.minSamePhraseDist * distFactor;
+            for (let a = 0; a < candidates.length; a++) {
+              const text = candidates[a].text;
+              if (tooCloseToSamePhrase(text, x, y, minDist)) continue;
+
+              const { w, h } = measurePhrase(text, size);
+              const halfW = w * 0.5;
+              const halfH = h * 0.5;
+
+              if (requireInsideHeart && !boxInsideHeart(x, y, halfW * 0.88, halfH * 0.8)) {
+                continue;
+              }
+
+              const x0 = x - halfW - CONFIG.padX;
+              const x1 = x + halfW + CONFIG.padX;
+              const y0 = y - halfH - CONFIG.padY;
+              const y1 = y + halfH + CONFIG.padY;
+
+              if (!collides(x0, y0, x1, y1)) {
+                placedBoxes.push({ x0, y0, x1, y1 });
+                usageCount.set(text, (usageCount.get(text) || 0) + 1);
+                phrasePositions.get(text).push({ x, y });
+                targetList.push({
+                  x,
+                  y,
+                  text,
+                  fontSize: size,
+                  color: CONFIG.colors[Math.floor(rng() * CONFIG.colors.length)],
+                  order: preferredOrder,
+                  appearAt: 0,
+                });
+                return true;
+              }
+            }
+          }
+          return false;
+        }
+
+        // FASE 1: Contorno exterior bien definido (recorrido horario suave empezando arriba-derecha)
+        const contourSamples = 260;
+        const startT = 0.22;
+        for (let i = 0; i < contourSamples; i++) {
+          const t = startT + (i / contourSamples) * Math.PI * 2;
+          const pt = heartPoint(t, 1.0);
+          tryPlace(pt.x, pt.y, 13, 16, false, contourItems, i);
+        }
+
+        // FASE 2: Anillos concéntricos interiores (ordenados de afuera hacia adentro)
+        const innerScales = [0.86, 0.73, 0.60, 0.47, 0.34, 0.21];
+        for (let si = 0; si < innerScales.length; si++) {
+          const sc = innerScales[si];
+          const samples = Math.max(40, Math.round(200 * sc));
+          const offsetT = startT + si * 0.35;
+          for (let i = 0; i < samples; i++) {
+            const t = offsetT + (i / samples) * Math.PI * 2;
+            const pt = heartPoint(t, sc);
+            tryPlace(pt.x, pt.y, 12, 15, true, fillItems, si * 1000 + i);
+          }
+        }
+
+        // FASE 3: Relleno limpio en filas ordenadas para los huecos internos restantes
+        const rowStep = 22;
+        const colStep = 22;
+        let scanOrder = 10000;
+        for (let y = 185; y <= 840; y += rowStep) {
+          for (let x = 130; x <= 870; x += colStep) {
+            if (!pointInHeart(x, y)) continue;
+            const jx = x + (rng() - 0.5) * 8;
+            const jy = y + (rng() - 0.5) * 4;
+            tryPlace(jx, jy, 11, 14, true, fillItems, scanOrder++);
+          }
+        }
+
+        // Asignar tiempos progresivos:
+        // 1) Primero aparece todo el contorno dibujando el corazón de a poco
+        const cLen = Math.max(1, contourItems.length - 1);
+        for (let i = 0; i < contourItems.length; i++) {
+          contourItems[i].appearAt = 0.2 + (i / cLen) * CONFIG.contourDuration;
+        }
+
+        // 2) Luego se rellena suavemente por anillos hacia el centro sin desorden
+        const fLen = Math.max(1, fillItems.length - 1);
+        const fillStart = 0.2 + CONFIG.contourDuration * 0.82;
+        for (let i = 0; i < fillItems.length; i++) {
+          fillItems[i].appearAt = fillStart + (i / fLen) * CONFIG.fillDuration;
+        }
+
+        return {
+          items: [...contourItems, ...fillItems],
+          totalDuration: fillStart + CONFIG.fillDuration + 0.5,
+        };
+      }
+
+      const layout = buildLayout();
+      const items = layout.items;
+      const totalDuration = layout.totalDuration;
+      const sparks = [];
+
+      // =====================================================================
+      // INTERACTIVIDAD
+      // =====================================================================
+      let elapsed = 0;
+      let paused = false;
+      let lastTs = performance.now();
+
+      function restart() {
+        elapsed = 0;
+        paused = false;
+        btnPause.textContent = "Pausar";
+      }
+
+      function togglePause() {
+        paused = !paused;
+        btnPause.textContent = paused ? "Reanudar" : "Pausar";
+      }
+
+      btnReplay.addEventListener("click", restart);
+      btnPause.addEventListener("click", togglePause);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "r" || e.key === "R") {
+          restart();
+        }
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const lx = (e.clientX - view.offX) / view.scale;
+        const ly = (e.clientY - view.offY) / view.scale;
+        for (let i = 0; i < 12; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 30 + Math.random() * 80;
+          sparks.push({
+            x: lx,
+            y: ly,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 24,
+            r: 2.2 + Math.random() * 2.8,
+            age: 0,
+            life: 0.75 + Math.random() * 0.55,
+            col: CONFIG.colors[Math.floor(Math.random() * CONFIG.colors.length)],
+          });
+        }
+      });
+
+      // =====================================================================
+      // RENDER LOOP (60 FPS)
+      // =====================================================================
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) elapsed += dt * CONFIG.speed;
+
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, view.w, view.h);
+
+        // Halo carmesí ultra-sutil que crece con el corazón
+        const doneRatio = easeOutCubic(elapsed / totalDuration);
+        if (CONFIG.glowStrength > 0 && doneRatio > 0.01) {
+          const cx = view.offX + CENTER_X * view.scale;
+          const cy = view.offY + CENTER_Y * view.scale;
+          const auraR = 470 * view.scale;
+          const aura = ctx.createRadialGradient(cx, cy, 0, cx, cy, auraR);
+          aura.addColorStop(0.0, `rgba(180, 18, 42, ${(0.13 * CONFIG.glowStrength * doneRatio).toFixed(3)})`);
+          aura.addColorStop(0.55, `rgba(90, 8, 22, ${(0.05 * CONFIG.glowStrength * doneRatio).toFixed(3)})`);
+          aura.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = aura;
+          ctx.fillRect(0, 0, view.w, view.h);
+        }
+
+        // Latido suave al completar el corazón
+        let beatScale = 1.0;
+        if (CONFIG.heartbeatAfterDone && elapsed > totalDuration + 0.3) {
+          const bt = (elapsed - (totalDuration + 0.3)) % 1.48;
+          const pulse1 = Math.exp(-Math.pow((bt - 0.14) / 0.075, 2));
+          const pulse2 = 0.62 * Math.exp(-Math.pow((bt - 0.34) / 0.085, 2));
+          beatScale = 1.0 + 0.024 * (pulse1 + pulse2);
+        }
+
+        ctx.save();
+        ctx.translate(view.offX + CENTER_X * view.scale, view.offY + CENTER_Y * view.scale);
+        ctx.scale(view.scale * beatScale, view.scale * beatScale);
+        ctx.translate(-CENTER_X, -CENTER_Y);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          if (elapsed < item.appearAt) continue;
+
+          const p = clamp((elapsed - item.appearAt) / 0.38);
+          const alpha = easeOutCubic(p);
+          const pop = p < 1 ? easeOutBack(p, 1.15) : 1.0;
+
+          ctx.save();
+          ctx.translate(item.x, item.y);
+          if (pop !== 1.0) ctx.scale(pop, pop);
+          ctx.globalAlpha = alpha;
+          ctx.font = `700 ${item.fontSize}px ${FONT_STACK}`;
+
+          if (CONFIG.glowStrength > 0) {
+            ctx.shadowColor = item.color;
+            ctx.shadowBlur = 7 * CONFIG.glowStrength;
+          }
+          ctx.fillStyle = item.color;
+          ctx.fillText(item.text, 0, 0);
+          ctx.restore();
+        }
+
+        // Chispas al tocar
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i];
+          sp.age += dt;
+          if (sp.age >= sp.life) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.vy -= 20 * dt;
+          const a = 1 - sp.age / sp.life;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.shadowColor = sp.col;
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = sp.col;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r * (0.5 + 0.5 * a), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Vela — Incendio ASCII</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000000;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Mono", Consolas, monospace;
+      color: #ffe8c8;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .controls {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right, 16px));
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+      opacity: 0.52;
+      transition: opacity 0.25s ease;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 180, 96, 0.30);
+      background: rgba(16, 10, 6, 0.62);
+      color: #ffe8c8;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(46, 26, 12, 0.82);
+      border-color: rgba(255, 206, 130, 0.58);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Animación ASCII de una vela que se enciende, tiembla, cae y provoca un incendio"></canvas>
+
+  <nav class="controls" aria-label="Controles de animación">
+    <button class="btn" id="btn-pause" type="button" title="Pausar o reanudar (Espacio)">Pausar</button>
+    <button class="btn" id="btn-replay" type="button" title="Repetir animación (R)">↻ Repetir</button>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =====================================================================
+      // CONFIGURACIÓN PERSONALIZABLE (edita aquí a tu gusto)
+      // =====================================================================
+      const CONFIG = {
+        cols: 96,
+        rows: 56,
+        ramp: " .,:;-=+*#%@",
+        speed: 1.0,
+        shakeIntensity: 1.0,    // Intensidad del temblor de pantalla al caer la vela
+        fallDirection: 1,       // 1 = cae hacia la derecha, -1 = cae hacia la izquierda
+        interactiveWind: true,
+        emberCount: 150,
+      };
+
+      // =====================================================================
+      // UTILIDADES & RUIDO PROCEDURAL PARA FUEGO REAL
+      // =====================================================================
+      const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+      const easeInOutCubic = (t) => {
+        const u = clamp(t);
+        return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      };
+      const easeInQuad = (t) => {
+        const u = clamp(t);
+        return u * u;
+      };
+      const smoothstep = (e0, e1, x) => {
+        const u = clamp((x - e0) / (e1 - e0));
+        return u * u * (3 - 2 * u);
+      };
+
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let r = Math.imul(a ^ (a >>> 15), 1 | a);
+          r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Hash & Value Noise 2D suave para lenguas de fuego turbulentas
+      function hash2(ix, iy) {
+        let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263);
+        n = (n ^ (n >>> 13)) >>> 0;
+        n = Math.imul(n, 1274126177) >>> 0;
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+      }
+
+      function valueNoise(x, y) {
+        const ix = Math.floor(x);
+        const iy = Math.floor(y);
+        const fx = x - ix;
+        const fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx);
+        const uy = fy * fy * (3 - 2 * fy);
+        const a = hash2(ix, iy);
+        const b = hash2(ix + 1, iy);
+        const c = hash2(ix, iy + 1);
+        const d = hash2(ix + 1, iy + 1);
+        return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+      }
+
+      function fbmFire(x, y) {
+        return (
+          0.55 * valueNoise(x, y) +
+          0.30 * valueNoise(x * 2.1 + 7.3, y * 2.1 - 3.1) +
+          0.15 * valueNoise(x * 4.3 - 2.4, y * 4.3 + 5.7)
+        );
+      }
+
+      const rng = createRng(777);
+      const COLS = CONFIG.cols;
+      const ROWS = CONFIG.rows;
+      const ramp = CONFIG.ramp;
+      const rampLen = ramp.length - 1;
+
+      const rgbBuf = new Float32Array(COLS * ROWS * 3);
+      const cellNoise = new Float32Array(COLS * ROWS);
+      for (let i = 0; i < COLS * ROWS; i++) cellNoise[i] = rng();
+
+      // Brasas / chispas volando en el aire
+      const emberChars = [".", "·", "*", "+", "'", "~", "^"];
+      const embers = Array.from({ length: CONFIG.emberCount }, () => ({
+        x: rng() * COLS,
+        y: rng() * ROWS,
+        vx: (rng() - 0.5) * 4.5,
+        vy: -(5.5 + rng() * 12.5),
+        phase: rng() * Math.PI * 2,
+        char: emberChars[Math.floor(rng() * emberChars.length)],
+      }));
+
+      // Chispas explosivas del golpe cuando cae la vela
+      let impactSparks = [];
+      function initImpactSparks() {
+        const srng = createRng(404);
+        const hitX = COLS * 0.5 + CONFIG.fallDirection * 18;
+        const hitY = 45.5;
+        impactSparks = Array.from({ length: 160 }, () => {
+          const ang = -Math.PI * (0.08 + srng() * 0.84);
+          const spd = 8 + srng() * 34;
+          return {
+            x0: hitX + (srng() - 0.5) * 10,
+            y0: hitY + (srng() - 0.5) * 3,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.85,
+            life: 0.7 + srng() * 1.4,
+            delay: srng() * 0.25,
+            char: emberChars[Math.floor(srng() * emberChars.length)],
+          };
+        });
+      }
+      initImpactSparks();
+
+      const clickEmbers = [];
+      const pointer = { wind: 0, smoothWind: 0 };
+
+      // =====================================================================
+      // CAMPO DE LUZ, VELA CON FÍSICA DE CAÍDA E INCENDIO ASCII
+      // =====================================================================
+      function addLight(c, r, rr, gg, bb) {
+        if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
+        const idx = (r * COLS + c) * 3;
+        rgbBuf[idx] += rr;
+        rgbBuf[idx + 1] += gg;
+        rgbBuf[idx + 2] += bb;
+      }
+
+      // Dibuja una llama orgánica en (fx, fy)
+      function drawFlameField(fx, fy, h, w, lean, intensity, t) {
+        if (intensity <= 0.01) return;
+        const minR = Math.max(0, Math.floor(fy - h * 1.45));
+        const maxR = Math.min(ROWS - 1, Math.ceil(fy + 3));
+        const minC = Math.max(0, Math.floor(fx - w * 2.8 - Math.abs(lean) * 2.5));
+        const maxC = Math.min(COLS - 1, Math.ceil(fx + w * 2.8 + Math.abs(lean) * 2.5));
+
+        for (let r = minR; r <= maxR; r++) {
+          const dy = fy - r;
+          if (dy < -1.5 || dy > h * 1.3) continue;
+          const v = clamp(dy / h, 0, 1.3);
+          const sway =
+            (lean +
+              Math.sin(t * 8.2 - v * 4.4) * 0.65 +
+              Math.sin(t * 14.5 - v * 7.2) * 0.28) *
+            Math.pow(v, 1.3);
+
+          const halfW = w * Math.sin(clamp(v, 0, 1) * Math.PI) * (1.28 - 0.55 * v);
+          if (halfW <= 0.05) continue;
+
+          for (let c = minC; c <= maxC; c++) {
+            const dx = (c - (fx + sway)) / Math.max(0.25, halfW);
+            const dist2 = dx * dx + Math.pow((v - 0.34) * 1.15, 2) * 0.25;
+            if (dist2 > 1.8) continue;
+
+            const core = Math.exp(-dist2 * 2.6) * (1 - smoothstep(0.85, 1.15, v)) * intensity;
+            if (core < 0.02) continue;
+
+            let cr, cg, cb;
+            if (v < 0.32 && Math.abs(dx) < 0.55) {
+              cr = 1.05 * core;
+              cg = 0.96 * core;
+              cb = 0.78 * core;
+            } else if (v < 0.68) {
+              cr = 1.05 * core;
+              cg = (0.76 - 0.35 * v) * core;
+              cb = (0.28 - 0.22 * v) * core;
+            } else {
+              cr = 0.95 * core;
+              cg = 0.26 * core;
+              cb = 0.06 * core;
+            }
+            addLight(c, r, cr, cg, cb);
+          }
+        }
+      }
+
+      // Calcula temblor de cámara en píxeles (temblor previo + golpe al caer + vibración del incendio)
+      function getCameraShake(t) {
+        let amp = 0;
+        // 1) Temblor creciente antes de que caiga la vela (6.8s -> 8.5s)
+        if (t > 6.8 && t < 8.55) {
+          const pre = smoothstep(6.8, 8.35, t);
+          amp += pre * 14.0;
+        }
+        // 2) Golpe fuerte cuando la vela cae al piso e inicia el incendio (8.45s -> 9.7s)
+        if (t >= 8.42 && t < 9.9) {
+          const hitAge = t - 8.42;
+          amp += Math.exp(-hitAge * 2.6) * 26.0;
+        }
+        // 3) Vibración térmica muy sutil durante el incendio
+        if (t >= 9.2) {
+          amp += 1.4 * smoothstep(9.2, 10.2, t);
+        }
+
+        amp *= CONFIG.shakeIntensity;
+        if (amp <= 0.05) return { sx: 0, sy: 0 };
+
+        const sx = (Math.sin(t * 53.0) * 0.6 + Math.cos(t * 89.0) * 0.4) * amp;
+        const sy = (Math.cos(t * 61.0) * 0.6 + Math.sin(t * 97.0) * 0.4) * amp * 0.82;
+        return { sx, sy };
+      }
+
+      // Dibuja el cilindro de la vela rotado alrededor de su pivote en la base
+      function drawTiltingCandle(pivotX, pivotY, height, halfW, angleRad, lightStrength) {
+        const cosA = Math.cos(angleRad);
+        const sinA = Math.sin(angleRad);
+        // Eje de la vela: hacia arriba cuando angleRad = 0 -> (sinA, -cosA)
+        // Nota: compensamos aspecto de celda (~0.64) para que la rotación se vea geométricamente natural
+        const aspect = 0.64;
+
+        const maxSpan = Math.ceil(height + halfW + 4);
+        const minC = Math.max(0, Math.floor(pivotX - maxSpan / aspect));
+        const maxC = Math.min(COLS - 1, Math.ceil(pivotX + maxSpan / aspect));
+        const minR = Math.max(0, Math.floor(pivotY - maxSpan));
+        const maxR = Math.min(ROWS - 1, Math.ceil(pivotY + halfW + 4));
+
+        for (let r = minR; r <= maxR; r++) {
+          for (let c = minC; c <= maxC; c++) {
+            const dx = (c - pivotX) * aspect;
+            const dy = r - pivotY;
+
+            // Coordenadas locales a lo largo del eje de la vela (along: 0 base -> height punta)
+            const along = dx * sinA - dy * cosA;
+            const perp = dx * cosA + dy * sinA;
+
+            if (along < 0 || along > height) continue;
+            const v = 1.0 - along / height; // 0 arriba (punta) -> 1 abajo (base)
+            const localHalfW = halfW * aspect * (1.0 - 0.14 * v);
+            const nx = perp / Math.max(0.2, localHalfW);
+            if (Math.abs(nx) > 1.0) continue;
+
+            const cyl = Math.sqrt(Math.max(0, 1 - nx * nx));
+            const vertFalloff = Math.exp(-v * 2.15);
+            const rimBoost = Math.exp(-Math.pow((v - 0.05) / 0.09, 2)) * 0.52;
+            const drip = v < 0.25 ? 0.08 * Math.sin(nx * 9.0 + v * 12.0) : 0;
+
+            const lum = clamp((vertFalloff * 0.85 + rimBoost + drip) * (0.36 + 0.64 * cyl) * lightStrength, 0, 1.15);
+            if (lum < 0.025) continue;
+
+            addLight(
+              c,
+              r,
+              lum * (1.06 - 0.14 * v),
+              lum * (0.82 - 0.44 * v),
+              lum * (0.48 - 0.36 * v)
+            );
+          }
+        }
+
+        // Devolver posición exacta de la mecha/punta de la vela en coordenadas de grilla
+        return {
+          tipX: pivotX + (height * sinA) / aspect,
+          tipY: pivotY - height * cosA,
+        };
+      }
+
+      // Render completo del campo de luz ASCII en el tiempo `t`
+      function computeScene(t) {
+        rgbBuf.fill(0);
+
+        const cx = COLS * 0.5;
+        const pivotY = 47.0;
+        const candleHeight = 23.0;
+        const candleHalfW = 7.6;
+
+        // ===================================================================
+        // LÍNEA TEMPORAL FIEL A VELA.WEBM:
+        // 0.0 - 0.8s  : Vela apagada apenas visible en el centro
+        // 0.5 - 3.2s  : Fósforo entra desde abajo-izquierda y enciende la mecha
+        // 3.2 - 7.0s  : Vela ardiendo con llama viva y parpadeante
+        // 6.9 - 8.45s : Pantalla tiembla, la vela se tambalea y CAE hacia un lado
+        // 8.45 - 9.6s : Impacto contra el suelo + bola de fuego / onda expansiva
+        // 8.7 - ∞     : El incendio se propaga a lo ancho de toda la pantalla
+        // ===================================================================
+
+        const matchVis = smoothstep(0.4, 0.9, t) * (1 - smoothstep(3.25, 3.85, t));
+        const matchTravel = easeInOutCubic((t - 0.65) / 2.55);
+        const mx = 14 + (cx - 14) * matchTravel;
+        const my = 44 - (44 - (pivotY - candleHeight - 1.2)) * matchTravel - Math.sin(matchTravel * Math.PI) * 7.5;
+
+        const candleLit = smoothstep(3.15, 4.1, t);
+        const candleVisible = 1 - smoothstep(8.75, 9.6, t);
+
+        // Física de tambaleo y caída de la vela
+        const dir = CONFIG.fallDirection >= 0 ? 1 : -1;
+        let tiltRad = 0;
+        if (t > 6.9 && t < 7.65) {
+          // Tambaleo previo al caer por el temblor
+          const wobP = (t - 6.9) / 0.75;
+          tiltRad = Math.sin(wobP * Math.PI * 3.5) * 0.14 * wobP + dir * 0.08 * wobP;
+        } else if (t >= 7.65) {
+          // Caída acelerada por gravedad hasta golpear el suelo (~90°) en t = 8.45s
+          const fallP = clamp((t - 7.65) / 0.80);
+          tiltRad = dir * (0.08 + easeInQuad(fallP) * (Math.PI * 0.48));
+        }
+
+        const flicker = 0.92 + 0.08 * Math.sin(t * 11.3) + 0.05 * Math.sin(t * 19.7);
+        const windLean =
+          (CONFIG.interactiveWind ? pointer.smoothWind * 2.2 : 0) -
+          (t > 7.65 && t < 8.55 ? dir * 2.8 : 0);
+
+        // 1) Vela inclinándose / cayendo
+        let wickX = cx;
+        let wickY = pivotY - candleHeight;
+        if (candleVisible > 0.01) {
+          const lightStrength =
+            (0.09 + 0.96 * candleLit * flicker + 0.22 * matchVis * matchTravel) * candleVisible;
+          const tip = drawTiltingCandle(cx, pivotY, candleHeight, candleHalfW, tiltRad, lightStrength);
+          wickX = tip.tipX;
+          wickY = tip.tipY;
+        } else {
+          wickX = cx + (candleHeight * dir) / 0.64;
+          wickY = pivotY - 1.5;
+        }
+
+        // 2) Fósforo viajando hacia la vela
+        if (matchVis > 0.01) {
+          drawFlameField(mx, my, 6.2, 2.4, -0.6 + windLean * 0.4, matchVis * 1.05 * flicker, t);
+          for (let r = Math.max(0, Math.floor(my - 8)); r < Math.min(ROWS, Math.ceil(my + 6)); r++) {
+            for (let c = Math.max(0, Math.floor(mx - 10)); c < Math.min(COLS, Math.ceil(mx + 10)); c++) {
+              const d = Math.hypot((c - mx) * 0.65, r - (my - 2));
+              const h = Math.exp(-d * d * 0.06) * 0.28 * matchVis;
+              if (h > 0.015) addLight(c, r, h, h * 0.52, h * 0.16);
+            }
+          }
+        }
+
+        // 3) Llama sobre la mecha (acompaña a la vela mientras cae)
+        const candleFlameVis = candleLit * (1 - smoothstep(8.55, 9.25, t));
+        if (candleFlameVis > 0.01) {
+          const growH = 4.5 + 8.5 * smoothstep(3.2, 5.2, t);
+          const growW = 2.0 + 2.3 * smoothstep(3.2, 5.2, t);
+          drawFlameField(wickX, wickY - 0.4, growH, growW, windLean, candleFlameVis * 1.15 * flicker, t);
+
+          const haloR = 14 + 4 * smoothstep(3.5, 6.0, t);
+          for (let r = Math.max(0, Math.floor(wickY - haloR)); r < Math.min(ROWS, Math.ceil(wickY + haloR)); r++) {
+            for (let c = Math.max(0, Math.floor(wickX - haloR * 1.4)); c < Math.min(COLS, Math.ceil(wickX + haloR * 1.4)); c++) {
+              const d = Math.hypot((c - wickX) * 0.62, r - (wickY - 3.0));
+              const h = Math.exp(-(d * d) / (haloR * 4.5)) * 0.26 * candleFlameVis * flicker;
+              if (h > 0.012) addLight(c, r, h * 1.05, h * 0.56, h * 0.18);
+            }
+          }
+        }
+
+        // 4) Impacto de la vela en el piso -> Bola de fuego / onda expansiva (8.42s -> 10.2s, como 00:09)
+        const impactAge = t - 8.42;
+        if (impactAge > 0 && impactAge < 2.2) {
+          const burstEnv = smoothstep(0.0, 0.18, impactAge) * (1 - smoothstep(0.95, 2.15, impactAge));
+          const expandR = 3.5 + easeInOutCubic(impactAge / 1.45) * 62.0;
+          const hitCx = cx + dir * 16;
+          const hitCy = 44.5;
+
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const dx = (c - hitCx) * 0.65;
+              const dy = r - hitCy;
+              const d = Math.hypot(dx, dy);
+              const ring = Math.exp(-Math.pow((d - expandR) / 4.4, 2)) * 1.05;
+              const core = Math.exp(-(d * d) / (expandR * expandR * 0.42 + 10)) * 0.85;
+              const turb = 0.72 + 0.45 * fbmFire(c * 0.12, r * 0.12 + t * 3.5);
+              const val = (ring + core) * turb * burstEnv;
+              if (val < 0.025) continue;
+
+              const hot = smoothstep(0.55, 1.05, val);
+              addLight(c, r, val * 1.12, val * (0.58 + 0.36 * hot), val * (0.20 + 0.52 * hot));
+            }
+          }
+        }
+
+        // 5) INCENDIO PROPAGÁNDOSE POR TODA LA PANTALLA (8.6s -> ∞, como 00:10-00:11)
+        const fireAge = t - 8.55;
+        if (fireAge > 0) {
+          const firePower = smoothstep(0.0, 1.35, fireAge);
+          // El incendio nace en el punto de caída y se expande velozmente a izquierda y derecha
+          const fireOriginX = cx + dir * 14;
+          const spreadHalfW = 10 + easeInOutCubic(fireAge / 1.65) * (COLS * 1.05);
+          const floorY = ROWS - 4;
+
+          for (let r = 4; r < ROWS; r++) {
+            // Distancia vertical desde la base ardiente hacia arriba
+            const hUp = (floorY - r) / (ROWS * 0.62); // 0 en la base -> 1 arriba
+
+            for (let c = 0; c < COLS; c++) {
+              const distFromOrigin = Math.abs(c - fireOriginX);
+              const spreadMask = 1 - smoothstep(spreadHalfW - 14, spreadHalfW, distFromOrigin);
+              if (spreadMask <= 0.01) continue;
+
+              // Campo turbulento de llamas ascendiendo con viento interactivo
+              const wx = c * 0.11 - pointer.smoothWind * hUp * 0.6;
+              const wy = r * 0.13 + t * 4.4;
+              const n = fbmFire(wx, wy);
+
+              // Base muy intensa en bandas horizontales ardientes + lenguas de fuego irregulares hacia arriba
+              let heat;
+              if (r >= floorY - 5) {
+                // Suelo en llamas / brasas blanco-doradas horizontales
+                const bandRipple = 0.78 + 0.22 * Math.sin(r * 1.5 - t * 6.0 + n * 4.0);
+                const bottomFade = 1 - smoothstep(floorY, ROWS + 1, r) * 0.55;
+                heat = (0.78 + 0.45 * n) * bandRipple * bottomFade;
+              } else {
+                // Lenguas de fuego bailando hacia arriba
+                const flameHeight = 0.46 + 0.58 * fbmFire(c * 0.08 + 3.1, t * 1.65);
+                const decay = 1.0 - hUp / Math.max(0.15, flameHeight);
+                heat = clamp(decay * 1.28 + (n - 0.44) * 0.85, 0, 1.25);
+              }
+
+              const intensity = heat * spreadMask * firePower;
+              if (intensity < 0.03) continue;
+
+              // Paleta térmica de incendio real:
+              // rojo brasa -> naranja vivo -> amarillo dorado -> blanco-durazno incandescente
+              let cr, cg, cb;
+              if (intensity > 0.82) {
+                const u = clamp((intensity - 0.82) / 0.35);
+                cr = 1.10;
+                cg = 0.80 + 0.25 * u;
+                cb = 0.42 + 0.52 * u;
+              } else if (intensity > 0.42) {
+                const u = (intensity - 0.42) / 0.40;
+                cr = 0.92 + 0.18 * u;
+                cg = 0.30 + 0.50 * u;
+                cb = 0.06 + 0.34 * u;
+              } else {
+                const u = intensity / 0.42;
+                cr = 0.92 * u;
+                cg = 0.28 * u * u;
+                cb = 0.04 * u * u;
+              }
+              addLight(c, r, cr, cg, cb);
+            }
+          }
+        }
+      }
+
+      // =====================================================================
+      // CANVAS PRINCIPAL & VIEWPORT
+      // =====================================================================
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const btnPause = document.getElementById("btn-pause");
+      const btnReplay = document.getElementById("btn-replay");
+
+      const view = { w: 960, h: 720, dpr: 1, cellW: 9, cellH: 12, offX: 0, offY: 0, fontSize: 12 };
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+
+        view.w = w;
+        view.h = h;
+        view.dpr = dpr;
+
+        const aspect = 0.64;
+        const maxCellW = (w * 0.94) / COLS;
+        const maxCellH = (h * 0.92) / ROWS;
+        const cellH = Math.min(maxCellH, maxCellW / aspect);
+        const cellW = cellH * aspect;
+
+        view.cellW = cellW;
+        view.cellH = cellH;
+        view.fontSize = Math.max(7, Math.round(cellH * 0.96));
+        view.offX = (w - COLS * cellW) * 0.5;
+        view.offY = (h - ROWS * cellH) * 0.5;
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // =====================================================================
+      // INTERACTIVIDAD
+      // =====================================================================
+      let elapsed = 0;
+      let paused = false;
+      let lastTs = performance.now();
+
+      function restart() {
+        elapsed = 0;
+        paused = false;
+        btnPause.textContent = "Pausar";
+        initImpactSparks();
+      }
+
+      function togglePause() {
+        paused = !paused;
+        btnPause.textContent = paused ? "Reanudar" : "Pausar";
+      }
+
+      btnReplay.addEventListener("click", restart);
+      btnPause.addEventListener("click", togglePause);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "r" || e.key === "R") {
+          restart();
+        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        pointer.wind = clamp((e.clientX / Math.max(1, view.w)) * 2 - 1, -1, 1);
+      });
+
+      window.addEventListener("pointerleave", () => {
+        pointer.wind = 0;
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const gc = (e.clientX - view.offX) / view.cellW;
+        const gr = (e.clientY - view.offY) / view.cellH;
+        for (let i = 0; i < 16; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 4 + Math.random() * 14;
+          clickEmbers.push({
+            c: gc,
+            r: gr,
+            vc: Math.cos(ang) * spd,
+            vr: Math.sin(ang) * spd - 7,
+            age: 0,
+            life: 0.75 + Math.random() * 0.75,
+            char: emberChars[Math.floor(Math.random() * emberChars.length)],
+          });
+        }
+      });
+
+      // =====================================================================
+      // LOOP PRINCIPAL ASCII (60 FPS)
+      // =====================================================================
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) elapsed += dt * CONFIG.speed;
+
+        pointer.smoothWind += (pointer.wind - pointer.smoothWind) * Math.min(1, dt * 5.0);
+
+        computeScene(elapsed);
+        const { sx, sy } = getCameraShake(elapsed);
+
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, view.w, view.h);
+
+        // Aplicar temblor físico a toda la pantalla ASCII
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        ctx.font = `700 ${view.fontSize}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        // 1) Grilla ASCII coloreada
+        for (let r = 0; r < ROWS; r++) {
+          const py = view.offY + (r + 0.5) * view.cellH;
+          for (let c = 0; c < COLS; c++) {
+            const idx = r * COLS + c;
+            const o = idx * 3;
+            const rr = rgbBuf[o];
+            const gg = rgbBuf[o + 1];
+            const bb = rgbBuf[o + 2];
+            const lum = 0.299 * rr + 0.587 * gg + 0.114 * bb;
+            if (lum < 0.03) continue;
+
+            const jitter = (cellNoise[idx] - 0.5) * 0.08;
+            const charIdx = Math.min(rampLen, Math.max(1, Math.round(clamp(lum + jitter) * rampLen)));
+            const R = Math.min(255, Math.round(clamp(rr) * 255));
+            const G = Math.min(255, Math.round(clamp(gg) * 255));
+            const B = Math.min(255, Math.round(clamp(bb) * 255));
+
+            ctx.fillStyle = `rgb(${R}, ${G}, ${B})`;
+            ctx.fillText(ramp[charIdx], view.offX + (c + 0.5) * view.cellW, py);
+          }
+        }
+
+        // 2) Chispas disparadas al golpear la vela el suelo (t = 8.42 -> 10.2)
+        const hitAge = elapsed - 8.42;
+        if (hitAge > 0 && hitAge < 2.2) {
+          for (const sp of impactSparks) {
+            const a = hitAge - sp.delay;
+            if (a < 0 || a > sp.life) continue;
+            const p = a / sp.life;
+            const cx = sp.x0 + sp.vx * a;
+            const cy = sp.y0 + sp.vy * a + 18.0 * a * a;
+            if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) continue;
+            const alpha = (1 - p) * 0.95;
+            ctx.fillStyle = `rgba(255, ${Math.round(215 - 110 * p)}, ${Math.round(130 - 110 * p)}, ${alpha.toFixed(2)})`;
+            ctx.fillText(sp.char, view.offX + cx * view.cellW, view.offY + cy * view.cellH);
+          }
+        }
+
+        // 3) Brasas flotantes (cerca de la vela primero, luego por toda la pantalla durante el incendio)
+        const emberVis = smoothstep(3.2, 4.5, elapsed);
+        const wideFire = smoothstep(8.6, 10.0, elapsed);
+        if (emberVis > 0.02) {
+          for (const e of embers) {
+            const yr = (((e.y + elapsed * e.vy) % ROWS) + ROWS) % ROWS;
+            const xr = (((e.x + elapsed * (e.vx + pointer.smoothWind * 4.0)) % COLS) + COLS) % COLS;
+            if (wideFire < 0.45 && (Math.abs(xr - COLS * 0.5) > 15 || yr > 28)) continue;
+            const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * 5.0 + e.phase));
+            const a = emberVis * tw * (0.45 + 0.5 * wideFire);
+            ctx.fillStyle = `rgba(255, 192, 108, ${a.toFixed(2)})`;
+            ctx.fillText(e.char, view.offX + xr * view.cellW, view.offY + yr * view.cellH);
+          }
+        }
+
+        // 4) Chispas interactivas al hacer click / tocar
+        for (let i = clickEmbers.length - 1; i >= 0; i--) {
+          const sp = clickEmbers[i];
+          sp.age += dt;
+          if (sp.age >= sp.life) {
+            clickEmbers.splice(i, 1);
+            continue;
+          }
+          sp.c += sp.vc * dt;
+          sp.r += sp.vr * dt;
+          sp.vr -= 4 * dt;
+          const a = 1 - sp.age / sp.life;
+          ctx.fillStyle = `rgba(255, 215, 130, ${a.toFixed(2)})`;
+          ctx.fillText(sp.char, view.offX + sp.c * view.cellW, view.offY + sp.r * view.cellH);
+        }
+
+        ctx.restore();
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

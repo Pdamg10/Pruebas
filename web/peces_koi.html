@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Golden Koi — The Endless Flow</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #040608;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Mono", Consolas, monospace;
+      color: #e6dfd4;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .controls {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right, 16px));
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+      opacity: 0.48;
+      transition: opacity 0.25s ease;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(214, 174, 114, 0.28);
+      background: rgba(8, 12, 16, 0.62);
+      color: #e6dfd4;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(24, 30, 38, 0.82);
+      border-color: rgba(240, 198, 130, 0.56);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Dos peces koi en arte ASCII nadando en círculo Yin-Yang"></canvas>
+
+  <nav class="controls" aria-label="Controles de animación">
+    <button class="btn" id="btn-glow" type="button" title="Activar o desactivar brillo (G)">Glow: ON</button>
+    <button class="btn" id="btn-pause" type="button" title="Pausar o reanudar (Espacio)">Pausar</button>
+    <button class="btn" id="btn-replay" type="button" title="Reiniciar ciclo (R)">↻ Reiniciar</button>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =====================================================================
+      // CONFIGURACIÓN PERSONALIZABLE (edita aquí a tu gusto)
+      // =====================================================================
+      const CONFIG = {
+        // Grilla ASCII de alta densidad (aspecto 1:1 con caracteres monoespaciados)
+        cols: 152,
+        rows: 98,
+        ramp: " .,:;-=+*#%@",
+
+        cycleSeconds: 18.0,     // Segundos por vuelta completa Yin-Yang
+        orbitRadius: 202,       // Radio adulto del abrazo Yin-Yang (espacio 1000×1000)
+        startScale: 0.44,       // Tamaño inicial (koi bebés)
+        adultScale: 1.24,       // Tamaño final (koi adultos majestuosos)
+        growthSeconds: 16.0,    // Segundos que tardan en crecer de bebés a adultos
+        feedBoost: 0.045,       // Cuánto acelera el crecimiento cada toque en el estanque
+        showGlow: true,         // Brillo subacuático (tecla G)
+        glowStrength: 0.50,
+        speed: 1.0,
+        particleCount: 95,
+        currentLines: 14,
+        interactiveRipples: true,
+      };
+
+      // =====================================================================
+      // UTILIDADES & PALETAS DE LOS DOS KOI
+      // =====================================================================
+      const TAU = Math.PI * 2;
+      const LOGICAL = 1000;
+      const CENTER = LOGICAL * 0.5;
+      const COLS = CONFIG.cols;
+      const ROWS = CONFIG.rows;
+      const RAMP = CONFIG.ramp;
+      const RAMP_LEN = RAMP.length - 1;
+
+      const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+
+      function mixColor(c0, c1, t) {
+        const u = clamp(t);
+        return [
+          Math.round(lerp(c0[0], c1[0], u)),
+          Math.round(lerp(c0[1], c1[1], u)),
+          Math.round(lerp(c0[2], c1[2], u)),
+        ];
+      }
+
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let r = Math.imul(a ^ (a >>> 15), 1 | a);
+          r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const KOI_PALETTES = [
+        {
+          name: "gold",
+          shadow: "#4a2009",
+          mid:    "#b85c1e",
+          bright: "#f09c42",
+          hi:     "#ffdc94",
+          spot:   "#7d2e0d",
+          fin0:   "rgba(240, 162, 76, 0.85)",
+          fin1:   "rgba(165, 86, 30, 0.34)",
+          finRay: "rgba(255, 224, 152, 0.72)",
+          tail0:  "rgba(235, 146, 62, 0.90)",
+          tail1:  "rgba(130, 62, 22, 0.16)",
+          ripple: [176, 118, 62],
+          phaseOffset: 0,
+        },
+        {
+          name: "silver",
+          shadow: "#363e46",
+          mid:    "#909ba4",
+          bright: "#dce2e0",
+          hi:     "#fffcf2",
+          spot:   "#5b656e",
+          fin0:   "rgba(218, 226, 230, 0.82)",
+          fin1:   "rgba(128, 144, 154, 0.30)",
+          finRay: "rgba(255, 252, 240, 0.74)",
+          tail0:  "rgba(208, 218, 224, 0.88)",
+          tail1:  "rgba(110, 126, 138, 0.16)",
+          ripple: [130, 152, 168],
+          phaseOffset: Math.PI,
+        },
+      ];
+
+      // =====================================================================
+      // RASTERIZADOR OFFSCREEN PARA CONVERSIÓN A GRILLA ASCII DENSA
+      // =====================================================================
+      const srcCanvas = document.createElement("canvas");
+      srcCanvas.width = COLS;
+      srcCanvas.height = ROWS;
+      const sctx = srcCanvas.getContext("2d", { willReadFrequently: true });
+
+      const rng = createRng(808);
+
+      // Textura de escamas sutil por celda para que el lomo brille orgánicamente
+      const cellScaleNoise = new Float32Array(COLS * ROWS);
+      for (let i = 0; i < COLS * ROWS; i++) {
+        cellScaleNoise[i] = (rng() - 0.5) * 0.10;
+      }
+
+      // Corrientes horizontales tenues del agua
+      const currents = Array.from({ length: CONFIG.currentLines }, (_, i) => ({
+        y0: 70 + (i / CONFIG.currentLines) * (LOGICAL - 140) + (rng() - 0.5) * 40,
+        seed: rng() * TAU,
+        amp: 7 + rng() * 11,
+        freq: 0.008 + rng() * 0.008,
+        speed: 0.6 + rng() * 0.9,
+      }));
+
+      // Partículas brillantes flotando en el estanque
+      const particles = Array.from({ length: CONFIG.particleCount }, () => ({
+        x: rng() * LOGICAL,
+        y: rng() * LOGICAL,
+        seed: rng() * TAU,
+        depth: rng(),
+        warm: rng() > 0.45,
+      }));
+
+      const ripples = [];
+      const feedPellets = [];
+      let lastWakeTime = 0;
+      let growthBonus = 0;
+
+      function easeOutCubic(t) {
+        const u = clamp(t);
+        return 1 - Math.pow(1 - u, 3);
+      }
+
+      // Devuelve el estado actual de madurez (0 = bebé, 1 = adulto completo)
+      function getGrowthState(t) {
+        const raw = clamp(t / Math.max(0.1, CONFIG.growthSeconds) + growthBonus);
+        const g = easeOutCubic(raw);
+        return {
+          progress: g,
+          bodyScale: lerp(CONFIG.startScale, CONFIG.adultScale, g),
+          // Las aletas y la cola de velo florecen aún más al hacerse adultos (como koi mariposa reales)
+          finScale: lerp(CONFIG.startScale * 0.78, CONFIG.adultScale * 1.12, g),
+          tailScale: lerp(CONFIG.startScale * 0.80, CONFIG.adultScale * 1.15, g),
+          arcSpan: lerp(1.58, 2.42, g),
+          orbitR: lerp(CONFIG.orbitRadius * 0.56, CONFIG.orbitRadius, g),
+          swimFreq: lerp(5.4, 3.8, g), // Bebés coleando más rapidito -> adultos más serenos
+        };
+      }
+
+      // =====================================================================
+      // CANVAS PRINCIPAL & BLOOM
+      // =====================================================================
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const btnGlow = document.getElementById("btn-glow");
+      const btnPause = document.getElementById("btn-pause");
+      const btnReplay = document.getElementById("btn-replay");
+
+      const SUPPORTS_FILTER = (() => {
+        try {
+          const t = document.createElement("canvas").getContext("2d");
+          t.filter = "blur(4px)";
+          return t.filter === "blur(4px)";
+        } catch {
+          return false;
+        }
+      })();
+
+      const bloomCanvas = document.createElement("canvas");
+      const bloomCtx = bloomCanvas.getContext("2d");
+
+      const view = {
+        w: 900,
+        h: 900,
+        dpr: 1,
+        boxSize: 800,
+        offX: 50,
+        offY: 50,
+        cellW: 5.2,
+        cellH: 8.1,
+        fontSize: 8,
+      };
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+
+        view.w = w;
+        view.h = h;
+        view.dpr = dpr;
+
+        // Área cuadrada centrada para mantener el círculo Yin-Yang exacto
+        const box = Math.min(w, h) * 0.94;
+        view.boxSize = box;
+        view.offX = (w - box) * 0.5;
+        view.offY = (h - box) * 0.5;
+        view.cellW = box / COLS;
+        view.cellH = box / ROWS;
+        view.fontSize = Math.max(5.5, view.cellH * 0.96);
+
+        bloomCanvas.width = Math.max(120, Math.round(w * 0.25));
+        bloomCanvas.height = Math.max(120, Math.round(h * 0.25));
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // =====================================================================
+      // ANATOMÍA DE KOI BIEN ALIMENTADO (NISHIKIGOI) EN ESPACIO 1000×1000
+      // =====================================================================
+      const SPINE_N = 56;
+
+      // Perfil real de koi que escala de bebé a adulto majestuoso
+      function koiBodyHalfWidth(s, bodyScale) {
+        if (s <= 0) return 0;
+        let base = 0;
+        if (s < 0.16) {
+          const u = s / 0.16;
+          base = 72 * Math.pow(Math.sin(u * Math.PI * 0.5), 0.64);
+        } else if (s < 0.34) {
+          const u = (s - 0.16) / 0.18;
+          base = 72 - 7 * u * u;
+        } else if (s <= 0.66) {
+          const u = (s - 0.34) / 0.32;
+          base = 65 * Math.pow(1 - u, 1.32) + 16 * u;
+        }
+        return base * bodyScale;
+      }
+
+      function computeKoiSpine(palette, t, growth) {
+        const orbitAngle = (t / CONFIG.cycleSeconds) * TAU + palette.phaseOffset;
+        const R = growth.orbitR;
+        const arcSpan = growth.arcSpan;
+        const swimPhase = t * growth.swimFreq + palette.phaseOffset;
+
+        const pts = new Array(SPINE_N);
+        for (let i = 0; i < SPINE_N; i++) {
+          const s = i / (SPINE_N - 1);
+          const ang = orbitAngle - s * arcSpan;
+
+          const swayAmp = (2.6 + 32.0 * Math.pow(s, 1.72)) * (0.55 + 0.50 * growth.progress);
+          const sway = Math.sin(swimPhase - s * 5.2) * swayAmp;
+          const rad = R + sway + Math.sin(t * 0.85 + palette.phaseOffset) * 5;
+
+          pts[i] = {
+            x: CENTER + Math.cos(ang) * rad,
+            y: CENTER + Math.sin(ang) * rad,
+            s,
+            tx: 0,
+            ty: 0,
+            nx: 0,
+            ny: 0,
+          };
+        }
+
+        for (let i = 0; i < SPINE_N; i++) {
+          const prev = pts[Math.max(0, i - 1)];
+          const next = pts[Math.min(SPINE_N - 1, i + 1)];
+          const tx = prev.x - next.x;
+          const ty = prev.y - next.y;
+          const mag = Math.hypot(tx, ty) || 1;
+          pts[i].tx = tx / mag;
+          pts[i].ty = ty / mag;
+          pts[i].nx = -pts[i].ty;
+          pts[i].ny = pts[i].tx;
+        }
+        return pts;
+      }
+
+      // Dibuja una aleta tipo mariposa amplia y translúcida con radios luminosos
+      function paintButterflyFin(g, anchor, side, finLen, finWidth, sweep, wavePhase, palette) {
+        const heading = Math.atan2(anchor.ty, anchor.tx);
+        const flap = Math.sin(wavePhase) * 0.14;
+
+        g.save();
+        g.translate(anchor.x, anchor.y);
+        g.rotate(heading + side * (1.28 + flap));
+
+        // Contorno frondoso de aleta koi
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.bezierCurveTo(
+          finLen * 0.34, -side * finWidth * 0.56,
+          finLen * 0.86, -side * finWidth * 0.42,
+          finLen, side * finWidth * sweep
+        );
+        g.bezierCurveTo(
+          finLen * 0.78, side * finWidth * 0.62,
+          finLen * 0.28, side * finWidth * 0.52,
+          -finLen * 0.06, side * finWidth * 0.18
+        );
+        g.closePath();
+
+        const fg = g.createRadialGradient(finLen * 0.18, 0, 4, finLen * 0.45, 0, finLen * 1.05);
+        fg.addColorStop(0.0, palette.fin0);
+        fg.addColorStop(0.62, palette.fin1);
+        fg.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+        g.fillStyle = fg;
+        g.fill();
+
+        // Radios sedosos de la aleta para textura plumosa en ASCII
+        g.strokeStyle = palette.finRay;
+        g.lineWidth = 3.2;
+        g.lineCap = "round";
+        for (let r = 0; r < 6; r++) {
+          const f = (r / 5) * 2 - 1; // -1 .. 1
+          const rx = finLen * (0.72 + 0.22 * (1 - Math.abs(f)));
+          const ry = side * finWidth * (0.22 + f * 0.34);
+          g.beginPath();
+          g.moveTo(4, 0);
+          g.quadraticCurveTo(rx * 0.52, ry * 0.55 - side * 8, rx, ry);
+          g.stroke();
+        }
+
+        g.restore();
+      }
+
+      // Dibuja la cola de velo bifurcada frondosa y sedosa (crece con la madurez)
+      function paintVeilTail(g, spine, palette, t, growth) {
+        const startIdx = Math.floor(SPINE_N * 0.60);
+        const swimPhase = t * growth.swimFreq + palette.phaseOffset;
+        const ts = growth.tailScale;
+
+        for (const lobe of [-1, 1]) {
+          const outerEdge = [];
+          const innerEdge = [];
+
+          for (let i = startIdx; i < SPINE_N; i++) {
+            const pt = spine[i];
+            const u = (i - startIdx) / (SPINE_N - 1 - startIdx);
+            const wave = Math.sin(swimPhase - u * 4.5 + lobe * 0.8) * (6 + 15 * u) * ts;
+
+            const outSpan = (10 + 74 * Math.pow(u, 0.76) * (1 - 0.16 * u * u)) * ts;
+            const inSpan = Math.max(0, (3 + 24 * Math.pow(u, 1.35) - 5) * ts);
+
+            outerEdge.push([
+              pt.x + pt.nx * (lobe * outSpan + wave),
+              pt.y + pt.ny * (lobe * outSpan + wave),
+            ]);
+            innerEdge.push([
+              pt.x + pt.nx * (lobe * inSpan + wave * 0.75),
+              pt.y + pt.ny * (lobe * inSpan + wave * 0.75),
+            ]);
+          }
+
+          g.beginPath();
+          g.moveTo(outerEdge[0][0], outerEdge[0][1]);
+          for (let i = 1; i < outerEdge.length; i++) {
+            g.lineTo(outerEdge[i][0], outerEdge[i][1]);
+          }
+          for (let i = innerEdge.length - 1; i >= 0; i--) {
+            g.lineTo(innerEdge[i][0], innerEdge[i][1]);
+          }
+          g.closePath();
+
+          const root = spine[startIdx];
+          const tip = outerEdge[outerEdge.length - 1];
+          const tg = g.createLinearGradient(root.x, root.y, tip[0], tip[1]);
+          tg.addColorStop(0.0, palette.tail0);
+          tg.addColorStop(0.55, palette.fin0);
+          tg.addColorStop(0.88, palette.tail1);
+          tg.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          g.fillStyle = tg;
+          g.fill();
+
+          g.strokeStyle = palette.finRay;
+          g.lineWidth = Math.max(2.0, 3.0 * ts);
+          for (const frac of [0.25, 0.55, 0.82]) {
+            g.beginPath();
+            for (let i = 0; i < outerEdge.length; i++) {
+              const px = lerp(innerEdge[i][0], outerEdge[i][0], frac);
+              const py = lerp(innerEdge[i][1], outerEdge[i][1], frac);
+              if (i === 0) g.moveTo(px, py);
+              else g.lineTo(px, py);
+            }
+            g.stroke();
+          }
+        }
+      }
+
+      // Pinta el pez koi completo con volumen 3D y crecimiento progresivo bebé -> adulto
+      function paintKoiToSource(g, palette, t, growth) {
+        const spine = computeKoiSpine(palette, t, growth);
+        const swimPhase = t * growth.swimFreq + palette.phaseOffset;
+        const bs = growth.bodyScale;
+        const fs = growth.finScale;
+
+        // 1) Aletas pectorales y pélvicas (crecen de aletitas bebé a abanicos mariposa)
+        const pec = spine[Math.floor(SPINE_N * 0.21)];
+        const pel = spine[Math.floor(SPINE_N * 0.45)];
+        paintButterflyFin(g, pec, -1, 114 * fs, 64 * fs, 0.28, swimPhase, palette);
+        paintButterflyFin(g, pec,  1, 114 * fs, 64 * fs, 0.28, swimPhase + 0.55, palette);
+        paintButterflyFin(g, pel, -1,  66 * fs, 40 * fs, 0.22, swimPhase - 1.1, palette);
+        paintButterflyFin(g, pel,  1,  66 * fs, 40 * fs, 0.22, swimPhase - 0.6, palette);
+
+        // 2) Cola de velo bifurcada
+        paintVeilTail(g, spine, palette, t, growth);
+
+        // 3) Cuerpo robusto y gordito (polígono continuo con volumen 3D por capas)
+        const bodyEndIdx = Math.floor(SPINE_N * 0.66);
+
+        const buildBodyPath = (widthScale) => {
+          const left = [];
+          const right = [];
+          for (let i = 0; i <= bodyEndIdx; i++) {
+            const pt = spine[i];
+            const hw = koiBodyHalfWidth(pt.s, bs) * widthScale;
+            left.push([pt.x + pt.nx * hw, pt.y + pt.ny * hw]);
+            right.push([pt.x - pt.nx * hw, pt.y - pt.ny * hw]);
+          }
+          g.beginPath();
+          g.moveTo(left[0][0], left[0][1]);
+          for (let i = 1; i < left.length; i++) g.lineTo(left[i][0], left[i][1]);
+          for (let i = right.length - 1; i >= 0; i--) g.lineTo(right[i][0], right[i][1]);
+          g.closePath();
+        };
+
+        buildBodyPath(1.0);
+        g.fillStyle = palette.shadow;
+        g.fill();
+
+        buildBodyPath(0.84);
+        g.fillStyle = palette.mid;
+        g.fill();
+
+        // Manchas orgánicas koi sobre el lomo
+        g.save();
+        buildBodyPath(0.92);
+        g.clip();
+        g.fillStyle = palette.spot;
+        for (const sp of [
+          { s: 0.14, u:  0.18, rx: 32 * bs, ry: 22 * bs },
+          { s: 0.30, u: -0.22, rx: 40 * bs, ry: 28 * bs },
+          { s: 0.46, u:  0.15, rx: 30 * bs, ry: 20 * bs },
+        ]) {
+          const idx = Math.floor(sp.s * (SPINE_N - 1));
+          const pt = spine[idx];
+          const hw = koiBodyHalfWidth(pt.s, bs);
+          g.save();
+          g.translate(pt.x + pt.nx * (sp.u * hw), pt.y + pt.ny * (sp.u * hw));
+          g.rotate(Math.atan2(pt.ty, pt.tx));
+          g.beginPath();
+          g.ellipse(0, 0, sp.rx, sp.ry, 0, 0, TAU);
+          g.fill();
+          g.restore();
+        }
+        g.restore();
+
+        buildBodyPath(0.58);
+        g.fillStyle = palette.bright;
+        g.fill();
+
+        buildBodyPath(0.28);
+        g.fillStyle = palette.hi;
+        g.fill();
+
+        // Textura sutil de escamas en arcos sobre el lomo
+        g.save();
+        buildBodyPath(0.90);
+        g.clip();
+        g.strokeStyle = palette.shadow;
+        g.globalAlpha = 0.28;
+        g.lineWidth = Math.max(2.0, 3.0 * bs);
+        for (let i = 7; i < bodyEndIdx - 2; i += 3) {
+          const pt = spine[i];
+          const hw = koiBodyHalfWidth(pt.s, bs) * 0.78;
+          g.beginPath();
+          g.moveTo(pt.x - pt.nx * hw, pt.y - pt.ny * hw);
+          g.quadraticCurveTo(pt.x - pt.tx * 16 * bs, pt.y - pt.ty * 16 * bs, pt.x + pt.nx * hw, pt.y + pt.ny * hw);
+          g.stroke();
+        }
+        g.restore();
+
+        // 4) Aleta dorsal ondulante sobre el lomo
+        const dStart = Math.floor(SPINE_N * 0.22);
+        const dEnd = Math.floor(SPINE_N * 0.56);
+        g.strokeStyle = palette.hi;
+        g.lineWidth = Math.max(4.5, 9.0 * bs);
+        g.lineCap = "round";
+        g.beginPath();
+        for (let i = dStart; i <= dEnd; i++) {
+          const pt = spine[i];
+          const df = (i - dStart) / (dEnd - dStart);
+          const wave = Math.sin(swimPhase - df * 3.4) * (9 + 13 * Math.sin(df * Math.PI)) * fs;
+          const px = pt.x + pt.nx * wave;
+          const py = pt.y + pt.ny * wave;
+          if (i === dStart) g.moveTo(px, py);
+          else g.lineTo(px, py);
+        }
+        g.stroke();
+
+        // 5) Bigotes (barbels) que brotan al ir creciendo
+        const nose = spine[1];
+        g.strokeStyle = palette.hi;
+        g.lineWidth = Math.max(2.8, 5.0 * bs);
+        g.lineCap = "round";
+        for (const side of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(nose.x + nose.nx * side * 14 * bs, nose.y + nose.ny * side * 14 * bs);
+          g.quadraticCurveTo(
+            nose.x + nose.tx * 18 * fs + nose.nx * side * 32 * fs,
+            nose.y + nose.ty * 18 * fs + nose.ny * side * 32 * fs,
+            nose.x + nose.tx * 10 * fs + nose.nx * side * 46 * fs,
+            nose.y + nose.ty * 10 * fs + nose.ny * side * 46 * fs
+          );
+          g.stroke();
+        }
+
+        // 6) Ojos oscuros proporcionalmente más tiernos de bebés y definidos de adultos
+        const eyePt = spine[4];
+        const eyeOff = koiBodyHalfWidth(eyePt.s, bs) * 0.72;
+        const eyeR = lerp(8.5, 13.0, growth.progress);
+        for (const side of [-1, 1]) {
+          const ex = eyePt.x + eyePt.nx * side * eyeOff;
+          const ey = eyePt.y + eyePt.ny * side * eyeOff;
+          g.fillStyle = "#05070a";
+          g.beginPath();
+          g.arc(ex, ey, eyeR, 0, TAU);
+          g.fill();
+          g.fillStyle = "#ffffff";
+          g.beginPath();
+          g.arc(ex - eyeR * 0.28, ey - eyeR * 0.28, eyeR * 0.32, 0, TAU);
+          g.fill();
+        }
+
+        return spine[0];
+      }
+
+      // =====================================================================
+      // ESTANQUE, CORRIENTES, ONDAS, PARTÍCULAS Y GLOW
+      // =====================================================================
+      function drawPondBackground(g) {
+        const cx = view.offX + view.boxSize * 0.5;
+        const cy = view.offY + view.boxSize * 0.5;
+        const rMax = Math.max(view.w, view.h) * 0.72;
+
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, rMax);
+        grad.addColorStop(0.0, "rgb(15, 22, 27)");
+        grad.addColorStop(0.45, "rgb(8, 12, 16)");
+        grad.addColorStop(1.0, "rgb(3, 5, 7)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, view.w, view.h);
+      }
+
+      function drawWaterCurrents(g, t) {
+        const sc = view.boxSize / LOGICAL;
+        g.save();
+        g.translate(view.offX, view.offY);
+        g.scale(sc, sc);
+        g.lineWidth = 1.1;
+
+        for (const cur of currents) {
+          const shimmer = 0.5 + 0.5 * Math.sin(t * cur.speed + cur.seed);
+          const col = mixColor([12, 18, 22], [40, 54, 64], shimmer * 0.68);
+          g.strokeStyle = `rgba(${col[0]}, ${col[1]}, ${col[2]}, 0.34)`;
+          g.beginPath();
+          for (let x = -120; x <= LOGICAL + 120; x += 28) {
+            const y = cur.y0 + Math.sin(x * cur.freq + cur.seed + t * 0.75) * cur.amp;
+            if (x === -120) g.moveTo(x, y);
+            else g.lineTo(x, y);
+          }
+          g.stroke();
+        }
+        g.restore();
+      }
+
+      function updateAndDrawRipples(g, dt) {
+        const sc = view.boxSize / LOGICAL;
+        g.save();
+        g.translate(view.offX, view.offY);
+        g.scale(sc, sc);
+
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.age += dt;
+          if (rp.age < 0) continue;
+          if (rp.age >= rp.life) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          const p = rp.age / rp.life;
+          const r = rp.r0 + p * rp.maxR;
+          const alpha = (1 - p) * (1 - p) * rp.alpha;
+          g.strokeStyle = `rgba(${rp.col[0]}, ${rp.col[1]}, ${rp.col[2]}, ${alpha.toFixed(3)})`;
+          g.lineWidth = rp.lineWidth * (1 - p * 0.5);
+          g.beginPath();
+          g.arc(rp.x, rp.y, r, 0, TAU);
+          g.stroke();
+        }
+        g.restore();
+      }
+
+      function drawPondParticles(g, t) {
+        const sc = view.boxSize / LOGICAL;
+        g.save();
+        g.translate(view.offX, view.offY);
+        g.scale(sc, sc);
+        g.font = `700 10px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+
+        for (const pt of particles) {
+          const px = pt.x + Math.sin(t * 0.55 + pt.seed) * 14;
+          const py = pt.y + Math.cos(t * 0.48 + pt.seed) * 16;
+          const twinkle = 0.5 + 0.5 * Math.sin(t * 1.9 + pt.seed);
+          const alpha = (0.14 + 0.52 * pt.depth) * (0.25 + 0.75 * twinkle);
+          const base = pt.warm ? [196, 140, 74] : [136, 160, 178];
+          g.fillStyle = `rgba(${base[0]}, ${base[1]}, ${base[2]}, ${alpha.toFixed(2)})`;
+          if (pt.depth > 0.78 && twinkle > 0.72) {
+            g.fillText("+", px, py);
+          } else {
+            g.beginPath();
+            g.arc(px, py, 0.8 + pt.depth * 1.2, 0, TAU);
+            g.fill();
+          }
+        }
+        g.restore();
+      }
+
+      function applyGlowPass() {
+        if (!CONFIG.showGlow || !SUPPORTS_FILTER) return;
+        const bw = bloomCanvas.width;
+        const bh = bloomCanvas.height;
+
+        bloomCtx.save();
+        bloomCtx.clearRect(0, 0, bw, bh);
+        bloomCtx.filter = "contrast(1.65) brightness(0.92) blur(8px)";
+        bloomCtx.drawImage(canvas, 0, 0, bw, bh);
+        bloomCtx.restore();
+
+        ctx.save();
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = CONFIG.glowStrength;
+        ctx.drawImage(bloomCanvas, 0, 0, view.w, view.h);
+        ctx.restore();
+      }
+
+      // =====================================================================
+      // INTERACTIVIDAD
+      // =====================================================================
+      let elapsed = 0;
+      let paused = false;
+      let lastTs = performance.now();
+
+      function restart() {
+        elapsed = 0;
+        lastWakeTime = 0;
+        growthBonus = 0;
+        ripples.length = 0;
+        feedPellets.length = 0;
+        paused = false;
+        btnPause.textContent = "Pausar";
+      }
+
+      function togglePause() {
+        paused = !paused;
+        btnPause.textContent = paused ? "Reanudar" : "Pausar";
+      }
+
+      function toggleGlow() {
+        CONFIG.showGlow = !CONFIG.showGlow;
+        btnGlow.textContent = CONFIG.showGlow ? "Glow: ON" : "Glow: OFF";
+      }
+
+      btnGlow.addEventListener("click", toggleGlow);
+      btnPause.addEventListener("click", togglePause);
+      btnReplay.addEventListener("click", restart);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "g" || e.key === "G") {
+          toggleGlow();
+        } else if (e.key === "r" || e.key === "R") {
+          restart();
+        }
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!CONFIG.interactiveRipples) return;
+        const sc = view.boxSize / LOGICAL;
+        const lx = (e.clientX - view.offX) / sc;
+        const ly = (e.clientY - view.offY) / sc;
+
+        // Alimentar ligeramente a los koi al tocar el estanque para ayudarlos a crecer
+        growthBonus = Math.min(1.0, growthBonus + CONFIG.feedBoost);
+
+        for (let p = 0; p < 5; p++) {
+          const ang = Math.random() * TAU;
+          const dist = Math.random() * 24;
+          feedPellets.push({
+            x: lx + Math.cos(ang) * dist,
+            y: ly + Math.sin(ang) * dist,
+            age: 0,
+            life: 1.4 + Math.random() * 0.8,
+          });
+        }
+
+        for (let k = 0; k < 3; k++) {
+          ripples.push({
+            x: lx,
+            y: ly,
+            r0: 4 + k * 8,
+            maxR: 95 + k * 34,
+            age: -k * 0.12,
+            life: 1.8 + k * 0.25,
+            alpha: 0.34 - k * 0.08,
+            lineWidth: 1.5,
+            col: k % 2 === 0 ? [210, 168, 108] : [156, 184, 202],
+          });
+        }
+      });
+
+      function updateAndDrawFeedPellets(g, dt) {
+        const sc = view.boxSize / LOGICAL;
+        g.save();
+        g.translate(view.offX, view.offY);
+        g.scale(sc, sc);
+        for (let i = feedPellets.length - 1; i >= 0; i--) {
+          const fp = feedPellets[i];
+          fp.age += dt;
+          if (fp.age >= fp.life) {
+            feedPellets.splice(i, 1);
+            continue;
+          }
+          const a = 1 - fp.age / fp.life;
+          g.fillStyle = `rgba(255, 224, 140, ${(a * 0.85).toFixed(2)})`;
+          g.beginPath();
+          g.arc(fp.x, fp.y, 2.2 * a + 0.8, 0, TAU);
+          g.fill();
+        }
+        g.restore();
+      }
+
+      // =====================================================================
+      // LOOP PRINCIPAL (60 FPS)
+      // =====================================================================
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) elapsed += dt * CONFIG.speed;
+
+        // 1) Rasterizar ambos koi creciendo de bebés a adultos en el framebuffer 152×98
+        const growth = getGrowthState(elapsed);
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.clearRect(0, 0, COLS, ROWS);
+        sctx.setTransform(COLS / LOGICAL, 0, 0, ROWS / LOGICAL, 0, 0);
+
+        const spawnWake = !paused && elapsed - lastWakeTime > 0.32;
+        if (spawnWake) lastWakeTime = elapsed;
+
+        for (const pal of KOI_PALETTES) {
+          const head = paintKoiToSource(sctx, pal, elapsed, growth);
+          if (spawnWake) {
+            ripples.push({
+              x: head.x,
+              y: head.y,
+              r0: 6 + 6 * growth.progress,
+              maxR: 48 + 42 * growth.progress,
+              age: 0,
+              life: 2.2,
+              alpha: 0.19,
+              lineWidth: 1.25,
+              col: pal.ripple,
+            });
+          }
+        }
+
+        const pixels = sctx.getImageData(0, 0, COLS, ROWS).data;
+
+        // 2) Pintar agua, corrientes, ondas, miguitas de luz y partículas
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        drawPondBackground(ctx);
+        drawWaterCurrents(ctx, elapsed);
+        updateAndDrawRipples(ctx, paused ? 0 : dt);
+        updateAndDrawFeedPellets(ctx, paused ? 0 : dt);
+        drawPondParticles(ctx, elapsed);
+
+        // 3) Convertir el framebuffer de los peces en una grilla ASCII densa y aterciopelada
+        ctx.font = `700 ${view.fontSize}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        for (let r = 0; r < ROWS; r++) {
+          const py = view.offY + (r + 0.5) * view.cellH;
+          for (let c = 0; c < COLS; c++) {
+            const idx = r * COLS + c;
+            const off = idx * 4;
+            const alpha = pixels[off + 3];
+            if (alpha < 14) continue;
+
+            const cr = pixels[off];
+            const cg = pixels[off + 1];
+            const cb = pixels[off + 2];
+            const lum = ((0.299 * cr + 0.587 * cg + 0.114 * cb) / 255) * (alpha / 255);
+            if (lum < 0.035) continue;
+
+            const charIdx = Math.min(RAMP_LEN, Math.max(1, Math.round(clamp(lum + cellScaleNoise[idx]) * RAMP_LEN)));
+            ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(alpha / 255).toFixed(2)})`;
+            ctx.fillText(RAMP[charIdx], view.offX + (c + 0.5) * view.cellW, py);
+          }
+        }
+
+        // 4) Brillo subacuático opcional (G)
+        applyGlowPass();
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

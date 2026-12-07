@@ -1,0 +1,31 @@
+# Domain Model — Love
+
+**Love** (merged with `Pdamg10/Pruebas`) is a unified gallery of interactive generative art, botanical/ASCII visual scenes, 3D particle animations, and a React/Vite mini-app, organized cleanly across `python/`, `web/`, `index.html`, and `apps/cyber-page/`.
+
+## Scene Catalog & Dual-Target Parity
+
+| Scene | Desktop (`python/`) | Web (`web/`) | Core Visual Theme | Key Interactive Controls |
+|-------|---------------------|--------------|-------------------|--------------------------|
+| **Sunflower** | `python/sunflower.py` + `python/bloom.py` | `web/sunflower.html` | Procedural botanical sunflower (golden angle `137.5°`, curved stem, 2 leaf pairs, 34 petals, 1,400 phyllotaxis seeds, optical glow) | `Click` / `R` restart · `Space` pause · `Esc` exit |
+| **Carta** | `python/carta.py` | `web/carta.html` | ASCII envelope with heart seal opening and blooming into a red rose | `Click` ASCII sparks · `Space` pause · `R` replay · `Esc` exit |
+| **Corazón (64 idiomas)** | `python/corazon.py` | `web/corazon.html` | Parametric heart filled with "I love you" in 64 languages using collision-checked word packing & anti-repetition balancing | `Click` red sparks · `Space` pause · `R` replay · `Esc` exit |
+| **Corazón de Mariposas** | `python/corazon_mariposas.py` | `web/corazon_mariposas.html` | Blue Morpho butterflies flying in from all 4 edges to assemble a glowing heart with blue/silver `✦` sparkles | `Click` flutter + sparkles · `Z` / `Wheel` 2× wing venation zoom · `G` toggle glow · `Space` pause · `R` replay · `Esc` exit |
+| **Gatito Navideño** | `python/gatito.py` | `web/gatito.html` | Christmas ASCII kitten with full-background snowfall | `Mouse move` eyes & head follow cursor · `Click` floating pink hearts · `Space` pause · `R` replay · `Esc` exit |
+| **Peces Koi** | `python/peces_koi.py` | `web/peces_koi.html` | ASCII Golden Koi growing from babies into Yin-Yang adults | `Click` pond ripples + light crumbs accelerating growth · `G` toggle underwater glow · `Space` pause · `R` reset to babies · `Esc` exit |
+| **Vela** | `python/vela.py` | `web/vela.html` | ASCII match lighting a trembling candle that falls and sparks a vectorized turbulent ASCII fire | `Mouse move` breeze tilting flame/fire · `Click` extra sparks/embers · `Space` pause · `R` replay from match · `Esc` exit |
+| **Kokoro (Para ti)** | `python/kokoro.py` | `web/kokoro.html` | Parametric heart of 45 arc-length-spaced pulsing `"I Love You"` nodes (`Matplotlib` desktop / `Canvas 2D` web) | Continuous loop (`Matplotlib` window / responsive browser canvas) |
+| **Rosa 3D** | `python/rose_3d.py` | *(Desktop / MP4 only)* | 3D Paul Nylander parametric rose (`~80k` particles: petals, curved stem, 2 veined leaves, green light helix) + 1/4-res Gaussian bloom | `Space` pause · `R` restart assembly · `Esc` exit · CLI `--save`, `--duration`, `--size`, `--headless` |
+| **3D Kokoro** | *(Web only)* | `web/3DKokoro.html` | 3D particle heart rendered in WebGL using Three.js | Browser WebGL interaction |
+| **Flor Animada** | *(Web only)* | `web/Flor.html` | Animated floral heart-tree composition | Browser canvas scene |
+| **Para Ti** | *(Web only)* | `web/Para_Ti.html` | Romantic interactive web greeting scene | Browser scene |
+| **Animación de Amor** | *(Web only)* | `web/aleatorio.html` | Randomized romantic animation scene | Browser scene |
+
+## Gallery & Sub-Apps
+- **Web Gallery (`index.html`):** Zero-dependency root landing page with category filtering (`Todas`, `Corazones`, `Botánica`, `ASCII & Escenas`, `Con versión Python`) linking all 12 `web/*.html` scenes.
+- **Cyber Page (`apps/cyber-page/`):** Standalone React 19 + Vite 7 + Tailwind + shadcn/ui app (`BirthdayCard.tsx`, `CyberRain.tsx`) preserved from `Pdamg10/Pruebas` (renamed without spaces from `kokoro/cyber page/`).
+
+## Shared Interaction & Experience Rules
+1. **Standardized Controls Contract:** Core PyQt6 & Canvas scenes support `Space` (pause/resume) and `R` (restart animation); PyQt6 scenes also bind `Esc` to exit.
+2. **Self-Contained Web Portability:** `index.html` and the 8 core Canvas scenes in `web/` have zero external dependencies; scenes inherited from `Pruebas` (`web/3DKokoro.html`, `web/Flor.html`, `web/Para_Ti.html`, `web/aleatorio.html`) may reference CDN fonts or Three.js.
+3. **Deterministic Visual Verification:** Core PyQt6 desktop scenes expose headless render hooks (`LOVE_SNAPSHOT=<t>:<path.png>`, `BLOOM_EXPORT_FRAMES`, or `python/rose_3d.py --headless`).
+4. **Generated Media Artifacts:** Video exports such as `rosa.mp4` (`~151 MB`) are ignored by Git (exceeds GitHub's 100 MB file limit) and regenerated via `python/rose_3d.py`.

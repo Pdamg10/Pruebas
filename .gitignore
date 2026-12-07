@@ -1,3 +1,25 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Large rendered media exports (regenerable via python/rose_3d.py)
+*.mp4
+*.mov
+*.webm
+
+# Node / Web apps (apps/cyber-page)
+node_modules/
+**/node_modules/
+dist/
+dist-ssr/
+out/
+graphify-out/
+
 # Logs
 *.log
 npm-debug.log*
@@ -6,17 +28,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Dependency directories
-node_modules/
-**/node_modules/
-
-# Build outputs
-dist/
-dist-ssr/
-out/
-graphify-out/
-
-# IDEs and Editors
+# IDEs, Editors & OS
 .vscode/
 .idea/
 *.suo
@@ -26,7 +38,7 @@ graphify-out/
 *.sw?
 .DS_Store
 
-# Agent / AI artifacts
+# Ephemeral Agent / AI runtime artifacts (keep AGENTS.md, context/, workflow/, docs/)
 .agents/
 .ai_completion/
 .antigravity/

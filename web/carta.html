@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Carta — Sobre a Rosa ASCII</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000000;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Mono", Consolas, monospace;
+      color: #f4e6d8;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .controls {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right, 16px));
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+      opacity: 0.52;
+      transition: opacity 0.25s ease;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 130, 120, 0.28);
+      background: rgba(14, 10, 12, 0.62);
+      color: #f4e6d8;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(42, 18, 22, 0.8);
+      border-color: rgba(255, 156, 146, 0.55);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Animación ASCII de carta que se abre y florece en una rosa roja"></canvas>
+
+  <nav class="controls" aria-label="Controles de animación">
+    <button class="btn" id="btn-pause" type="button" title="Pausar o reanudar (Espacio)">Pausar</button>
+    <button class="btn" id="btn-replay" type="button" title="Repetir animación (R)">↻ Repetir</button>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =====================================================================
+      // CONFIGURACIÓN PERSONALIZABLE (edita aquí a tu gusto)
+      // =====================================================================
+      const CONFIG = {
+        cols: 96,
+        rows: 54,
+        ramp: " .,:;-=+*#%@",
+        speed: 1.0,
+        glowStrength: 0.55,
+        starCount: 75,
+        burstParticles: 240,
+      };
+
+      // =====================================================================
+      // UTILIDADES
+      // =====================================================================
+      const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+      const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
+      const easeInOutCubic = (t) => {
+        const u = clamp(t);
+        return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      };
+      const smoothstep = (e0, e1, x) => {
+        const u = clamp((x - e0) / (e1 - e0));
+        return u * u * (3 - 2 * u);
+      };
+
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let r = Math.imul(a ^ (a >>> 15), 1 | a);
+          r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const rng = createRng(2026);
+      const COLS = CONFIG.cols;
+      const ROWS = CONFIG.rows;
+
+      // Offscreen rasterizer (1 pixel = 1 celda ASCII)
+      const srcCanvas = document.createElement("canvas");
+      srcCanvas.width = COLS;
+      srcCanvas.height = ROWS;
+      const sctx = srcCanvas.getContext("2d", { willReadFrequently: true });
+
+      // Ruido fijo por celda para el efecto de materialización / disolución del sobre
+      const cellReveal = new Float32Array(COLS * ROWS);
+      const cellDissolve = new Float32Array(COLS * ROWS);
+      const cellJitter = new Float32Array(COLS * ROWS);
+      for (let i = 0; i < COLS * ROWS; i++) {
+        cellReveal[i] = rng();
+        cellDissolve[i] = rng();
+        cellJitter[i] = rng();
+      }
+
+      // Estrellas / motas ASCII de fondo
+      const stars = Array.from({ length: CONFIG.starCount }, () => ({
+        c: rng() * COLS,
+        r: rng() * ROWS,
+        vy: -(0.8 + rng() * 2.2),
+        vx: (rng() - 0.5) * 0.9,
+        phase: rng() * Math.PI * 2,
+        char: [".", "·", "*", "+", "'"][Math.floor(rng() * 5)],
+      }));
+
+      // Partículas de explosión/transición del sobre hacia la rosa
+      const burstChars = ["*", "+", "·", ".", ":", "~", "^", "#"];
+      let burst = [];
+
+      function initBurst() {
+        const brng = createRng(909);
+        burst = Array.from({ length: CONFIG.burstParticles }, () => {
+          const ang = brng() * Math.PI * 2;
+          const dist = 4 + brng() * 28;
+          const isWarm = brng() > 0.25;
+          return {
+            x0: COLS * 0.5 + (brng() - 0.5) * 52,
+            y0: ROWS * 0.54 + (brng() - 0.5) * 26,
+            vx: Math.cos(ang) * dist * 0.48,
+            vy: Math.sin(ang) * dist * 0.36 - 5.5,
+            delay: brng() * 1.4,
+            life: 1.4 + brng() * 1.6,
+            char: burstChars[Math.floor(brng() * burstChars.length)],
+            col: isWarm
+              ? [255, Math.round(135 + brng() * 90), Math.round(85 + brng() * 75)]
+              : [150, Math.round(170 + brng() * 65), 255],
+          };
+        });
+      }
+      initBurst();
+
+      // Chispas interactivas al hacer click / tocar
+      const clickSparks = [];
+
+      // =====================================================================
+      // DIBUJO DE ESCENAS EN EL FRAMEBUFFER ASCII (96x54)
+      // =====================================================================
+      function drawEnvelopeScene(g, t) {
+        const cx = COLS * 0.5;
+        const cy = ROWS * 0.55;
+        const ew = 62;
+        const eh = 30;
+        const x0 = cx - ew * 0.5;
+        const y0 = cy - eh * 0.5;
+
+        // Fase de apertura de solapa (t = 3.2 -> 5.4)
+        const openP = easeInOutCubic((t - 3.2) / 2.0);
+        // Fase de disolución del sobre (t = 4.6 -> 6.6)
+        const fadeOut = 1 - smoothstep(4.6, 6.5, t);
+        if (fadeOut <= 0.01) return;
+
+        g.save();
+        g.globalAlpha = fadeOut;
+
+        // Cuerpo principal del sobre (tono pergamino cálido con degradado horizontal)
+        const bodyGrad = g.createLinearGradient(x0, y0, x0, y0 + eh);
+        bodyGrad.addColorStop(0.0, "#e8d2b8");
+        bodyGrad.addColorStop(0.55, "#c6a284");
+        bodyGrad.addColorStop(1.0, "#9b6d54");
+        g.fillStyle = bodyGrad;
+        g.fillRect(x0, y0, ew, eh);
+
+        // Textura interior sutil de sobre
+        g.strokeStyle = "rgba(255, 232, 204, 0.25)";
+        g.lineWidth = 1;
+        g.strokeRect(x0 + 0.5, y0 + 0.5, ew - 1, eh - 1);
+
+        // Pliegues inferiores en diagonal
+        g.strokeStyle = "#7a4e3c";
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(x0, y0 + eh);
+        g.lineTo(cx, cy - 1);
+        g.lineTo(x0 + ew, y0 + eh);
+        g.stroke();
+
+        // Resplandor cálido interior que asoma al abrirse la solapa
+        if (openP > 0.04) {
+          const glowR = 14 + openP * 22;
+          const inner = g.createRadialGradient(cx, y0 + 5, 1, cx, y0 + 5, glowR);
+          inner.addColorStop(0.0, `rgba(255, 210, 120, ${(0.95 * openP).toFixed(3)})`);
+          inner.addColorStop(0.45, `rgba(245, 95, 70, ${(0.75 * openP).toFixed(3)})`);
+          inner.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          g.fillStyle = inner;
+          g.fillRect(x0 + 2, y0 - 12, ew - 4, eh + 10);
+        }
+
+        // Solapa superior triangular que pivota hacia arriba al abrirse
+        const flapTipY = cy + 2 - openP * (eh * 0.92);
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(cx, flapTipY);
+        g.lineTo(x0 + ew, y0);
+        g.closePath();
+
+        const flapGrad = g.createLinearGradient(x0, y0, x0, flapTipY);
+        flapGrad.addColorStop(0.0, "#f2dec4");
+        flapGrad.addColorStop(1.0, openP > 0.5 ? "#d88a68" : "#bd8e6e");
+        g.fillStyle = flapGrad;
+        g.fill();
+        g.strokeStyle = "#6e4334";
+        g.lineWidth = 1.3;
+        g.stroke();
+
+        // Destello azul/violeta eléctrico que cruza el sello antes de abrir (como en 00:02-00:03)
+        const sparkP = Math.sin(clamp((t - 2.1) / 1.5) * Math.PI);
+        if (sparkP > 0.02) {
+          const bx = cx + Math.sin(t * 7) * 2.5;
+          const by = cy + 3 + (1 - sparkP) * 7;
+          const bGrad = g.createRadialGradient(bx, by, 0.5, bx, by, 10 * sparkP + 3);
+          bGrad.addColorStop(0.0, `rgba(175, 190, 255, ${(0.95 * sparkP).toFixed(3)})`);
+          bGrad.addColorStop(0.45, `rgba(92, 110, 255, ${(0.75 * sparkP).toFixed(3)})`);
+          bGrad.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          g.fillStyle = bGrad;
+          g.beginPath();
+          g.arc(bx, by, 12, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Sello de corazón rosado/rojo en el centro del sobre
+        const sealAlpha = 1 - smoothstep(3.1, 4.1, t);
+        if (sealAlpha > 0.02) {
+          g.save();
+          g.globalAlpha *= sealAlpha;
+          g.translate(cx, cy + 1);
+          g.fillStyle = "#e85d8a";
+          g.beginPath();
+          g.moveTo(0, 3.2);
+          g.bezierCurveTo(-4.8, 0.2, -5.0, -3.5, -2.2, -3.5);
+          g.bezierCurveTo(-0.6, -3.5, 0, -2.0, 0, -1.4);
+          g.bezierCurveTo(0, -2.0, 0.6, -3.5, 2.2, -3.5);
+          g.bezierCurveTo(5.0, -3.5, 4.8, 0.2, 0, 3.2);
+          g.fill();
+          g.restore();
+        }
+
+        // Borde cálido inferior incandescente durante la apertura
+        const ember = Math.sin(clamp((t - 3.6) / 2.6) * Math.PI);
+        if (ember > 0.02) {
+          g.strokeStyle = `rgba(255, 115, 70, ${(0.85 * ember).toFixed(3)})`;
+          g.lineWidth = 2;
+          g.strokeRect(x0 + 1, y0 + 1, ew - 2, eh - 2);
+        }
+
+        g.restore();
+      }
+
+      function drawRoseScene(g, t) {
+        const roseP = smoothstep(5.0, 7.6, t);
+        if (roseP <= 0.01) return;
+
+        const sway = Math.sin(t * 1.1) * 1.1 * roseP;
+        const cx = COLS * 0.5 + sway;
+        const budY = ROWS * 0.34;
+
+        g.save();
+        g.globalAlpha = roseP;
+
+        // Tallo ASCII con suave curva S
+        const stemBotY = ROWS * 0.90;
+        const stemGrow = smoothstep(5.2, 7.2, t);
+        g.strokeStyle = "#8ca89a";
+        g.lineWidth = 2.2;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(cx - sway * 0.5, budY + 10);
+        g.bezierCurveTo(
+          cx - 3, budY + 16,
+          cx + 2, budY + 24,
+          cx - 1.5, budY + 10 + (stemBotY - (budY + 10)) * stemGrow
+        );
+        g.stroke();
+
+        // Dos hojas botánicas sombreadas (gris-verde claro / salvia como en el video)
+        const leafP = smoothstep(5.8, 7.6, t);
+        if (leafP > 0.02) {
+          const drawLeaf = (lx, ly, dir, scale) => {
+            g.save();
+            g.translate(lx, ly);
+            g.rotate(dir * 0.45);
+            g.scale(leafP * scale, leafP * scale);
+            const lg = g.createLinearGradient(0, 0, dir * 13, -3);
+            lg.addColorStop(0.0, "#5c7568");
+            lg.addColorStop(0.6, "#8fa89b");
+            lg.addColorStop(1.0, "#bcd0c4");
+            g.fillStyle = lg;
+            g.beginPath();
+            g.moveTo(0, 0);
+            g.quadraticCurveTo(dir * 6, -5.5, dir * 13, -1.5);
+            g.quadraticCurveTo(dir * 6, 4.5, 0, 0);
+            g.fill();
+            g.restore();
+          };
+          drawLeaf(cx - 1.5, budY + 18, -1, 1.0);
+          drawLeaf(cx + 0.5, budY + 21, 1, 0.92);
+        }
+
+        // Cáliz / sépalos abrazando la base de la rosa
+        g.fillStyle = "#7a9486";
+        g.beginPath();
+        g.moveTo(cx - 7, budY + 8);
+        g.quadraticCurveTo(cx, budY + 13.5, cx + 7, budY + 8);
+        g.lineTo(cx, budY + 10.5);
+        g.closePath();
+        g.fill();
+
+        // Corona de la Rosa Roja — capas concéntricas de pétalos orgánicos con sombreado
+        const openScale = 0.65 + 0.35 * easeOutCubic(roseP);
+        const pulse = 1 + 0.025 * Math.sin(t * 1.6);
+
+        g.save();
+        g.translate(cx, budY);
+        g.scale(openScale * pulse, openScale * pulse);
+
+        // Halo rojo cálido suave detrás del capullo
+        const halo = g.createRadialGradient(0, 0, 2, 0, 0, 17);
+        halo.addColorStop(0.0, "rgba(255, 65, 65, 0.42)");
+        halo.addColorStop(0.65, "rgba(180, 24, 34, 0.16)");
+        halo.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+        g.fillStyle = halo;
+        g.beginPath();
+        g.arc(0, 0, 17, 0, Math.PI * 2);
+        g.fill();
+
+        // Capa exterior de pétalos (rojo intenso a borgoña)
+        const outerPetals = [
+          { x: -7.5, y: 2.0, rx: 6.2, ry: 7.4, rot: -0.35, c0: "#ff6666", c1: "#9e1420" },
+          { x: 7.5,  y: 2.0, rx: 6.2, ry: 7.4, rot:  0.35, c0: "#ff5c5e", c1: "#96121e" },
+          { x: -5.2, y: -4.2, rx: 6.8, ry: 6.2, rot: -0.55, c0: "#ff7272", c1: "#a81824" },
+          { x: 5.2,  y: -4.2, rx: 6.8, ry: 6.2, rot:  0.55, c0: "#ff6b6b", c1: "#a41622" },
+          { x: 0.0,  y: 5.0,  rx: 8.6, ry: 5.6, rot:  0.0,  c0: "#ee4248", c1: "#7a0e18" },
+        ];
+
+        for (const p of outerPetals) {
+          g.save();
+          g.translate(p.x, p.y);
+          g.rotate(p.rot);
+          const pg = g.createRadialGradient(-1, -2, 0.5, 0, 0, Math.max(p.rx, p.ry));
+          pg.addColorStop(0.0, p.c0);
+          pg.addColorStop(1.0, p.c1);
+          g.fillStyle = pg;
+          g.beginPath();
+          g.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
+
+        // Capa media de pétalos (rojo brillante carmesí con sombreado de pliegue)
+        const midPetals = [
+          { x: -3.8, y: 0.8, rx: 5.5, ry: 5.8, rot: -0.22, c0: "#ff7d7d", c1: "#b81c28" },
+          { x: 3.8,  y: 0.8, rx: 5.5, ry: 5.8, rot:  0.22, c0: "#ff7474", c1: "#b21824" },
+          { x: 0.0,  y: -3.2, rx: 6.4, ry: 5.0, rot: 0.0,  c0: "#ff8585", c1: "#c4202c" },
+          { x: 0.0,  y: 2.8,  rx: 6.2, ry: 4.4, rot: 0.0,  c0: "#f24850", c1: "#8f121e" },
+        ];
+
+        for (const p of midPetals) {
+          g.save();
+          g.translate(p.x, p.y);
+          g.rotate(p.rot);
+          const pg = g.createRadialGradient(0, -1.5, 0.4, 0, 0, Math.max(p.rx, p.ry));
+          pg.addColorStop(0.0, p.c0);
+          pg.addColorStop(1.0, p.c1);
+          g.fillStyle = pg;
+          g.beginPath();
+          g.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
+
+        // Espiral interior del capullo (contraste oscuro + crestas rosadas)
+        g.strokeStyle = "#4d060e";
+        g.lineWidth = 1.6;
+        g.beginPath();
+        for (let a = 0; a < Math.PI * 3.6; a += 0.22) {
+          const r = 0.4 + a * 0.56;
+          const sx = Math.cos(a) * r;
+          const sy = Math.sin(a) * r * 0.82 - 0.8;
+          if (a === 0) g.moveTo(sx, sy);
+          else g.lineTo(sx, sy);
+        }
+        g.stroke();
+
+        // Crestas iluminadas del centro
+        g.strokeStyle = "#ff9ea4";
+        g.lineWidth = 1.05;
+        g.beginPath();
+        for (let a = 0.5; a < Math.PI * 3.1; a += 0.25) {
+          const r = 0.8 + a * 0.52;
+          const sx = Math.cos(a) * r;
+          const sy = Math.sin(a) * r * 0.78 - 1.2;
+          if (a === 0.5) g.moveTo(sx, sy);
+          else g.lineTo(sx, sy);
+        }
+        g.stroke();
+
+        g.restore();
+        g.restore();
+      }
+
+      // =====================================================================
+      // CANVAS PRINCIPAL & VIEWPORT
+      // =====================================================================
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const btnPause = document.getElementById("btn-pause");
+      const btnReplay = document.getElementById("btn-replay");
+
+      const view = { w: 960, h: 640, dpr: 1, cellW: 9, cellH: 12, offX: 0, offY: 0, fontSize: 12 };
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+
+        view.w = w;
+        view.h = h;
+        view.dpr = dpr;
+
+        // Mantener relación de aspecto cómoda de carácter monoespaciado (~0.62)
+        const aspect = 0.64;
+        const maxCellW = (w * 0.94) / COLS;
+        const maxCellH = (h * 0.90) / ROWS;
+        let cellH = Math.min(maxCellH, maxCellW / aspect);
+        let cellW = cellH * aspect;
+
+        view.cellW = cellW;
+        view.cellH = cellH;
+        view.fontSize = Math.max(7, Math.round(cellH * 0.96));
+        view.offX = (w - COLS * cellW) * 0.5;
+        view.offY = (h - ROWS * cellH) * 0.5;
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // =====================================================================
+      // INTERACTIVIDAD
+      // =====================================================================
+      let elapsed = 0;
+      let paused = false;
+      let lastTs = performance.now();
+
+      function restart() {
+        elapsed = 0;
+        paused = false;
+        btnPause.textContent = "Pausar";
+        initBurst();
+      }
+
+      function togglePause() {
+        paused = !paused;
+        btnPause.textContent = paused ? "Reanudar" : "Pausar";
+      }
+
+      btnReplay.addEventListener("click", restart);
+      btnPause.addEventListener("click", togglePause);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "r" || e.key === "R") {
+          restart();
+        }
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const gc = (e.clientX - view.offX) / view.cellW;
+        const gr = (e.clientY - view.offY) / view.cellH;
+        for (let i = 0; i < 16; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 4 + Math.random() * 14;
+          clickSparks.push({
+            c: gc,
+            r: gr,
+            vc: Math.cos(ang) * spd,
+            vr: Math.sin(ang) * spd - 3,
+            age: 0,
+            life: 0.7 + Math.random() * 0.6,
+            char: burstChars[Math.floor(Math.random() * burstChars.length)],
+            col: Math.random() > 0.3 ? "#ff7a84" : "#ffd6a0",
+          });
+        }
+      });
+
+      // =====================================================================
+      // LOOP PRINCIPAL ASCII (60 FPS)
+      // =====================================================================
+      const ramp = CONFIG.ramp;
+      const rampLen = ramp.length - 1;
+
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) elapsed += dt * CONFIG.speed;
+
+        // 1) Dibujar la escena en el framebuffer 96×54
+        sctx.clearRect(0, 0, COLS, ROWS);
+        drawEnvelopeScene(sctx, elapsed);
+        drawRoseScene(sctx, elapsed);
+        const pixels = sctx.getImageData(0, 0, COLS, ROWS).data;
+
+        // 2) Limpiar pantalla principal
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, view.w, view.h);
+
+        ctx.font = `700 ${view.fontSize}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        // 3) Estrellas/polvo ASCII flotantes en el fondo
+        for (const s of stars) {
+          const rr = (((s.r + elapsed * s.vy) % ROWS) + ROWS) % ROWS;
+          const cc = (((s.c + elapsed * s.vx) % COLS) + COLS) % COLS;
+          const tw = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 2.1 + s.phase));
+          ctx.fillStyle = `rgba(215, 222, 238, ${tw.toFixed(2)})`;
+          ctx.fillText(
+            s.char,
+            view.offX + (cc + 0.5) * view.cellW,
+            view.offY + (rr + 0.5) * view.cellH
+          );
+        }
+
+        // 4) Convertir cada celda del framebuffer en carácter ASCII coloreado
+        const assembleP = easeOutCubic(elapsed / 1.9);
+        const dissolveZone = smoothstep(4.5, 6.2, elapsed) * (1 - smoothstep(6.2, 7.2, elapsed));
+
+        for (let r = 0; r < ROWS; r++) {
+          const py = view.offY + (r + 0.5) * view.cellH;
+          for (let c = 0; c < COLS; c++) {
+            const idx = r * COLS + c;
+            const off = idx * 4;
+            const alpha = pixels[off + 3];
+            if (alpha < 14) continue;
+
+            // Materialización inicial progresiva por celda (00:00 -> 00:02)
+            if (elapsed < 2.2 && cellReveal[idx] > assembleP * 1.05) continue;
+
+            const cr = pixels[off];
+            const cg = pixels[off + 1];
+            const cb = pixels[off + 2];
+            const lum = (0.299 * cr + 0.587 * cg + 0.114 * cb) / 255;
+            const effLum = lum * (alpha / 255);
+            if (effLum < 0.05) continue;
+
+            let charIdx = Math.min(rampLen, Math.max(1, Math.round(effLum * rampLen)));
+            let dx = 0;
+            let dy = 0;
+
+            // Turbulencia sutil de caracteres durante la transición sobre -> rosa
+            if (dissolveZone > 0.02 && elapsed < 6.4) {
+              const drift = dissolveZone * cellDissolve[idx] * 3.8;
+              dx = (cellJitter[idx] - 0.5) * drift * view.cellW;
+              dy = -drift * 0.8 * view.cellH;
+              if (cellJitter[idx] > 0.72) charIdx = Math.max(1, charIdx - 2);
+            }
+
+            const px = view.offX + (c + 0.5) * view.cellW + dx;
+            ctx.fillStyle = `rgb(${cr}, ${cg}, ${cb})`;
+            ctx.fillText(ramp[charIdx], px, py + dy);
+          }
+        }
+
+        // 5) Partículas ASCII de la explosión/apertura del sobre (t = 3.5 -> 7.8)
+        if (elapsed >= 3.4 && elapsed <= 8.2) {
+          for (const b of burst) {
+            const age = elapsed - (3.5 + b.delay);
+            if (age < 0 || age > b.life) continue;
+            const p = age / b.life;
+            const a = Math.sin(p * Math.PI);
+            const cx = b.x0 + b.vx * age;
+            const cy = b.y0 + b.vy * age + 1.8 * age * age;
+            if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) continue;
+
+            ctx.fillStyle = `rgba(${b.col[0]}, ${b.col[1]}, ${b.col[2]}, ${(a * 0.92).toFixed(2)})`;
+            ctx.fillText(
+              b.char,
+              view.offX + cx * view.cellW,
+              view.offY + cy * view.cellH
+            );
+          }
+        }
+
+        // 6) Chispas interactivas al tocar
+        for (let i = clickSparks.length - 1; i >= 0; i--) {
+          const sp = clickSparks[i];
+          sp.age += dt;
+          if (sp.age >= sp.life) {
+            clickSparks.splice(i, 1);
+            continue;
+          }
+          sp.c += sp.vc * dt;
+          sp.r += sp.vr * dt;
+          const a = 1 - sp.age / sp.life;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = sp.col;
+          ctx.fillText(
+            sp.char,
+            view.offX + sp.c * view.cellW,
+            view.offY + sp.r * view.cellH
+          );
+          ctx.restore();
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

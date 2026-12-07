@@ -1,0 +1,89 @@
+name: love
+display_name: Love
+version: 2.0.0
+repository:
+  remote_origin: https://github.com/Pdamg10/Pruebas.git
+  default_branch: main
+aief:
+  level: L3
+  locale: en
+  communication_locale: es
+  entry: AGENTS.md
+  context_index: context/INDEX.md
+  validator: scripts/aief.py
+  mandatory_post_change_memory_sync: true
+runtime:
+  python: "3.14.8"
+  venv: .venv
+  core_packages:
+    PyQt6: "6.12.0 (Qt 6.12.0)"
+    numpy: "2.5.4"
+    Pillow: "13.0.0"
+    opencv-python: "5.1.0"
+    matplotlib: "3.11.2"
+architecture:
+  type: multi-target-creative-coding-gallery
+  pieces:
+    - name: botanical-engine
+      path: python/bloom.py
+      stack: [Python 3.14, PyQt6, NumPy, Pillow]
+      purpose: Reusable procedural botanical animation engine (`scene`, `glow`) with multi-scale optical bloom.
+    - name: desktop-scenes
+      path: python
+      files:
+        - python/sunflower.py
+        - python/carta.py
+        - python/corazon.py
+        - python/corazon_mariposas.py
+        - python/gatito.py
+        - python/peces_koi.py
+        - python/vela.py
+        - python/kokoro.py
+      stack: [Python 3.14, PyQt6, NumPy, Pillow, Matplotlib]
+      purpose: Interactive desktop visual art scripts (PyQt6 60 FPS widgets with headless snapshot hooks + Matplotlib Kokoro animation).
+    - name: realtime-3d-and-video
+      path: python/rose_3d.py
+      stack: [Python 3.14, NumPy, OpenCV (cv2), PyQt6]
+      purpose: Real-time 3D Paul Nylander parametric rose particle renderer with Z-sorting, Gaussian bloom, and headless MP4 video export.
+    - name: web-gallery-and-scenes
+      path: web
+      entry: index.html
+      files:
+        - web/sunflower.html
+        - web/carta.html
+        - web/corazon.html
+        - web/corazon_mariposas.html
+        - web/gatito.html
+        - web/peces_koi.html
+        - web/vela.html
+        - web/kokoro.html
+        - web/3DKokoro.html
+        - web/Flor.html
+        - web/Para_Ti.html
+        - web/aleatorio.html
+      stack: [HTML5, Canvas 2D, Vanilla JS, CSS, Three.js (3DKokoro.html)]
+      purpose: Root gallery (`index.html`) linking 12 standalone browser scenes.
+    - name: cyber-page-app
+      path: apps/cyber-page
+      stack: [React 19, TypeScript 5.9, Vite 7, Tailwind CSS 3, Radix UI, Framer Motion]
+      purpose: Interactive React/Vite mini-app (`BirthdayCard`, `CyberRain`) merged from `Pdamg10/Pruebas`.
+commands:
+  run_sunflower: .venv/bin/python python/sunflower.py
+  run_carta: .venv/bin/python python/carta.py
+  run_corazon: .venv/bin/python python/corazon.py
+  run_corazon_mariposas: .venv/bin/python python/corazon_mariposas.py
+  run_gatito: .venv/bin/python python/gatito.py
+  run_peces_koi: .venv/bin/python python/peces_koi.py
+  run_vela: .venv/bin/python python/vela.py
+  run_kokoro: .venv/bin/python python/kokoro.py
+  run_rose_3d: .venv/bin/python python/rose_3d.py
+  export_rose_3d_mp4: .venv/bin/python python/rose_3d.py --save rosa.mp4 --duration 12 --size 1080x1920 --headless
+  serve_gallery: python3 -m http.server 8000
+  dev_cyber_page: cd apps/cyber-page && npm run dev
+  syntax_check: .venv/bin/python -m py_compile python/*.py scripts/*.py
+  aief_doctor: .venv/bin/python scripts/aief.py doctor
+  aief_validate: .venv/bin/python scripts/aief.py validate refs
+adapters:
+  native: [AGENTS.md]
+  cursor: .cursor/rules/aief.mdc
+  copilot: .github/copilot-instructions.md

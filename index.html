@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Love — Galería de Escenas Generativas</title>
+  <style>
+    :root {
+      --bg: #070911;
+      --surface: #0e1322;
+      --surface-hover: #141b30;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(244, 114, 182, 0.42);
+      --text: #f3f5fa;
+      --muted: #98a2bc;
+      --accent: #f472b6;
+      --accent-soft: rgba(244, 114, 182, 0.14);
+      --cyan: #67e8f9;
+      --cyan-soft: rgba(103, 232, 249, 0.12);
+      --gold: #fbbf24;
+      --gold-soft: rgba(251, 191, 36, 0.12);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 520px at 15% -10%, rgba(244, 114, 182, 0.12), transparent 60%),
+        radial-gradient(800px 480px at 88% 0%, rgba(103, 232, 249, 0.09), transparent 58%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 48px 24px 64px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.75rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(244, 114, 182, 0.25);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      max-width: 640px;
+      margin: 0 auto;
+      font-size: 0.98rem;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin: 28px 0 32px;
+    }
+
+    .filter-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .filter-btn:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .filter-btn.active {
+      background: var(--accent-soft);
+      color: var(--text);
+      border-color: rgba(244, 114, 182, 0.5);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-decoration: none;
+      color: inherit;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+    }
+
+    .card.hidden {
+      display: none;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 1.15rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-canvas {
+      color: var(--cyan);
+      background: var(--cyan-soft);
+      border-color: rgba(103, 232, 249, 0.2);
+    }
+
+    .badge-py {
+      color: var(--gold);
+      background: var(--gold-soft);
+      border-color: rgba(251, 191, 36, 0.22);
+    }
+
+    .badge-three {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(244, 114, 182, 0.24);
+    }
+
+    .card h2 {
+      font-size: 1.08rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 16px;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .open-hint {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .extras {
+      margin-top: 40px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .extra-box {
+      background: rgba(14, 19, 34, 0.72);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+
+    .extra-box h3 {
+      font-size: 0.96rem;
+      margin-bottom: 6px;
+    }
+
+    .extra-box p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    code {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 6px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <span class="eyebrow">Love · Creative Coding Gallery</span>
+      <h1>Escenas Generativas &amp; Arte Visual</h1>
+      <p class="subtitle">
+        Colección unificada de animaciones interactivas en HTML5 Canvas y Three.js,
+        con paridad de escritorio en Python (PyQt6 / NumPy / Pillow / OpenCV / Matplotlib).
+      </p>
+
+      <nav class="filters" aria-label="Filtrar escenas">
+        <button class="filter-btn active" data-filter="all">Todas (12)</button>
+        <button class="filter-btn" data-filter="corazones">Corazones (5)</button>
+        <button class="filter-btn" data-filter="botanica">Botánica (2)</button>
+        <button class="filter-btn" data-filter="ascii">ASCII &amp; Escenas (5)</button>
+        <button class="filter-btn" data-filter="python">Con versión Python (8)</button>
+      </nav>
+    </header>
+
+    <section class="grid" id="gallery">
+      <a class="card" href="web/sunflower.html" data-tags="botanica python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">🌻</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+              <span class="badge badge-py">sunflower.py</span>
+            </div>
+          </div>
+          <h2>Sunflower — Bloom</h2>
+          <p>Girasol botánico con filotaxis en ángulo áureo (137.5°), 34 pétalos, 1,400 semillas y bloom óptico.</p>
+        </div>
+        <div class="card-footer">
+          <span>Click / R · Espacio</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/corazon_mariposas.html" data-tags="corazones python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">🦋</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+              <span class="badge badge-py">corazon_mariposas.py</span>
+            </div>
+          </div>
+          <h2>Corazón de Mariposas</h2>
+          <p>Mariposas Morpho azules volando desde los 4 bordes para formar un corazón luminoso con destellos plateados.</p>
+        </div>
+        <div class="card-footer">
+          <span>Click · Z zoom · G glow</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/corazon.html" data-tags="corazones python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">❤️</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+              <span class="badge badge-py">corazon.py</span>
+            </div>
+          </div>
+          <h2>Love Heart — 64 Idiomas</h2>
+          <p>Corazón paramétrico empaquetado sin colisiones con "Te amo" en 64 idiomas y balanceo anti-repetición.</p>
+        </div>
+        <div class="card-footer">
+          <span>Click chispas · R · Espacio</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/carta.html" data-tags="ascii python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">💌</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+              <span class="badge badge-py">carta.py</span>
+            </div>
+          </div>
+          <h2>Carta — Sobre a Rosa ASCII</h2>
+          <p>Sobre ASCII con sello de corazón que se abre y florece en una rosa roja luminosa.</p>
+        </div>
+        <div class="card-footer">
+          <span>Click chispas · R · Espacio</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/peces_koi.html" data-tags="ascii python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">🐟</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+              <span class="badge badge-py">peces_koi.py</span>
+            </div>
+          </div>
+          <h2>Golden Koi — The Endless Flow</h2>
+          <p>Peces Koi ASCII que crecen de bebés a adultos Yin-Yang con ondas y miguitas de luz interactivas.</p>
+        </div>
+        <div class="card-footer">
+          <span>Click ondas · G glow · R</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/gatito.html" data-tags="ascii python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">🐱</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+              <span class="badge badge-py">gatito.py</span>
+            </div>
+          </div>
+          <h2>Gatito Navideño — ASCII Lights</h2>
+          <p>Escena ASCII nevada donde los ojos y la cabeza del gatito siguen suavemente el cursor.</p>
+        </div>
+        <div class="card-footer">
+          <span>Mouse · Click corazones · R</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/vela.html" data-tags="ascii python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">🕯️</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+              <span class="badge badge-py">vela.py</span>
+            </div>
+          </div>
+          <h2>Vela — Incendio ASCII</h2>
+          <p>Fósforo que enciende una vela temblorosa que cae y desata fuego turbulento sensible a la brisa del mouse.</p>
+        </div>
+        <div class="card-footer">
+          <span>Mouse brisa · Click brasas · R</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/kokoro.html" data-tags="corazones python">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">💗</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+              <span class="badge badge-py">kokoro.py</span>
+            </div>
+          </div>
+          <h2>Kokoro — Para ti</h2>
+          <p>Corazón paramétrico de 45 nodos pulsantes con texto "I Love You" distribuido por longitud de arco.</p>
+        </div>
+        <div class="card-footer">
+          <span>Animación continua</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/3DKokoro.html" data-tags="corazones">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">✨</span>
+            <div class="badges">
+              <span class="badge badge-three">Three.js 3D</span>
+            </div>
+          </div>
+          <h2>3D Kokoro — Partículas</h2>
+          <p>Corazón tridimensional de partículas renderizado en tiempo real con Three.js.</p>
+        </div>
+        <div class="card-footer">
+          <span>WebGL 3D</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/Flor.html" data-tags="botanica">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">🌸</span>
+            <div class="badges">
+              <span class="badge badge-canvas">Canvas 2D</span>
+            </div>
+          </div>
+          <h2>Flor Animada — Árbol de Corazón</h2>
+          <p>Composición floral animada que forma un árbol de corazón.</p>
+        </div>
+        <div class="card-footer">
+          <span>Escena web</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/Para_Ti.html" data-tags="corazones">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">🎀</span>
+            <div class="badges">
+              <span class="badge badge-canvas">HTML5 / JS</span>
+            </div>
+          </div>
+          <h2>Para Ti</h2>
+          <p>Escena romántica interactiva para navegador con tipografía dedicada.</p>
+        </div>
+        <div class="card-footer">
+          <span>Escena web</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+
+      <a class="card" href="web/aleatorio.html" data-tags="ascii">
+        <div>
+          <div class="card-top">
+            <span class="card-icon">💫</span>
+            <div class="badges">
+              <span class="badge badge-canvas">HTML5 / JS</span>
+            </div>
+          </div>
+          <h2>Animación de Amor</h2>
+          <p>Animación generativa aleatoria de detalles románticos en pantalla completa.</p>
+        </div>
+        <div class="card-footer">
+          <span>Escena web</span>
+          <span class="open-hint">Abrir →</span>
+        </div>
+      </a>
+    </section>
+
+    <section class="extras" aria-label="Módulos adicionales">
+      <div class="extra-box">
+        <h3>🌹 Rosa 3D &amp; Exportador MP4 (Python)</h3>
+        <p>Motor 3D de ~80k partículas con Z-sort, bloom Gaussiano y exportación MP4 sin ventana.</p>
+        <code>.venv/bin/python python/rose_3d.py</code>
+      </div>
+      <div class="extra-box">
+        <h3>⚡ Cyber Page (React + Vite + Tailwind)</h3>
+        <p>Mini-app interactiva en <code>apps/cyber-page/</code> con BirthdayCard y CyberRain.</p>
+        <code>cd apps/cyber-page &amp;&amp; npm install &amp;&amp; npm run dev</code>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const buttons = document.querySelectorAll('.filter-btn');
+    const cards = document.querySelectorAll('.card');
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        buttons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const filter = btn.dataset.filter;
+        cards.forEach((card) => {
+          const tags = (card.dataset.tags || '').split(' ');
+          const match = filter === 'all' || tags.includes(filter);
+          card.classList.toggle('hidden', !match);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

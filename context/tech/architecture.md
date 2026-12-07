@@ -1,0 +1,62 @@
+# Architecture — Love
+
+## High-Level Structure
+
+`Love` (unified with `Pdamg10/Pruebas`) follows a **target-organized multi-format creative coding architecture** separating desktop Python scenes (`python/`), standalone browser scenes (`web/` + root `index.html` gallery), and a self-contained React/Vite mini-app (`apps/cyber-page/`).
+
+```text
+Love/
+├── index.html                        ← Root zero-dependency web gallery linking all 12 web scenes
+├── python/
+│   ├── bloom.py                      ← Reusable botanical rendering & multi-scale optical glow engine
+│   ├── sunflower.py                  ← Declarative consumer of bloom.py (`scene`, `glow`)
+│   ├── {carta,corazon,corazon_mariposas,gatito,peces_koi,vela}.py
+│   │                                 ← Standalone PyQt6 desktop interactive scenes (60 FPS)
+│   ├── rose_3d.py                    ← 3D particle engine (NumPy + OpenCV) + PyQt6 viewer + MP4 export
+│   └── kokoro.py                     ← Matplotlib parametric heart animation (merged from Pruebas)
+├── web/
+│   ├── {sunflower,carta,corazon,corazon_mariposas,gatito,peces_koi,vela,kokoro}.html
+│   │                                 ← Zero-dependency single-file HTML5 Canvas scenes (Python parity)
+│   └── {3DKokoro,Flor,Para_Ti,aleatorio}.html
+│                                     ← Additional browser scenes (Canvas / Three.js) from Pruebas
+├── apps/
+│   └── cyber-page/                   ← React 19 + TypeScript + Vite 7 + Tailwind + Radix UI app
+├── scripts/aief.py                   ← Python-native AIEF L3 doctor & reference validator
+├── .gitignore                        ← Excludes .venv/, __pycache__/, *.mp4, node_modules/, dist/
+└── AGENTS.md + context/ + workflow/ + docs/standards/
+```
+
+## Rendering & Application Pipelines
+
+### 1. Declarative Botanical Engine (`python/bloom.py` → `python/sunflower.py`)
+- **API:** `scene(bg=...)` builds a declarative specification (`_StemSpec`, `_LeavesSpec`, `_PetalSpec`, `_SeedSpec`); `glow(scene_obj, intensity).render()` launches `_BloomCanvasWidget`. Because both live inside `python/`, running `.venv/bin/python python/sunflower.py` automatically resolves `from bloom import scene, glow`.
+- **Pipeline:** `_BloomRenderer` renders logical coordinates (`1000×1080`) onto `QImage(Format_ARGB32_Premultiplied)`, runs multi-scale Pillow Gaussian blur (`ImageFilter.GaussianBlur`) composited via NumPy for real optical bloom, and draws the composited frame at ~60 FPS (`QTimer(16)`).
+- **Headless hook:** `BLOOM_EXPORT_FRAMES` env var enables offscreen frame export.
+
+### 2. Vectorized ASCII & Glow Widgets (`python/carta.py`, `python/gatito.py`, `python/peces_koi.py`, `python/vela.py`)
+- **Grid-driven rendering:** Character/light fields (`COLS × ROWS`) are computed in NumPy arrays (including vectorized value noise / fBm fire in `python/vela.py` and glow fields in `python/peces_koi.py`) and transferred via `QImage` / `QPainter`.
+- **Optical glow:** `python/peces_koi.py` and `python/corazon_mariposas.py` combine PyQt6 offscreen buffers with Pillow blur + NumPy blending; `G` toggles glow live.
+- **Headless hook:** `LOVE_SNAPSHOT=<seconds>:<output.png>` renders a deterministic frame into an offscreen `QImage` and exits without entering `app.exec()`.
+
+### 3. Collision-Packed Typography (`python/corazon.py`) & Matplotlib Heart (`python/kokoro.py`)
+- `python/corazon.py` uses parametric heart equations (`heart_point`, `point_in_heart`, `box_inside_heart`) with `QFontMetricsF` bounding boxes to pack 64 language strings without overlaps or adjacent duplicates.
+- `python/kokoro.py` animates 45 arc-length-spaced `"I Love You"` nodes along a parametric heart using `matplotlib.animation.FuncAnimation` + dual glow/core text layers.
+
+### 4. Sprite & Particle Scene (`python/corazon_mariposas.py`)
+- Pre-renders detailed Morpho butterfly wing sprites (`build_wing_sprite`) into `QImage` buffers with venation detail, animated along cubic Bézier entry trajectories (`_eval_cubic`) into parametric heart arc positions (`heart_point_arc`), supporting `2×` interactive zoom.
+
+### 5. Real-Time 3D Particle Renderer & Video Exporter (`python/rose_3d.py`)
+- **Geometry:** Paul Nylander parametric rose petals (`52,000` particles), curved stem (`9,000`), left/right veined leaves (`9,500` + `8,000`), and luminous green helix (`1,200`) — `79,700` total particles.
+- **Pipeline:** Vectorized 3D rotation + perspective projection (`CAMERA`), painter's depth Z-sort, BGR frame rasterization, and fast 1/4-resolution OpenCV Gaussian bloom (`cv2.GaussianBlur`).
+- **Dual execution modes:** Interactive PyQt6 window (`QImage(..., Format_BGR888)`) or headless/live MP4 export (`--save`, `--duration`, `--size`, `--headless`) via `cv2.VideoWriter`.
+- **Critical invariant:** Saves and restores `QT_QPA_PLATFORM_PLUGIN_PATH` around `import cv2` so OpenCV's bundled Qt5 plugin path never hijacks PyQt6.
+
+### 6. Web Gallery (`index.html`), Standalone Scenes (`web/`), and `apps/cyber-page/`
+- `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 12 `web/*.html` scenes.
+- `apps/cyber-page/` is an isolated Node/Vite sub-project (with `apps/cyber-page/package.json`, `vite.config.ts`, `src/`), kept decoupled from the root zero-build gallery.
+
+## Architectural Risks & Boundaries
+- **GitHub 100 MB file limit:** `rosa.mp4` (`~151 MB`) MUST remain excluded via `.gitignore` (it is regenerable with `python/rose_3d.py`).
+- **Code duplication across desktop scenes:** Easing helpers and `LOVE_SNAPSHOT` boilerplate are intentionally duplicated across standalone `python/*.py` scripts so each scene stays runnable independently.
+- **Buffer lifetime with `QImage`:** Wrapping NumPy/bytes memory in `QImage` requires holding a reference to the backing buffer during `QPainter.drawImage` or calling `.copy()`.
+- **Dual-target drift:** Updating visual tuning or controls in a `python/*.py` file without updating its paired `web/*.html` file (or vice versa) causes parity drift; track intentional divergences in `context/business/domain-model.md`.

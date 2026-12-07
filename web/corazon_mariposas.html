@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Corazón de Mariposas — Morpho Azul & Plata</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #dff4ff;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .controls {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right, 16px));
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+      opacity: 0.48;
+      transition: opacity 0.25s ease;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(150, 218, 255, 0.34);
+      background: rgba(4, 12, 26, 0.62);
+      color: #dff4ff;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(12, 30, 62, 0.84);
+      border-color: rgba(210, 240, 255, 0.66);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Mariposas Morpho azules que vuelan y se posan formando un corazón luminoso azul y plateado"></canvas>
+
+  <nav class="controls" aria-label="Controles de animación">
+    <button class="btn" id="btn-zoom" type="button" title="Acercar / alejar detalle de alas (Z)">Zoom</button>
+    <button class="btn" id="btn-glow" type="button" title="Activar o desactivar brillo (G)">Glow: ON</button>
+    <button class="btn" id="btn-pause" type="button" title="Pausar o reanudar (Espacio)">Pausar</button>
+    <button class="btn" id="btn-replay" type="button" title="Repetir vuelo (R)">↻ Repetir</button>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =====================================================================
+      // CONFIGURACIÓN PERSONALIZABLE (edita aquí a tu gusto)
+      // =====================================================================
+      const CONFIG = {
+        contourButterflies: 120,  // Mariposas que definen naturalmente el borde del corazón
+        interiorButterflies: 195, // Mariposas que rellenan el interior
+        heroButterflies: 28,      // Mariposas grandes luminosas en primer plano
+
+        arriveDuration: 7.4,      // Segundos en los que van llegando y posándose poco a poco
+        igniteAt: 8.6,            // Momento en que termina de formarse y se enciende la luz azul + plata
+
+        silverGlints: 68,         // Destellos estrella (✦) azules y plateados al completarse
+        floatingMotes: 95,        // Partículas luminosas azules y plateadas flotando al final
+        showGlow: true,
+        glowStrength: 0.66,
+        speed: 1.0,
+        interactiveScatter: true,
+      };
+
+      // =====================================================================
+      // UTILIDADES & GEOMETRÍA DEL CORAZÓN
+      // =====================================================================
+      const TAU = Math.PI * 2;
+      const LOGICAL = 1000;
+      const CX = LOGICAL * 0.5;
+      const CY = LOGICAL * 0.46;
+
+      const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
+      const easeInOutCubic = (t) => {
+        const u = clamp(t);
+        return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      };
+      const smoothstep = (e0, e1, x) => {
+        const u = clamp((x - e0) / (e1 - e0));
+        return u * u * (3 - 2 * u);
+      };
+
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let r = Math.imul(a ^ (a >>> 15), 1 | a);
+          r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Corazón clásico equilibrado con hendidura superior limpia
+      function heartPoint(t, scale = 1.0) {
+        const s = Math.sin(t);
+        const x = 16 * s * s * s;
+        const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        const sy = y < 0 ? y * 1.10 : y * 1.02;
+        return {
+          x: CX + x * 21.5 * scale,
+          y: CY - sy * 22.0 * scale,
+        };
+      }
+
+      // Tabla de longitud de arco para distribuir de forma natural pero uniforme
+      const ARC_SAMPLES = 720;
+      const heartArcPts = [];
+      const heartCumLen = new Float32Array(ARC_SAMPLES + 1);
+      let totalArcLen = 0;
+      for (let i = 0; i <= ARC_SAMPLES; i++) {
+        const pt = heartPoint((i / ARC_SAMPLES) * TAU, 1.0);
+        heartArcPts.push(pt);
+        if (i > 0) {
+          const prev = heartArcPts[i - 1];
+          totalArcLen += Math.hypot(pt.x - prev.x, pt.y - prev.y);
+        }
+        heartCumLen[i] = totalArcLen;
+      }
+
+      function heartPointByArcFrac(frac, scale = 1.0) {
+        const target = (((frac % 1) + 1) % 1) * totalArcLen;
+        let lo = 0;
+        let hi = ARC_SAMPLES;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (heartCumLen[mid] < target) lo = mid + 1;
+          else hi = mid;
+        }
+        const idx = Math.max(1, lo);
+        const l0 = heartCumLen[idx - 1];
+        const l1 = heartCumLen[idx];
+        const u = l1 > l0 ? (target - l0) / (l1 - l0) : 0;
+        const p0 = heartArcPts[idx - 1];
+        const p1 = heartArcPts[idx];
+        return {
+          x: CX + (lerp(p0.x, p1.x, u) - CX) * scale,
+          y: CY + (lerp(p0.y, p1.y, u) - CY) * scale,
+        };
+      }
+
+      // Polígono del corazón (para rellenar adentro y encender el halo azul al final)
+      const heartPoly = Array.from({ length: 240 }, (_, i) =>
+        heartPoint((i / 240) * TAU, 0.96)
+      );
+
+      function pointInHeart(px, py) {
+        let inside = false;
+        for (let i = 0, j = heartPoly.length - 1; i < heartPoly.length; j = i++) {
+          const xi = heartPoly[i].x, yi = heartPoly[i].y;
+          const xj = heartPoly[j].x, yj = heartPoly[j].y;
+          const intersect =
+            yi > py !== yj > py &&
+            px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi;
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      const heartOutlinePath = new Path2D();
+      for (let i = 0; i < heartPoly.length; i++) {
+        const p = heartPoly[i];
+        if (i === 0) heartOutlinePath.moveTo(p.x, p.y);
+        else heartOutlinePath.lineTo(p.x, p.y);
+      }
+      heartOutlinePath.closePath();
+
+      // =====================================================================
+      // SPRITES PROCEDURALES DE ALAS MORPHO AZUL CON TOQUE PLATEADO
+      // =====================================================================
+      const WING_W = 140;
+      const WING_H = 190;
+      const WING_ORIGIN_X = 10;
+      const WING_ORIGIN_Y = 96;
+
+      const WING_PALETTES = [
+        // 0: Hero frontal — Cian-plata luminoso con venas negras súper detalladas
+        {
+          inner: "#f2fdff",
+          mid1:  "#68ebff",
+          mid2:  "#16a4ff",
+          outer: "#0056ee",
+          edge:  "#04102b",
+          vein:  "rgba(4, 15, 40, 0.88)",
+          spot:  "#f2fbff",
+          sheen: "rgba(226, 248, 255, 0.45)",
+          edgeW: 11,
+        },
+        // 1: Plano medio — Azul eléctrico vibrante con puntos plateados
+        {
+          inner: "#98f4ff",
+          mid1:  "#26c6ff",
+          mid2:  "#007eff",
+          outer: "#0042d4",
+          edge:  "#041438",
+          vein:  "rgba(4, 18, 48, 0.72)",
+          spot:  "#d2f4ff",
+          sheen: "rgba(155, 240, 255, 0.30)",
+          edgeW: 8,
+        },
+        // 2: Plano profundo — Cobalto luminoso
+        {
+          inner: "#52d4ff",
+          mid1:  "#1094ff",
+          mid2:  "#0056ee",
+          outer: "#002cb4",
+          edge:  "#041a52",
+          vein:  "rgba(4, 20, 62, 0.52)",
+          spot:  "#98e0ff",
+          sheen: "rgba(95, 205, 255, 0.22)",
+          edgeW: 5,
+        },
+      ];
+
+      function buildWingSprite(pal) {
+        const c = document.createElement("canvas");
+        c.width = WING_W;
+        c.height = WING_H;
+        const g = c.getContext("2d");
+
+        g.save();
+        g.translate(WING_ORIGIN_X, WING_ORIGIN_Y);
+
+        // Ala inferior (hindwing)
+        const hindPath = new Path2D();
+        hindPath.moveTo(0, 4);
+        hindPath.bezierCurveTo(38, 2, 76, 16, 86, 40);
+        hindPath.quadraticCurveTo(90, 56, 76, 66);
+        hindPath.quadraticCurveTo(68, 78, 52, 82);
+        hindPath.quadraticCurveTo(34, 88, 22, 74);
+        hindPath.bezierCurveTo(10, 58, 4, 34, 0, 12);
+        hindPath.closePath();
+
+        const hg = g.createRadialGradient(16, 24, 4, 34, 42, 88);
+        hg.addColorStop(0.0, pal.inner);
+        hg.addColorStop(0.36, pal.mid1);
+        hg.addColorStop(0.72, pal.mid2);
+        hg.addColorStop(0.92, pal.outer);
+        hg.addColorStop(1.0, pal.edge);
+        g.fillStyle = hg;
+        g.fill(hindPath);
+
+        g.save();
+        g.clip(hindPath);
+        g.strokeStyle = pal.edge;
+        g.lineWidth = pal.edgeW;
+        g.stroke(hindPath);
+
+        g.strokeStyle = pal.vein;
+        g.lineCap = "round";
+        for (const [ex, ey, cx1, cy1] of [
+          [82, 34, 44, 12],
+          [82, 50, 48, 26],
+          [72, 65, 42, 38],
+          [54, 78, 30, 48],
+          [34, 80, 18, 52],
+          [18, 68, 10, 40],
+        ]) {
+          g.lineWidth = 1.9;
+          g.beginPath();
+          g.moveTo(4, 10);
+          g.quadraticCurveTo(cx1, cy1, ex, ey);
+          g.stroke();
+        }
+
+        g.fillStyle = pal.spot;
+        for (const [dx, dy] of [[81, 44], [75, 58], [64, 71], [48, 78], [32, 77]]) {
+          g.beginPath();
+          g.arc(dx, dy, 2.0, 0, TAU);
+          g.fill();
+        }
+        g.restore();
+
+        // Ala superior (forewing)
+        const forePath = new Path2D();
+        forePath.moveTo(0, -6);
+        forePath.bezierCurveTo(24, -56, 76, -88, 114, -76);
+        forePath.bezierCurveTo(126, -70, 126, -50, 114, -34);
+        forePath.quadraticCurveTo(108, -22, 100, -14);
+        forePath.quadraticCurveTo(96, -2, 86, 6);
+        forePath.bezierCurveTo(64, 18, 28, 16, 0, 8);
+        forePath.closePath();
+
+        const fg = g.createRadialGradient(24, -16, 6, 48, -26, 122);
+        fg.addColorStop(0.0, pal.inner);
+        fg.addColorStop(0.32, pal.mid1);
+        fg.addColorStop(0.68, pal.mid2);
+        fg.addColorStop(0.90, pal.outer);
+        fg.addColorStop(1.0, pal.edge);
+        g.fillStyle = fg;
+        g.fill(forePath);
+
+        g.save();
+        g.clip(forePath);
+        g.strokeStyle = pal.edge;
+        g.lineWidth = pal.edgeW + 2;
+        g.stroke(forePath);
+
+        g.fillStyle = pal.sheen;
+        g.beginPath();
+        g.ellipse(46, -24, 36, 19, -0.45, 0, TAU);
+        g.fill();
+
+        g.strokeStyle = pal.vein;
+        g.lineWidth = 2.4;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(2, -4);
+        g.quadraticCurveTo(30, -34, 56, -42);
+        g.quadraticCurveTo(42, -14, 4, 2);
+        g.stroke();
+
+        for (const [sx, sy, ex, ey, cx1, cy1] of [
+          [56, -42, 108, -74, 82, -62],
+          [56, -42, 118, -56, 88, -50],
+          [54, -36, 112, -38, 84, -38],
+          [48, -26, 104, -20, 78, -22],
+          [40, -16, 95, -4, 68, -10],
+          [28, -6, 82, 8, 56, 2],
+          [16, 2, 60, 14, 38, 10],
+        ]) {
+          g.lineWidth = 2.0;
+          g.beginPath();
+          g.moveTo(sx, sy);
+          g.quadraticCurveTo(cx1, cy1, ex, ey);
+          g.stroke();
+        }
+
+        g.fillStyle = pal.spot;
+        for (const [dx, dy, r] of [
+          [104, -67, 2.3],
+          [113, -55, 2.2],
+          [110, -40, 2.1],
+          [102, -25, 2.0],
+          [94, -12, 1.9],
+          [85, 0, 1.8],
+        ]) {
+          g.beginPath();
+          g.arc(dx, dy, r, 0, TAU);
+          g.fill();
+        }
+        g.restore();
+
+        g.strokeStyle = pal.edge;
+        g.lineWidth = 1.4;
+        g.stroke(forePath);
+        g.restore();
+        return c;
+      }
+
+      const wingSprites = WING_PALETTES.map(buildWingSprite);
+
+      // =====================================================================
+      // BANDADA: ENTRAN VOLANDO DESDE LOS BORDES Y SE POSAN POCO A POCO
+      // =====================================================================
+      const rng = createRng(919);
+      const heartFlock = [];
+
+      // Punto de origen orgánico fuera de la pantalla (alrededor de todo el lienzo)
+      function randomOffscreenOrigin(tx, ty) {
+        const edge = Math.floor(rng() * 4);
+        let sx, sy;
+        if (edge === 0) {
+          // Izquierda
+          sx = -120 - rng() * 180;
+          sy = ty + (rng() - 0.5) * 480;
+        } else if (edge === 1) {
+          // Derecha
+          sx = LOGICAL + 120 + rng() * 180;
+          sy = ty + (rng() - 0.5) * 480;
+        } else if (edge === 2) {
+          // Abajo (suave ascenso)
+          sx = tx + (rng() - 0.5) * 520;
+          sy = LOGICAL + 120 + rng() * 200;
+        } else {
+          // Arriba (descenso en planeo)
+          sx = tx + (rng() - 0.5) * 520;
+          sy = -120 - rng() * 180;
+        }
+
+        // Dos puntos de control para una curva de vuelo S / arco súper natural
+        const mx = lerp(sx, tx, 0.45);
+        const my = lerp(sy, ty, 0.45);
+        const perpX = -(ty - sy);
+        const perpY = tx - sx;
+        const pLen = Math.hypot(perpX, perpY) || 1;
+        const curveSign = rng() > 0.5 ? 1 : -1;
+        const curveAmp = (90 + rng() * 170) * curveSign;
+
+        return {
+          sx,
+          sy,
+          c1x: mx + (perpX / pLen) * curveAmp,
+          c1y: my + (perpY / pLen) * curveAmp,
+          c2x: lerp(mx, tx, 0.55) - (perpX / pLen) * curveAmp * 0.42,
+          c2y: lerp(my, ty, 0.55) - (perpY / pLen) * curveAmp * 0.42,
+        };
+      }
+
+      function makeButterfly(tx, ty, depth, variant, size, arrivalFrac) {
+        const path = randomOffscreenOrigin(tx, ty);
+        const flightDur = 2.0 + rng() * 1.4;
+        // Se van posando poco a poco a lo largo de `CONFIG.arriveDuration` segundos
+        const landAt = 1.4 + arrivalFrac * CONFIG.arriveDuration;
+        const launchAt = Math.max(0, landAt - flightDur);
+
+        return {
+          tx,
+          ty,
+          ...path,
+          depth,
+          variant,
+          size,
+          launchAt,
+          landAt,
+          flightDur,
+          // Aleteo rápido al volar -> aleteo lento y tranquilo al posarse
+          flyFlapSpeed: 10.5 + rng() * 3.8,
+          perchFlapSpeed: 1.8 + rng() * 1.6,
+          flapPhase: rng() * TAU,
+          perchTilt: (rng() - 0.5) * 1.15,
+          pushX: 0,
+          pushY: 0,
+          disturb: 0,
+        };
+      }
+
+      // 1) Mariposas de borde (con orden mezclado para que el corazón aparezca de forma natural)
+      for (let i = 0; i < CONFIG.contourButterflies; i++) {
+        const frac = (i + (rng() - 0.5) * 0.45) / CONFIG.contourButterflies;
+        const ringScale = 0.90 + rng() * 0.09;
+        const pt = heartPointByArcFrac(frac, ringScale);
+        const depth = 0.24 + rng() * 0.62;
+        const variant = depth > 0.64 ? 1 : 2;
+        const size = lerp(0.17, 0.28, depth);
+        // Mezcla orgánica de llegada (entre 0 y 0.94 del tiempo total)
+        const arrival = rng() * 0.94;
+        heartFlock.push(makeButterfly(pt.x, pt.y, depth, variant, size, arrival));
+      }
+
+      // 2) Relleno interior uniforme
+      let added = 0;
+      let guard = 0;
+      while (added < CONFIG.interiorButterflies && guard < 8000) {
+        guard++;
+        const rx = CX + (rng() - 0.5) * 720;
+        const ry = 120 + rng() * 780;
+        if (!pointInHeart(rx, ry)) continue;
+
+        const depth = rng() * 0.80;
+        const variant = depth > 0.45 ? 1 : 2;
+        const size = lerp(0.16, 0.30, depth);
+        const arrival = 0.08 + rng() * 0.90;
+        heartFlock.push(makeButterfly(rx, ry, depth, variant, size, arrival));
+        added++;
+      }
+
+      // 3) Mariposas "hero" luminosas que llegan en la segunda mitad coronando el corazón
+      let heroAdded = 0;
+      guard = 0;
+      while (heroAdded < CONFIG.heroButterflies && guard < 4000) {
+        guard++;
+        const rx = CX + (rng() - 0.5) * 600;
+        const ry = 165 + rng() * 620;
+        if (!pointInHeart(rx, ry)) continue;
+        let tooClose = false;
+        for (let k = heartFlock.length - heroAdded; k < heartFlock.length; k++) {
+          if (Math.hypot(heartFlock[k].tx - rx, heartFlock[k].ty - ry) < 62) {
+            tooClose = true;
+            break;
+          }
+        }
+        if (tooClose) continue;
+
+        const depth = 0.86 + rng() * 0.14;
+        const size = 0.30 + rng() * 0.12;
+        const arrival = 0.35 + rng() * 0.65;
+        heartFlock.push(makeButterfly(rx, ry, depth, 0, size, arrival));
+        heroAdded++;
+      }
+
+      heartFlock.sort((a, b) => a.depth - b.depth);
+
+      // Destellos estrella azules y plateados (✦) que nacen cuando el corazón se ilumina
+      const silverGlints = [];
+      for (let i = 0; i < CONFIG.silverGlints; i++) {
+        const onRim = i < CONFIG.silverGlints * 0.52;
+        let gx, gy;
+        if (onRim) {
+          const pt = heartPointByArcFrac(rng(), 0.94 + rng() * 0.11);
+          gx = pt.x;
+          gy = pt.y;
+        } else {
+          gx = CX;
+          gy = CY;
+          for (let tries = 0; tries < 50; tries++) {
+            const rx = CX + (rng() - 0.5) * 700;
+            const ry = 130 + rng() * 760;
+            if (pointInHeart(rx, ry)) {
+              gx = rx;
+              gy = ry;
+              break;
+            }
+          }
+        }
+        silverGlints.push({
+          x: gx,
+          y: gy,
+          size: 5 + rng() * 11,
+          phase: rng() * TAU,
+          speed: 1.6 + rng() * 2.8,
+          isSilver: rng() > 0.36, // Mayoría plateados/blanco-hielo mezclados con azul eléctrico
+          delay: rng() * 1.4,
+        });
+      }
+
+      // Partículas luminosas azules y plateadas flotando suavemente al encenderse el corazón
+      const floatingMotes = [];
+      for (let tries = 0; floatingMotes.length < CONFIG.floatingMotes && tries < 3000; tries++) {
+        const rx = CX + (rng() - 0.5) * 760;
+        const ry = 110 + rng() * 800;
+        if (!pointInHeart(rx, ry) && rng() > 0.25) continue;
+        floatingMotes.push({
+          x: rx,
+          y: ry,
+          r: 1.0 + rng() * 2.4,
+          vy: -(6 + rng() * 16),
+          driftAmp: 6 + rng() * 14,
+          phase: rng() * TAU,
+          speed: 1.2 + rng() * 2.2,
+          isSilver: rng() > 0.42,
+        });
+      }
+
+      const tapSparks = [];
+
+      // =====================================================================
+      // CANVAS & VIEWPORT + BLOOM ÓPTICO
+      // =====================================================================
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const btnZoom = document.getElementById("btn-zoom");
+      const btnGlow = document.getElementById("btn-glow");
+      const btnPause = document.getElementById("btn-pause");
+      const btnReplay = document.getElementById("btn-replay");
+
+      const SUPPORTS_FILTER = (() => {
+        try {
+          const t = document.createElement("canvas").getContext("2d");
+          t.filter = "blur(4px)";
+          return t.filter === "blur(4px)";
+        } catch {
+          return false;
+        }
+      })();
+
+      const bloomCanvas = document.createElement("canvas");
+      const bloomCtx = bloomCanvas.getContext("2d");
+
+      const view = { w: 900, h: 900, dpr: 1, scale: 1 };
+      let targetZoom = 1.0;
+      let currentZoom = 1.0;
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+
+        view.w = w;
+        view.h = h;
+        view.dpr = dpr;
+        view.scale = Math.min(w / LOGICAL, h / LOGICAL);
+
+        bloomCanvas.width = Math.max(120, Math.round(w * 0.25));
+        bloomCanvas.height = Math.max(120, Math.round(h * 0.25));
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // =====================================================================
+      // FUNCIONES DE DIBUJO (MARIPOSAS, LUZ DEL CORAZÓN, DESTELLOS PLATA/AZUL)
+      // =====================================================================
+      function evalCubic(p0, p1, p2, p3, t) {
+        const u = 1 - t;
+        return (
+          u * u * u * p0 +
+          3 * u * u * t * p1 +
+          3 * u * t * t * p2 +
+          t * t * t * p3
+        );
+      }
+
+      function evalCubicDeriv(p0, p1, p2, p3, t) {
+        const u = 1 - t;
+        return (
+          3 * u * u * (p1 - p0) +
+          6 * u * t * (p2 - p1) +
+          3 * t * t * (p3 - p2)
+        );
+      }
+
+      function drawButterfly(g, x, y, size, tiltRad, wingCos, variant, alpha) {
+        if (alpha <= 0.015) return;
+        const sprite = wingSprites[variant];
+
+        g.save();
+        g.translate(x, y);
+        g.rotate(tiltRad);
+        g.scale(size, size);
+        g.globalAlpha = alpha;
+
+        // Ala derecha
+        g.save();
+        g.scale(wingCos, 1.0);
+        g.drawImage(sprite, -WING_ORIGIN_X, -WING_ORIGIN_Y);
+        g.restore();
+
+        // Ala izquierda (espejada)
+        g.save();
+        g.scale(-wingCos, 1.0);
+        g.drawImage(sprite, -WING_ORIGIN_X, -WING_ORIGIN_Y);
+        g.restore();
+
+        // Cuerpo y antenas
+        g.fillStyle = "#040d22";
+        g.beginPath();
+        g.ellipse(0, -10, 4.2, 12.5, 0, 0, TAU);
+        g.ellipse(0, 14, 3.1, 17, 0, 0, TAU);
+        g.fill();
+
+        g.fillStyle = "rgba(210, 244, 255, 0.72)";
+        g.beginPath();
+        g.ellipse(0, -12, 1.8, 6, 0, 0, TAU);
+        g.fill();
+
+        g.strokeStyle = "rgba(195, 238, 255, 0.75)";
+        g.lineWidth = 1.6;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(-2, -21);
+        g.quadraticCurveTo(-10, -37, -16, -43);
+        g.moveTo(2, -21);
+        g.quadraticCurveTo(10, -37, 16, -43);
+        g.stroke();
+
+        g.restore();
+      }
+
+      // Estrella de 4 puntas (✦) azul o plateada para el brillo final
+      function drawStarGlint(g, x, y, size, alpha, isSilver) {
+        if (alpha <= 0.02 || size <= 0.5) return;
+
+        g.save();
+        g.translate(x, y);
+        g.globalAlpha = alpha;
+
+        // Halo suave circular
+        const halo = g.createRadialGradient(0, 0, 0, 0, 0, size * 1.9);
+        if (isSilver) {
+          halo.addColorStop(0.0, "rgba(255, 255, 255, 0.95)");
+          halo.addColorStop(0.35, "rgba(208, 232, 255, 0.55)");
+          halo.addColorStop(1.0, "rgba(120, 190, 255, 0)");
+        } else {
+          halo.addColorStop(0.0, "rgba(210, 250, 255, 0.95)");
+          halo.addColorStop(0.35, "rgba(48, 196, 255, 0.62)");
+          halo.addColorStop(1.0, "rgba(0, 102, 255, 0)");
+        }
+        g.fillStyle = halo;
+        g.beginPath();
+        g.arc(0, 0, size * 1.9, 0, TAU);
+        g.fill();
+
+        // Cruz de 4 puntas afiladas tipo diamante (✦)
+        const arm = size * 1.35;
+        const waist = size * 0.18;
+        g.fillStyle = isSilver ? "#f5faff" : "#a8f4ff";
+        g.beginPath();
+        g.moveTo(0, -arm);
+        g.quadraticCurveTo(waist, -waist, arm, 0);
+        g.quadraticCurveTo(waist, waist, 0, arm);
+        g.quadraticCurveTo(-waist, waist, -arm, 0);
+        g.quadraticCurveTo(-waist, -waist, 0, -arm);
+        g.closePath();
+        g.fill();
+
+        g.restore();
+      }
+
+      // Luz azul del corazón que SOLO nace cuando las mariposas terminan de posarse
+      function drawFinalHeartLight(g, t) {
+        const igniteP = smoothstep(CONFIG.igniteAt, CONFIG.igniteAt + 2.6, t);
+        if (igniteP <= 0.005) return;
+
+        const pulse = 0.90 + 0.10 * Math.sin((t - CONFIG.igniteAt) * 1.8);
+        const k = igniteP * pulse;
+
+        // 1) Onda expansiva luminosa azul-plata al encenderse el corazón
+        const waveAge = t - CONFIG.igniteAt;
+        if (waveAge > 0 && waveAge < 2.8) {
+          const wp = easeOutCubic(waveAge / 2.4);
+          const wa = Math.sin((waveAge / 2.8) * Math.PI) * 0.55;
+          g.save();
+          g.translate(CX, CY);
+          g.scale(0.35 + wp * 0.95, 0.35 + wp * 0.95);
+          g.translate(-CX, -CY);
+          g.strokeStyle = `rgba(175, 236, 255, ${wa.toFixed(3)})`;
+          g.lineWidth = 10 * (1 - wp * 0.65);
+          g.shadowColor = "#38c4ff";
+          g.shadowBlur = 28;
+          g.stroke(heartOutlinePath);
+          g.restore();
+        }
+
+        // 2) Resplandor azul exterior expandiéndose suavemente alrededor del corazón formado
+        g.save();
+        g.shadowColor = "rgba(18, 152, 255, 0.95)";
+        g.shadowBlur = 46 * k;
+        g.strokeStyle = `rgba(72, 198, 255, ${(0.42 * k).toFixed(3)})`;
+        g.lineWidth = 14;
+        g.stroke(heartOutlinePath);
+
+        // Hilo sutil azul-plateado delineando suavemente la luz del corazón
+        g.shadowColor = "rgba(218, 240, 255, 0.95)";
+        g.shadowBlur = 18 * k;
+        g.strokeStyle = `rgba(212, 238, 255, ${(0.48 * k).toFixed(3)})`;
+        g.lineWidth = 2.6;
+        g.stroke(heartOutlinePath);
+        g.restore();
+
+        // 3) Luz volumétrica interior del corazón (azul zafiro -> cian luminoso)
+        g.save();
+        g.clip(heartOutlinePath);
+        const grad = g.createRadialGradient(CX, CY + 10, 20, CX, CY + 10, 410);
+        grad.addColorStop(0.0, `rgba(90, 204, 255, ${(0.36 * k).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(12, 114, 255, ${(0.34 * k).toFixed(3)})`);
+        grad.addColorStop(1.0, `rgba(0, 48, 190, ${(0.22 * k).toFixed(3)})`);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, LOGICAL, LOGICAL);
+        g.restore();
+      }
+
+      // Brillos azules y plateados sobre y alrededor del corazón una vez encendido
+      function drawBlueAndSilverSparkles(g, t) {
+        const igniteP = smoothstep(CONFIG.igniteAt + 0.25, CONFIG.igniteAt + 2.4, t);
+        if (igniteP <= 0.005) return;
+
+        // Partículas azules y plateadas flotando suavemente hacia arriba
+        for (const m of floatingMotes) {
+          const yOff = ((t - CONFIG.igniteAt) * m.vy) % 240;
+          const my = m.y + yOff;
+          const mx = m.x + Math.sin(t * m.speed + m.phase) * m.driftAmp;
+          const tw = 0.35 + 0.65 * Math.sin(t * m.speed * 1.4 + m.phase);
+          const a = igniteP * tw * 0.85;
+
+          const col = m.isSilver
+            ? `rgba(232, 244, 255, ${a.toFixed(2)})`
+            : `rgba(74, 208, 255, ${a.toFixed(2)})`;
+          g.fillStyle = col;
+          g.beginPath();
+          g.arc(mx, my, m.r, 0, TAU);
+          g.fill();
+        }
+
+        // Destellos estrella (✦) plateados y azules chispeando sobre las alas y el borde
+        for (const gl of silverGlints) {
+          const localP = smoothstep(CONFIG.igniteAt + gl.delay, CONFIG.igniteAt + gl.delay + 1.2, t);
+          if (localP <= 0.01) continue;
+          const tw = Math.pow(0.5 + 0.5 * Math.sin(t * gl.speed + gl.phase), 2.4);
+          const alpha = localP * tw * 0.96;
+          drawStarGlint(g, gl.x, gl.y, gl.size * (0.65 + 0.5 * tw), alpha, gl.isSilver);
+        }
+      }
+
+      function applyGlowPass(t) {
+        if (!CONFIG.showGlow || !SUPPORTS_FILTER) return;
+        const bw = bloomCanvas.width;
+        const bh = bloomCanvas.height;
+
+        // Brillo suave durante la llegada -> sube con fuerza al encenderse el corazón
+        const igniteBoost = smoothstep(CONFIG.igniteAt, CONFIG.igniteAt + 2.2, t);
+        const alpha = CONFIG.glowStrength * (0.38 + 0.62 * igniteBoost);
+
+        bloomCtx.save();
+        bloomCtx.clearRect(0, 0, bw, bh);
+        bloomCtx.filter = "contrast(1.42) brightness(1.0) blur(10px)";
+        bloomCtx.drawImage(canvas, 0, 0, bw, bh);
+        bloomCtx.restore();
+
+        ctx.save();
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(bloomCanvas, 0, 0, view.w, view.h);
+        ctx.restore();
+      }
+
+      // =====================================================================
+      // INTERACTIVIDAD
+      // =====================================================================
+      let elapsed = 0;
+      let paused = false;
+      let lastTs = performance.now();
+
+      function restart() {
+        elapsed = 0;
+        paused = false;
+        btnPause.textContent = "Pausar";
+        for (const b of heartFlock) {
+          b.pushX = 0;
+          b.pushY = 0;
+          b.disturb = 0;
+        }
+      }
+
+      function togglePause() {
+        paused = !paused;
+        btnPause.textContent = paused ? "Reanudar" : "Pausar";
+      }
+
+      function toggleGlow() {
+        CONFIG.showGlow = !CONFIG.showGlow;
+        btnGlow.textContent = CONFIG.showGlow ? "Glow: ON" : "Glow: OFF";
+      }
+
+      function toggleZoom() {
+        targetZoom = targetZoom > 1.3 ? 1.0 : 2.15;
+        btnZoom.textContent = targetZoom > 1.3 ? "Zoom: 2×" : "Zoom";
+      }
+
+      btnZoom.addEventListener("click", toggleZoom);
+      btnGlow.addEventListener("click", toggleGlow);
+      btnPause.addEventListener("click", togglePause);
+      btnReplay.addEventListener("click", restart);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "g" || e.key === "G") {
+          toggleGlow();
+        } else if (e.key === "z" || e.key === "Z") {
+          toggleZoom();
+        } else if (e.key === "r" || e.key === "R") {
+          restart();
+        }
+      });
+
+      window.addEventListener("wheel", (e) => {
+        targetZoom = clamp(targetZoom - e.deltaY * 0.0012, 0.85, 2.5);
+        btnZoom.textContent = targetZoom > 1.3 ? `Zoom: ${targetZoom.toFixed(1)}×` : "Zoom";
+      }, { passive: true });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const sx = (e.clientX - view.w * 0.5) / (view.scale * currentZoom) + CX;
+        const sy = (e.clientY - view.h * 0.5) / (view.scale * currentZoom) + CY;
+
+        if (CONFIG.interactiveScatter) {
+          for (const b of heartFlock) {
+            const dx = b.tx - sx;
+            const dy = b.ty - sy;
+            const d = Math.hypot(dx, dy);
+            if (d < 155 && d > 1) {
+              const f = 1 - d / 155;
+              b.pushX += (dx / d) * f * 58;
+              b.pushY += (dy / d) * f * 58;
+              b.disturb = Math.min(1, b.disturb + f * 1.1);
+            }
+          }
+        }
+
+        // Chispas azules y plateadas al tocar
+        for (let i = 0; i < 16; i++) {
+          const ang = Math.random() * TAU;
+          const spd = 28 + Math.random() * 90;
+          tapSparks.push({
+            x: sx,
+            y: sy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 14,
+            size: 3.5 + Math.random() * 5.5,
+            age: 0,
+            life: 0.75 + Math.random() * 0.65,
+            isSilver: Math.random() > 0.4,
+          });
+        }
+      });
+
+      // =====================================================================
+      // LOOP PRINCIPAL (60 FPS)
+      // =====================================================================
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (!paused) elapsed += dt * CONFIG.speed;
+
+        currentZoom += (targetZoom - currentZoom) * Math.min(1, dt * 6.5);
+
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, view.w, view.h);
+
+        ctx.save();
+        ctx.translate(view.w * 0.5, view.h * 0.5);
+        ctx.scale(view.scale * currentZoom, view.scale * currentZoom);
+        ctx.translate(-CX, -CY);
+
+        // 1) Luz azul del corazón (SOLO aparece cuando las mariposas ya terminaron de posarse)
+        drawFinalHeartLight(ctx, elapsed);
+
+        // 2) Mariposas volando desde los bordes y posándose poco a poco de forma natural
+        const decayPos = Math.exp(-dt * 2.5);
+        const decayDist = Math.exp(-dt * 1.8);
+
+        for (const b of heartFlock) {
+          if (!paused) {
+            b.pushX *= decayPos;
+            b.pushY *= decayPos;
+            b.disturb *= decayDist;
+          }
+
+          if (elapsed < b.launchAt) continue;
+
+          const rawU = clamp((elapsed - b.launchAt) / b.flightDur);
+          // Aterrizaje suave: llegan rápido volando y frenan delicadamente al posarse
+          const p = easeOutCubic(rawU);
+          const isLanded = rawU >= 1.0;
+
+          let x, y, tilt;
+          if (!isLanded) {
+            x = evalCubic(b.sx, b.c1x, b.c2x, b.tx, p);
+            y = evalCubic(b.sy, b.c1y, b.c2y, b.ty, p);
+            const vx = evalCubicDeriv(b.sx, b.c1x, b.c2x, b.tx, p);
+            const vy = evalCubicDeriv(b.sy, b.c1y, b.c2y, b.ty, p);
+            const flyTilt = Math.atan2(vy, vx) + Math.PI * 0.5;
+            const settleW = smoothstep(0.76, 1.0, rawU);
+            tilt = lerp(flyTilt, b.perchTilt, settleW);
+          } else {
+            // Ya posada en su lugar del corazón: solo respiración mínima (o aleteo si la tocan)
+            x = b.tx + b.pushX;
+            y = b.ty + b.pushY;
+            tilt = b.perchTilt + Math.sin(elapsed * 0.9 + b.flapPhase) * 0.05;
+          }
+
+          // Aleteo rápido mientras vuela -> aleteo lento y sereno al posarse
+          const activeFlap = !isLanded ? 1.0 : b.disturb;
+          const flapSpeed = lerp(b.perchFlapSpeed, b.flyFlapSpeed, activeFlap);
+          const flapWave = Math.cos(elapsed * flapSpeed + b.flapPhase);
+          // Posadas: las alas descansan más abiertas (0.58..1.0); volando: baten profundo (0.16..1.0)
+          const minWing = lerp(0.56, 0.16, activeFlap);
+          const wingCos = minWing + (1 - minWing) * Math.abs(flapWave);
+
+          const fadeIn = smoothstep(0.0, 0.14, rawU);
+          const alpha = fadeIn * (0.72 + 0.28 * b.depth);
+          drawButterfly(ctx, x, y, b.size, tilt, wingCos, b.variant, alpha);
+        }
+
+        // 3) Destellos y partículas azules y plateadas una vez formado el corazón
+        drawBlueAndSilverSparkles(ctx, elapsed);
+
+        // 4) Destellos interactivos azules y plateados al tocar
+        for (let i = tapSparks.length - 1; i >= 0; i--) {
+          const sp = tapSparks[i];
+          sp.age += dt;
+          if (sp.age >= sp.life) {
+            tapSparks.splice(i, 1);
+            continue;
+          }
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          const a = 1 - sp.age / sp.life;
+          drawStarGlint(ctx, sp.x, sp.y, sp.size * (0.4 + 0.6 * a), a, sp.isSilver);
+        }
+
+        ctx.restore();
+
+        // 5) Optical bloom que sube en intensidad cuando se enciende el corazón
+        applyGlowPass(elapsed);
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
