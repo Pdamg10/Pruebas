@@ -35,7 +35,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 |------|-------|-------|-------|
 | `index.html` | ~400 | Love — Galería de Escenas Generativas | Root zero-dependency gallery linking all 14 web scenes |
 | `web/rose_3d.html` | ~440 | Bloom — Rosa 3D | Zero-dep 3D Z-buffer Canvas + 1/4-res bloom port of `python/rose_3d.py` |
-| `web/cyber_page.html` | ~605 | Cyber Birthday Card — Cyber Rain | Zero-dep standalone port of `apps/cyber-page/` with UTF-8 `?data=` sharing |
+| `web/cyber_page.html` | ~1,300 | Cyber Page — Dedicatoria Interactiva | Always-visible dedication over movie-grade Matrix rain, 4-tab top-right `Editar` studio (themes, fonts, frames, custom-word rain), 4-format HD PNG export & standalone share page |
 | `web/corazon_mariposas.html` | 1,038 | Corazón de Mariposas — Morpho Azul & Plata | Zero-dep Canvas 2D |
 | `web/sunflower.html` | 998 | Sunflower — Bloom | Zero-dep Canvas 2D |
 | `web/gatito.html` | 995 | Gatito Navideño — ASCII Lights | Zero-dep Canvas 2D |
@@ -50,8 +50,8 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `web/kokoro.html` | 150 | Para ti ❤️ | Renamed from legacy Kokoro entry page (Zero-dep Canvas 2D) |
 
 ### Shared Web Dashboard (`web/shared/`)
-- `web/shared/scene-ui.css` — Unified glassmorphic top bar (`← Galería` + `Descargar`) and bottom-right `.controls` / `.btn` dashboard styles themed via `--love-ui-*` CSS variables.
-- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, smart gallery back navigation, embedded portable viewer bridge (`data-embedded="true"` via `postMessage`), self-contained offline HTML downloader (`buildStandaloneHtml()`), and `LoveMath` helpers shared across all 14 `web/*.html` scenes.
+- `web/shared/scene-ui.css` — Unified glassmorphic top bar (`← Galería` + multi-format `Descargar ▾` popover menu + pulsing video recording indicator) and bottom-right `.controls` / `.btn` dashboard styles themed via `--love-ui-*` CSS variables.
+- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, `LoveSceneUI.registerExporter()`, smart gallery back navigation, embedded portable viewer bridge (`data-embedded="true"` via `postMessage`), universal multi-format exporter (standalone `.html`, HD `.png`/`.jpg`/`.webp` via Canvas compositor or SVG `foreignObject` DOM fallback, and 30 FPS `.mp4`/`.webm` video recording via `MediaRecorder` with even H.264 dimensions), and `LoveMath` helpers shared across all 14 `web/*.html` scenes.
 
 ### Frontend Sub-App (`apps/cyber-page/`)
 - `apps/cyber-page/package.json` — React 19 + TypeScript 5.9 + Vite 7 + Tailwind CSS 3 + Radix UI + Framer Motion (`src/pages/Home.tsx`, `src/sections/BirthdayCard.tsx`, `src/sections/CyberRain.tsx`, 53 UI primitives in `src/components/ui/`).
@@ -63,7 +63,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 - `rosa.mp4` (`~158.7 MB`, gitignored) — Local MP4 render from `python/rose_3d.py`.
 - `.venv/` (gitignored) — Local Python 3.14 virtual environment.
 - `scripts/aief.py` — Zero-dependency AIEF L3 validator (`doctor` & `validate refs`).
-- `scripts/build_portable.py` — Zero-dependency Python builder that packages `index.html`, all 14 `web/*.html` scenes, and deduplicated `web/shared/scene-ui.{css,js}` into a single portable `love_offline.html` (~377 KB) for mobile/offline use.
+- `scripts/build_portable.py` — Zero-dependency Python builder that packages `index.html`, all 14 `web/*.html` scenes, and deduplicated `web/shared/scene-ui.{css,js}` into a single portable `love_offline.html` (~482 KB) for mobile/offline use (with `postMessage` bridge for scene downloads, binary `Blob` `.mp4`/`.webm` downloads, HD image exports, and dedicated HTML shares).
 - `love_offline.html` — Generated single-file offline gallery ready to copy directly onto Android/iOS phones without a server.
 - `AGENTS.md`, `context/`, `workflow/`, `docs/standards/`, `.ai-adapters/`, `.cursor/`, `.github/` — AIEF L3 engineering memory & workflow scaffolding.
 

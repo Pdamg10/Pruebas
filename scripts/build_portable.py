@@ -247,6 +247,26 @@ def build_viewer_script(
                     }});
                 }});
 
+                function triggerDataUrlDownload(dataUrl, filename) {{
+                    const a = document.createElement("a");
+                    a.href = dataUrl;
+                    a.download = filename || "dedicatoria.png";
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                }}
+
+                function triggerRawBlobDownload(blob, filename) {{
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = filename || "escena";
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 2500);
+                }}
+
                 window.addEventListener("message", (e) => {{
                     const data = e.data;
                     if (!data || typeof data !== "object") return;
@@ -256,6 +276,22 @@ def build_viewer_script(
                         const standalone = hydrateScene(activeKey, true);
                         const fallbackName = LOVE_BUNDLE.scenes[activeKey].file || "escena.html";
                         if (standalone) triggerDownload(standalone, data.file || fallbackName);
+                    }} else if (data.type === "love:download-blob" && data.blob instanceof Blob) {{
+                        triggerRawBlobDownload(data.blob, data.filename || "escena");
+                    }} else if (data.type === "love:download-dataurl" && typeof data.dataUrl === "string") {{
+                        triggerDataUrlDownload(data.dataUrl, data.filename || "dedicatoria.png");
+                    }} else if (data.type === "love:download-html" && typeof data.html === "string") {{
+                        triggerDownload(data.html, data.filename || "dedicatoria.html");
+                    }} else if (data.type === "love:open-dedicated-html" && typeof data.html === "string") {{
+                        const blob = new Blob([data.html], {{ type: "text/html;charset=utf-8" }});
+                        const url = URL.createObjectURL(blob);
+                        const win = window.open(url, "_blank");
+                        if (win) {{
+                            setTimeout(() => URL.revokeObjectURL(url), 60000);
+                        }} else {{
+                            URL.revokeObjectURL(url);
+                            triggerDownload(data.html, "dedicatoria.html");
+                        }}
                     }}
                 }});
 

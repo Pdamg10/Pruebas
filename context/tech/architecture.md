@@ -8,7 +8,7 @@
 Love/
 ├── README.md                         ← Repository overview, catalog, and usage guide
 ├── index.html                        ← Root zero-dependency web gallery linking all 14 web scenes
-├── love_offline.html                 ← Single-file offline portable bundle (all 14 scenes embedded, ~377 KB)
+├── love_offline.html                 ← Single-file offline portable bundle (all 14 scenes embedded, ~482 KB)
 ├── python/
 │   ├── love_core.py                  ← Shared Python core (math/easing, heart geo, import_cv2_safe, run_scene_app)
 │   ├── bloom.py                      ← Reusable botanical rendering & multi-scale optical glow engine
@@ -19,8 +19,8 @@ Love/
 │   └── kokoro.py                     ← Matplotlib parametric heart animation (merged from Pruebas)
 ├── web/
 │   ├── shared/
-│   │   ├── scene-ui.css              ← Shared floating "← Galería" & .controls dashboard styles
-│   │   └── scene-ui.js               ← LoveSceneUI dashboard builder + LoveMath helpers
+│   │   ├── scene-ui.css              ← Shared floating "← Galería", multi-format export menu & .controls styles
+│   │   └── scene-ui.js               ← LoveSceneUI dashboard, universal HTML/PNG/JPG/WebP/Video exporter & LoveMath
 │   ├── {rose_3d,sunflower,carta,corazon,corazon_mariposas,gatito,peces_koi,vela,kokoro}.html
 │   │                                 ← Zero-dependency single-file HTML5 Canvas scenes (Python parity)
 │   ├── cyber_page.html               ← Zero-dependency standalone browser port of apps/cyber-page/
@@ -63,8 +63,8 @@ Love/
 ### 6. Web Gallery (`index.html`), Standalone Scenes (`web/`), and `apps/cyber-page/`
 - `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 14 `web/*.html` scenes.
 - `web/rose_3d.html` uses typed `Float32Array` particle buffers + an `O(N)` per-pixel Z-buffer + 1/4-resolution GPU-filtered bloom pass to match `python/rose_3d.py` smoothly at 60 FPS in browsers.
-- `web/cyber_page.html` provides a zero-build standalone port of `apps/cyber-page/` so Cyber Page renders directly from `index.html` / GitHub Pages, while `apps/cyber-page/` keeps the full React/Vite source (`apps/cyber-page/package.json`, `vite.config.ts`, `src/`).
-- `scripts/build_portable.py` generates `love_offline.html` (~377 KB), embedding all 14 scenes plus deduplicated `web/shared/scene-ui.{css,js}` in strict JSON and launching scenes inside a fullscreen `srcdoc` iframe viewer (with `postMessage` bridge for `← Galería`, `Descargar`, `Esc`, and mobile Back button via `history.pushState`/`popstate`). This bypasses Android/iOS `content://` and `file://` restrictions on relative HTML links.
+- `web/cyber_page.html` provides a zero-build standalone dedication studio over a movie-grade Matrix digital rain engine (staggered grid-aligned column streams, white-hot glowing heads, phosphor trails, live shimmer, selectable katakana/Spanish/binary/romantic/custom-word charsets) where the message is always visible, all customizations live in a 4-tab drawer toggled from the top-right `Editar` button (`Texto`, `Tarjeta`, `Lluvia`, `Compartir`), and users can export lossless HD PNGs in 4 aspect ratios (`4:5`, `9:16`, `1:1`, `16:9`) or open/download a clean standalone dedicated page (`?data=...&view=1` or `.html`), while `apps/cyber-page/` keeps the React/Vite source (`apps/cyber-page/package.json`, `vite.config.ts`, `src/`).
+- `scripts/build_portable.py` generates `love_offline.html` (~482 KB), embedding all 14 scenes plus deduplicated `web/shared/scene-ui.{css,js}` in strict JSON and launching scenes inside a fullscreen `srcdoc` iframe viewer (with `postMessage` bridge for `← Galería`, standalone `.html` downloads, raw binary `Blob` downloads for `.mp4`/`.webm`, PNG/JPG/WebP data-URL downloads, standalone dedicated HTML exports, `Esc`, and mobile Back button via `history.pushState`/`popstate`). This bypasses Android/iOS `content://` and `file://` restrictions on relative HTML links.
 
 ## Architectural Risks & Boundaries
 - **GitHub 100 MB file limit:** `rosa.mp4` (`~151 MB`) MUST remain excluded via `.gitignore` (it is regenerable with `python/rose_3d.py`).
