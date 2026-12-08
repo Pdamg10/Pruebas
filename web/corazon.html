@@ -244,7 +244,7 @@
         view.w = w;
         view.h = h;
         view.dpr = dpr;
-        view.scale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+        view.scale = Math.min(w / 880, h / 880);
         view.offX = (w - LOGICAL_W * view.scale) * 0.5;
         view.offY = (h - LOGICAL_H * view.scale) * 0.5;
       }
@@ -421,6 +421,19 @@
       const totalDuration = layout.totalDuration;
       const sparks = [];
 
+      // Partículas ambientales carmesí distribuidas en 100% del viewport
+      const ambRng = createRng(991);
+      const ambientDots = Array.from({ length: 68 }, () => ({
+        u: ambRng(),
+        v: ambRng(),
+        r: 0.9 + ambRng() * 2.0,
+        spd: 0.012 + ambRng() * 0.028,
+        drift: 12 + ambRng() * 20,
+        phase: ambRng() * Math.PI * 2,
+        twSpd: 1.1 + ambRng() * 1.9,
+        col: CONFIG.colors[Math.floor(ambRng() * CONFIG.colors.length)],
+      }));
+
       // =====================================================================
       // INTERACTIVIDAD
       // =====================================================================
@@ -482,18 +495,36 @@
         ctx.fillStyle = "#000000";
         ctx.fillRect(0, 0, view.w, view.h);
 
-        // Halo carmesí ultra-sutil que crece con el corazón
+        // Halo carmesí a pantalla completa que crece con el corazón
         const doneRatio = easeOutCubic(elapsed / totalDuration);
         if (CONFIG.glowStrength > 0 && doneRatio > 0.01) {
           const cx = view.offX + CENTER_X * view.scale;
           const cy = view.offY + CENTER_Y * view.scale;
-          const auraR = 470 * view.scale;
+          const auraR = Math.max(view.w, view.h) * 0.65;
           const aura = ctx.createRadialGradient(cx, cy, 0, cx, cy, auraR);
-          aura.addColorStop(0.0, `rgba(180, 18, 42, ${(0.13 * CONFIG.glowStrength * doneRatio).toFixed(3)})`);
-          aura.addColorStop(0.55, `rgba(90, 8, 22, ${(0.05 * CONFIG.glowStrength * doneRatio).toFixed(3)})`);
+          aura.addColorStop(0.0, `rgba(186, 20, 46, ${(0.16 * CONFIG.glowStrength * doneRatio).toFixed(3)})`);
+          aura.addColorStop(0.48, `rgba(92, 8, 24, ${(0.065 * CONFIG.glowStrength * doneRatio).toFixed(3)})`);
           aura.addColorStop(1.0, "rgba(0, 0, 0, 0)");
           ctx.fillStyle = aura;
           ctx.fillRect(0, 0, view.w, view.h);
+        }
+
+        // Motas románticas suaves cubriendo 100% del viewport
+        const ambVis = 0.25 + 0.75 * doneRatio;
+        for (let i = 0; i < ambientDots.length; i++) {
+          const d = ambientDots[i];
+          const vNorm = (((d.v - elapsed * d.spd) % 1) + 1) % 1;
+          const fade = Math.sin(vNorm * Math.PI);
+          const tw = 0.35 + 0.65 * Math.sin(elapsed * d.twSpd + d.phase);
+          const a = ambVis * fade * tw * 0.45;
+          if (a <= 0.02) continue;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = d.col;
+          ctx.beginPath();
+          ctx.arc(d.u * view.w + Math.sin(elapsed * 0.9 + d.phase) * d.drift, vNorm * view.h, d.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
 
         // Latido suave al completar el corazón

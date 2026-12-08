@@ -6,56 +6,77 @@
     <title>Para ti ❤️</title>
     <link rel="stylesheet" href="shared/scene-ui.css">
     <style>
-        body {
+        html, body {
             margin: 0;
             padding: 0;
-            background-color: black;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            background-color: #030106;
             overflow: hidden;
             font-family: 'Arial', sans-serif;
         }
         canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
             display: block;
+            touch-action: none;
         }
     </style>
 </head>
 <body>
-    <canvas id="heartCanvas"></canvas>
+    <canvas id="heartCanvas" aria-label="Corazón animado con I Love You"></canvas>
 
     <script>
         const canvas = document.getElementById('heartCanvas');
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { alpha: false });
 
         let puntos = [];
         const N_PUNTOS = 45;
+        const view = { w: 800, h: 600, dpr: 1 };
+
+        // Partículas ambientales rosadas distribuidas por 100% del viewport
+        const ambDots = Array.from({ length: 64 }, (_, idx) => {
+            const s1 = Math.sin(idx * 12.9898) * 43758.5453;
+            const s2 = Math.sin(idx * 78.233 + 1.7) * 24634.6345;
+            const s3 = Math.sin(idx * 39.425 + 3.1) * 19531.2317;
+            const r1 = s1 - Math.floor(s1);
+            const r2 = s2 - Math.floor(s2);
+            const r3 = s3 - Math.floor(s3);
+            return {
+                u: r1,
+                v: r2,
+                r: 1.0 + r3 * 2.2,
+                spd: 0.00045 + r3 * 0.00095,
+                phase: r1 * Math.PI * 2,
+                drift: 10 + r2 * 20,
+            };
+        });
+        const tapSparks = [];
 
         // Función para obtener los puntos del corazón con la ecuación paramétrica
         function getHeartPoint(t) {
-            // Ajustamos el tamaño del corazón según la pantalla (divisor más pequeño = corazón más grande)
-            const scale = Math.min(canvas.width, canvas.height) / 28;
+            // Margen equilibrado para el rango real [-16..16] x [-17..12] y el texto "I Love You"
+            const scale = Math.min(view.w / 40, view.h / 34);
             const x = 16 * Math.pow(Math.sin(t), 3);
             const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
-            
-            // Invertimos el eje Y para el canvas y lo centramos
+
             return {
-                x: canvas.width / 2 + x * scale,
-                y: canvas.height / 2 - y * scale
+                x: view.w / 2 + x * scale,
+                y: view.h * 0.48 - y * scale
             };
         }
 
         // Recalcular todos los puntos (ideal para cuando se gira el teléfono o cambia el tamaño)
         function calculatePoints() {
             puntos = [];
-            const t_dense = [];
             const x_dense = [];
             const y_dense = [];
-            
+
             for (let i = 0; i < 2000; i++) {
                 const t = (i / 2000) * 2 * Math.PI;
-                t_dense.push(t);
                 const p = getHeartPoint(t);
                 x_dense.push(p.x);
                 y_dense.push(p.y);
@@ -84,32 +105,85 @@
         }
 
         function resize() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-            calculatePoints(); // Recalcula si el usuario cambia el tamaño
+            view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+            view.w = window.innerWidth;
+            view.h = window.innerHeight;
+            canvas.width = Math.max(1, Math.round(view.w * view.dpr));
+            canvas.height = Math.max(1, Math.round(view.h * view.dpr));
+            calculatePoints();
         }
-        
+
         window.addEventListener('resize', resize);
         resize();
 
         const texto = "I Love You";
         let frame = 0;
+        let paused = false;
+
+        canvas.addEventListener('pointerdown', (e) => {
+            for (let i = 0; i < 14; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 1.4 + Math.random() * 3.4;
+                tapSparks.push({
+                    x: e.clientX,
+                    y: e.clientY,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 0.8,
+                    r: 2 + Math.random() * 2.5,
+                    life: 1.0,
+                });
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                paused = !paused;
+            } else if (e.key === 'r' || e.key === 'R') {
+                frame = 0;
+                paused = false;
+            }
+        });
 
         function animate() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+
+            // Fondo radial rosa oscuro cubriendo 100% del viewport
+            const bgR = Math.max(view.w, view.h) * 0.7;
+            const bg = ctx.createRadialGradient(view.w * 0.5, view.h * 0.5, 4, view.w * 0.5, view.h * 0.5, bgR);
+            bg.addColorStop(0, '#180512');
+            bg.addColorStop(0.5, '#090208');
+            bg.addColorStop(1, '#020003');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, view.w, view.h);
+
+            // Motas luminosas por todo el viewport
+            for (let i = 0; i < ambDots.length; i++) {
+                const d = ambDots[i];
+                const vn = (((d.v - frame * d.spd) % 1) + 1) % 1;
+                const fade = Math.sin(vn * Math.PI);
+                const tw = 0.35 + 0.65 * Math.abs(Math.sin(frame * 0.06 + d.phase));
+                const a = fade * tw * 0.55;
+                if (a <= 0.02) continue;
+                ctx.fillStyle = `rgba(255, 130, 198, ${a.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(d.u * view.w + Math.sin(frame * 0.03 + d.phase) * d.drift, vn * view.h, d.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
 
             for (let i = 0; i < N_PUNTOS; i++) {
                 const age = frame - i;
                 const blink = 0.4 + 0.6 * Math.abs(Math.sin(frame * 0.4 + i * 0.2));
-                
+
                 let alpha = 0;
                 let size = 1;
 
                 if (age >= 0) {
                     const periodic_age = age % N_PUNTOS;
-                    
+
                     if (periodic_age === 0) {
                         alpha = 0;
                         size = 1;
@@ -128,20 +202,37 @@
 
                 if (alpha > 0) {
                     ctx.save();
-                    // Escalado dinámico y fluido de la fuente según el tamaño de la pantalla
-                    const baseFontSize = Math.min(canvas.width, canvas.height) / 450;
-                    const fontSize = Math.max(1, size * 2.5 * baseFontSize); 
-                    
+                    const baseFontSize = Math.min(view.w, view.h) / 410;
+                    const fontSize = Math.max(1, size * 2.5 * baseFontSize);
+
                     ctx.font = `bold ${fontSize}px Arial`;
+                    ctx.shadowColor = 'rgba(255, 80, 170, 0.72)';
+                    ctx.shadowBlur = 10;
                     ctx.fillStyle = `rgba(255, 105, 180, ${alpha})`;
                     ctx.fillText(texto, puntos[i].x, puntos[i].y);
                     ctx.restore();
                 }
             }
 
-            // Control de velocidad: Incrementamos el frame poco a poco (menor número = más lento)
-            frame += 0.3; 
-            
+            for (let i = tapSparks.length - 1; i >= 0; i--) {
+                const s = tapSparks[i];
+                if (!paused) {
+                    s.x += s.vx;
+                    s.y += s.vy;
+                    s.life -= 0.022;
+                }
+                if (s.life <= 0) {
+                    tapSparks.splice(i, 1);
+                    continue;
+                }
+                ctx.fillStyle = `rgba(255, 150, 210, ${s.life.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r * s.life, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (!paused) frame += 0.3;
+
             requestAnimationFrame(animate);
         }
 

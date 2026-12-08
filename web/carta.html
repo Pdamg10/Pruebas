@@ -114,12 +114,12 @@
         cellJitter[i] = rng();
       }
 
-      // Estrellas / motas ASCII de fondo
-      const stars = Array.from({ length: CONFIG.starCount }, () => ({
-        c: rng() * COLS,
-        r: rng() * ROWS,
-        vy: -(0.8 + rng() * 2.2),
-        vx: (rng() - 0.5) * 0.9,
+      // Estrellas / motas ASCII de fondo distribuidas en 100% del viewport
+      const stars = Array.from({ length: Math.max(CONFIG.starCount, 82) }, () => ({
+        u: rng(),
+        v: rng(),
+        vv: -(0.015 + rng() * 0.036),
+        vu: (rng() - 0.5) * 0.012,
         phase: rng() * Math.PI * 2,
         char: [".", "·", "*", "+", "'"][Math.floor(rng() * 5)],
       }));
@@ -441,10 +441,10 @@
         view.h = h;
         view.dpr = dpr;
 
-        // Mantener relación de aspecto cómoda de carácter monoespaciado (~0.62)
+        // Mantener relación de aspecto cómoda de carácter monoespaciado (~0.64) llenando la pantalla
         const aspect = 0.64;
-        const maxCellW = (w * 0.94) / COLS;
-        const maxCellH = (h * 0.90) / ROWS;
+        const maxCellW = (w * 0.99) / COLS;
+        const maxCellH = (h * 0.96) / ROWS;
         let cellH = Math.min(maxCellH, maxCellW / aspect);
         let cellW = cellH * aspect;
 
@@ -525,26 +525,32 @@
         drawRoseScene(sctx, elapsed);
         const pixels = sctx.getImageData(0, 0, COLS, ROWS).data;
 
-        // 2) Limpiar pantalla principal
+        // 2) Limpiar pantalla principal + halo ambiental a pantalla completa
         ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
         ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, view.w, view.h);
+
+        const roseAura = smoothstep(5.4, 7.6, elapsed);
+        const auraR = Math.max(view.w, view.h) * 0.65;
+        const bgAura = ctx.createRadialGradient(view.w * 0.5, view.h * 0.48, 8, view.w * 0.5, view.h * 0.48, auraR);
+        const rCol = roseAura > 0.5 ? "185, 24, 46" : "196, 128, 72";
+        bgAura.addColorStop(0.0, `rgba(${rCol}, ${(0.07 + 0.06 * roseAura).toFixed(3)})`);
+        bgAura.addColorStop(0.55, `rgba(${rCol}, ${(0.02 + 0.025 * roseAura).toFixed(3)})`);
+        bgAura.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = bgAura;
         ctx.fillRect(0, 0, view.w, view.h);
 
         ctx.font = `700 ${view.fontSize}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        // 3) Estrellas/polvo ASCII flotantes en el fondo
+        // 3) Estrellas/polvo ASCII flotantes en 100% del viewport
         for (const s of stars) {
-          const rr = (((s.r + elapsed * s.vy) % ROWS) + ROWS) % ROWS;
-          const cc = (((s.c + elapsed * s.vx) % COLS) + COLS) % COLS;
+          const vn = (((s.v + elapsed * s.vv) % 1) + 1) % 1;
+          const un = (((s.u + elapsed * s.vu) % 1) + 1) % 1;
           const tw = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 2.1 + s.phase));
-          ctx.fillStyle = `rgba(215, 222, 238, ${tw.toFixed(2)})`;
-          ctx.fillText(
-            s.char,
-            view.offX + (cc + 0.5) * view.cellW,
-            view.offY + (rr + 0.5) * view.cellH
-          );
+          ctx.fillStyle = `rgba(225, 228, 242, ${tw.toFixed(2)})`;
+          ctx.fillText(s.char, un * view.w, vn * view.h);
         }
 
         // 4) Convertir cada celda del framebuffer en carácter ASCII coloreado

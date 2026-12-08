@@ -452,10 +452,10 @@
         <div class="section-label">Escena, Bloom y Partículas</div>
 
         <div class="field">
-          <span class="field-head"><span>Composición</span></span>
+          <span class="field-head"><span>Flores en el tallo</span></span>
           <div class="chip-grid-2" id="bouquetChips">
-            <button class="chip-btn active" type="button" data-count="3">Ramo (3 lirios)</button>
-            <button class="chip-btn" type="button" data-count="1">Lirio único (1)</button>
+            <button class="chip-btn active" type="button" data-count="3">Ramo (3 flores)</button>
+            <button class="chip-btn" type="button" data-count="1">Flor única (1)</button>
           </div>
         </div>
 
@@ -506,11 +506,11 @@
     (() => {
       "use strict";
 
-      const { clamp, lerp, easeOutCubic, easeInOutCubic, easeOutBack, smoothstep } = window.LoveMath;
+      const { clamp, lerp, easeOutCubic, smoothstep } = window.LoveMath;
       const canvas = document.getElementById("stage");
       const ctx = canvas.getContext("2d", { alpha: false });
 
-      // Feature detection para ctx.filter (bloom óptico real)
+      // Feature detection para ctx.filter (bloom óptico multi-escala)
       const SUPPORTS_FILTER = (() => {
         try {
           const t = document.createElement("canvas").getContext("2d");
@@ -521,30 +521,32 @@
         }
       })();
 
-      const bloomCanvas = document.createElement("canvas");
-      const bloomCtx = bloomCanvas.getContext("2d");
+      const bloomMidCanvas = document.createElement("canvas");
+      const bloomMidCtx = bloomMidCanvas.getContext("2d");
+      const bloomWideCanvas = document.createElement("canvas");
+      const bloomWideCtx = bloomWideCanvas.getContext("2d");
 
       const BG_THEMES = {
-        crimsonNight: ["#080107", "#18030e", "#090105"],
-        midnight: ["#030612", "#0b142c", "#02040a"],
-        violetMoon: ["#090314", "#1b082d", "#05020a"],
-        obsidian: ["#030305", "#09090d", "#010102"],
+        crimsonNight: { stops: ["#070106", "#14030c", "#040104"], moon: { r: 120, g: 28, b: 48 } },
+        midnight: { stops: ["#02050f", "#091229", "#010308"], moon: { r: 34, g: 68, b: 140 } },
+        violetMoon: { stops: ["#070212", "#170728", "#040108"], moon: { r: 88, g: 42, b: 128 } },
+        obsidian: { stops: ["#020204", "#08080c", "#010102"], moon: { r: 64, g: 64, b: 78 } },
       };
 
       const PRESETS = {
-        crimson: { petalBase: "#c8102e", petalTip: "#ff3b5c", lightColor: "#ffd166", bg: "crimsonNight" },
-        blue: { petalBase: "#1d4ed8", petalTip: "#38bdf8", lightColor: "#bae6fd", bg: "midnight" },
-        lunar: { petalBase: "#94a3b8", petalTip: "#f8fafc", lightColor: "#e2e8f0", bg: "midnight" },
-        amethyst: { petalBase: "#7e22ce", petalTip: "#e879f9", lightColor: "#fde68a", bg: "violetMoon" },
-        golden: { petalBase: "#b45309", petalTip: "#fbbf24", lightColor: "#fff3b0", bg: "obsidian" },
-        sakura: { petalBase: "#be185d", petalTip: "#f9a8d4", lightColor: "#ffe4e6", bg: "violetMoon" },
+        crimson: { petalBase: "#b80418", petalTip: "#ff1838", lightColor: "#ffd36e", bg: "crimsonNight" },
+        blue: { petalBase: "#1e66ff", petalTip: "#66dcff", lightColor: "#ffe29a", bg: "midnight" },
+        lunar: { petalBase: "#7c93b2", petalTip: "#f1f5f9", lightColor: "#fde68a", bg: "midnight" },
+        amethyst: { petalBase: "#7e22ce", petalTip: "#f08cff", lightColor: "#fde68a", bg: "violetMoon" },
+        golden: { petalBase: "#c2570a", petalTip: "#fbbf24", lightColor: "#fff6c2", bg: "obsidian" },
+        sakura: { petalBase: "#c01c64", petalTip: "#ffb3d9", lightColor: "#fff0b8", bg: "violetMoon" },
       };
 
       const DEFAULT_STATE = {
         activePreset: "crimson",
-        petalBase: "#c8102e",
-        petalTip: "#ff3b5c",
-        lightColor: "#ffd166",
+        petalBase: "#b80418",
+        petalTip: "#ff1838",
+        lightColor: "#ffd36e",
         bg: "crimsonNight",
         lilyCount: 3,
         bloomIntensity: 1.0,
@@ -556,14 +558,14 @@
 
       const state = { ...DEFAULT_STATE };
 
-      // ---- Utilidades de color & PRNG ----
+      // ---- Utilidades de color & PRNG determinista ----
       function hexToRgb(hex) {
-        const clean = String(hex || "#ff2a55").replace("#", "").trim();
+        const clean = String(hex || "#ff1838").replace("#", "").trim();
         const full = clean.length === 3
           ? clean.split("").map((c) => c + c).join("")
           : clean.padEnd(6, "0").slice(0, 6);
         const n = parseInt(full, 16);
-        if (Number.isNaN(n)) return { r: 255, g: 42, b: 85 };
+        if (Number.isNaN(n)) return { r: 255, g: 24, b: 56 };
         return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
       }
 
@@ -590,20 +592,10 @@
         };
       }
 
-      function cubicBezier(p0, p1, p2, p3, t) {
-        const u = 1 - t;
-        const uu = u * u, tt = t * t;
-        const uuu = uu * u, ttt = tt * t;
-        return [
-          uuu * p0[0] + 3 * uu * t * p1[0] + 3 * u * tt * p2[0] + ttt * p3[0],
-          uuu * p0[1] + 3 * uu * t * p1[1] + 3 * u * tt * p2[1] + ttt * p3[1],
-        ];
-      }
-
-      // ---- Coordenadas lógicas responsivas (1000 × 1080) ----
-      const LW = 1000;
-      const LH = 1080;
-      const view = { w: 0, h: 0, dpr: 1, scale: 1, offX: 0, offY: 0 };
+      // ---- Coordenadas lógicas 3D (560 × 660 escaladas limpiamente a cualquier viewport) ----
+      const RW = 560;
+      const RH = 660;
+      const view = { w: 0, h: 0, dpr: 1, scale: 1, cx: 0, cy: 0 };
 
       function resize() {
         view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -612,155 +604,61 @@
         canvas.width = Math.max(2, Math.floor(view.w * view.dpr));
         canvas.height = Math.max(2, Math.floor(view.h * view.dpr));
 
-        const s = Math.min(view.w / LW, view.h / LH) * 1.03;
-        view.scale = s;
-        view.offX = (view.w - LW * s) * 0.5;
-        view.offY = (view.h - LH * s) * 0.52;
+        view.scale = Math.min(view.w / 510, view.h / 610);
+        view.cx = view.w * 0.5;
+        view.cy = view.h * 0.55;
 
-        bloomCanvas.width = Math.max(2, Math.floor(canvas.width * 0.25));
-        bloomCanvas.height = Math.max(2, Math.floor(canvas.height * 0.25));
+        bloomMidCanvas.width = Math.max(2, Math.floor(canvas.width * 0.25));
+        bloomMidCanvas.height = Math.max(2, Math.floor(canvas.height * 0.25));
+        bloomWideCanvas.width = Math.max(2, Math.floor(canvas.width * 0.125));
+        bloomWideCanvas.height = Math.max(2, Math.floor(canvas.height * 0.125));
       }
       window.addEventListener("resize", resize);
       resize();
 
-      // ---- Geometría determinista de los Lirios de Araña (Higanbana) ----
+      // ---- Geometría determinista: 3 flores 3D con tallos en abanico convergiendo en la base ----
       const rng = createRng(1047);
 
-      function buildLilySpec(cfg) {
-        const florets = [];
-        const nFlorets = cfg.florets;
-        for (let f = 0; f < nFlorets; f++) {
-          // Corona radial (360°) ligeramente inclinada hacia arriba/afuera
-          const crownAngle = -Math.PI * 0.5 + (f / nFlorets) * Math.PI * 2 + (rng() - 0.5) * 0.12;
-          const petals = [];
-          const nPetals = 6;
-          for (let p = 0; p < nPetals; p++) {
-            const localSpread = ((p / (nPetals - 1)) - 0.5) * 1.65;
-            petals.push({
-              angleOff: localSpread + (rng() - 0.5) * 0.14,
-              len: (106 + rng() * 28) * cfg.headScale,
-              width: (10.5 + rng() * 3.8) * cfg.headScale,
-              curl: (0.72 + rng() * 0.42) * (p % 2 === 0 ? 1 : -1),
-              ruffleFreq: 3.2 + rng() * 1.8,
-              ruffleAmp: (3.2 + rng() * 2.4) * cfg.headScale,
-              phase: rng() * Math.PI * 2,
-              delay: f * 0.22 + p * 0.08 + rng() * 0.08,
-              toneShift: rng() * 0.28,
-            });
-          }
-
-          const stamens = [];
-          const nStamens = 6;
-          for (let s = 0; s < nStamens; s++) {
-            const stSpread = ((s / (nStamens - 1)) - 0.5) * 1.35;
-            stamens.push({
-              angleOff: stSpread + (rng() - 0.5) * 0.16,
-              len: (172 + rng() * 48) * cfg.headScale,
-              arch: (0.42 + rng() * 0.36) * (s < 3 ? -1 : 1),
-              tipLift: (26 + rng() * 22) * cfg.headScale,
-              delay: f * 0.18 + s * 0.07 + rng() * 0.12,
-              phase: rng() * Math.PI * 2,
-            });
-          }
-
-          florets.push({ crownAngle, petals, stamens, delay: f * 0.18 });
-        }
-        return { ...cfg, florets };
-      }
-
-      const ALL_LILIES = [
-        // Lirio izquierdo (acompañante)
-        buildLilySpec({
-          id: "left",
-          base: [468, 1085],
-          c1: [425, 860],
-          c2: [318, 690],
-          head: [285, 515],
-          stemW: 8.5,
-          headScale: 0.78,
-          florets: 5,
-          tOffset: 0.55,
-          swayPhase: 1.7,
-        }),
-        // Lirio derecho (acompañante)
-        buildLilySpec({
-          id: "right",
-          base: [534, 1085],
-          c1: [584, 875],
-          c2: [684, 710],
-          head: [718, 540],
-          stemW: 8.2,
-          headScale: 0.74,
-          florets: 5,
-          tOffset: 0.85,
-          swayPhase: 3.4,
-        }),
-        // Lirio central heroico (siempre visible, primero en florecer)
-        buildLilySpec({
-          id: "center",
-          base: [500, 1090],
-          c1: [478, 845],
-          c2: [524, 610],
-          head: [500, 392],
-          stemW: 11.2,
-          headScale: 1.04,
-          florets: 6,
-          tOffset: 0.0,
-          swayPhase: 0.0,
-        }),
+      const FLOWER_SPECS = [
+        { id: "center", origin: [-14, -56, 0], baseX: 16, baseZ: 6, bowX: 6, scale: 1.0, tiltZ: -0.05, tOffset: 0.0, angleShift: 0.22 },
+        { id: "left", origin: [-136, 54, -18], baseX: -16, baseZ: -8, bowX: -8, scale: 0.78, tiltZ: -0.26, tOffset: 0.45, angleShift: 0.75 },
+        { id: "right", origin: [134, 18, 16], baseX: 20, baseZ: -6, bowX: 8, scale: 0.76, tiltZ: 0.24, tOffset: 0.72, angleShift: 1.35 },
       ];
 
-      // Estrellas nocturnas
-      const stars = Array.from({ length: 110 }, () => ({
-        x: rng() * LW,
-        y: rng() * (LH * 0.82),
-        r: 0.7 + rng() * 1.8,
+      const stars = Array.from({ length: 140 }, () => ({
+        u: rng(),
+        v: rng() * 0.92,
+        r: 0.7 + rng() * 1.45,
         phase: rng() * Math.PI * 2,
-        speed: 0.7 + rng() * 1.9,
-        alpha: 0.2 + rng() * 0.7,
+        speed: 1.0 + rng() * 1.6,
+        alpha: 0.25 + rng() * 0.65,
       }));
 
-      // Partículas luminosas ascendentes (polen, brasas y luciérnagas del final)
-      const motes = Array.from({ length: 92 }, () => ({
-        x: 90 + rng() * 820,
-        y: 120 + rng() * 940,
-        r: 1.4 + rng() * 3.8,
-        vy: 14 + rng() * 34,
-        vx: (rng() - 0.5) * 14,
+      const embers = Array.from({ length: 105 }, () => ({
+        u: rng(),
+        v: rng(),
+        spd: 0.025 + rng() * 0.045,
+        drift: 14 + rng() * 24,
+        r: 1.2 + rng() * 2.4,
         phase: rng() * Math.PI * 2,
-        swayFreq: 0.9 + rng() * 1.7,
-        kind: rng() > 0.42 ? "ember" : "firefly",
-        appearAt: rng() * 6.8,
+        tint: rng(),
       }));
 
-      // Destellos estelares de 4 puntas (aparecen al finalizar el florecimiento)
-      const finaleGlints = Array.from({ length: 28 }, (_, i) => {
-        const ang = (i / 28) * Math.PI * 2 + rng() * 0.3;
-        const rad = 75 + rng() * 255;
-        return {
-          lilyIdx: i < 16 ? 2 : i < 22 ? 0 : 1,
-          dx: Math.cos(ang) * rad,
-          dy: Math.sin(ang) * rad * 0.86,
-          size: 8 + rng() * 16,
-          phase: rng() * Math.PI * 2,
-          speed: 1.4 + rng() * 2.2,
-          delay: 5.6 + rng() * 2.0,
-        };
-      });
-
-      // Estallidos interactivos al tocar/click
       const bursts = [];
 
-      // Brisa interactiva del puntero
-      const pointer = { nx: 0, smoothNx: 0 };
-
-      // ---- Controles compartidos (← Galería + Descargar ▾ + Pausar / Florecer / Glow) ----
+      // Estado interactivo de cámara 3D + animación
       let elapsed = 0;
       let paused = false;
       let lastTs = performance.now();
+      let yawOffset = 0;
+      let pitchOffset = 0;
+      let dragging = false;
+      let dragMoved = false;
+      let lastPtrX = 0;
+      let lastPtrY = 0;
 
       const ui = window.LoveSceneUI.mount({
-        hint: "Click para luces",
+        hint: "Arrastra 3D · Click luces",
         buttons: [
           { id: "btn-glow", label: "Glow: ON", title: "Activar o desactivar bloom (G)", onClick: toggleGlow },
           { id: "btn-pause", label: "Pausar", title: "Pausar o reanudar (Espacio)", onClick: togglePause },
@@ -781,352 +679,503 @@
       function restart() {
         elapsed = 0;
         paused = false;
+        yawOffset = 0;
+        pitchOffset = 0;
         bursts.length = 0;
         ui["btn-pause"].textContent = "Pausar";
       }
 
-      // ---- Funciones de dibujo botánico ----
-      function getSwayOffset(lily, t) {
-        const base = Math.sin(t * 1.15 + lily.swayPhase) * 14 + Math.sin(t * 0.52 + lily.swayPhase * 0.7) * 7;
-        return base + pointer.smoothNx * 26;
-      }
-
-      function getStemCurve(lily, t) {
-        const sway = getSwayOffset(lily, t);
+      // ---- Proyección 3D en tiempo real (idéntica a python/lirio_arana.py) ----
+      function makeCamera(t) {
+        const yaw = 0.30 * Math.sin(0.32 * t) + yawOffset;
+        const pitch = clamp(0.18 + 0.05 * Math.sin(0.35 * t) + pitchOffset, -0.75, 0.85);
         return {
-          p0: lily.base,
-          p1: [lily.c1[0] + sway * 0.25, lily.c1[1]],
-          p2: [lily.c2[0] + sway * 0.65, lily.c2[1]],
-          p3: [lily.head[0] + sway, lily.head[1] + Math.abs(sway) * 0.08],
+          cy: Math.cos(yaw),
+          sy: Math.sin(yaw),
+          cp: Math.cos(pitch),
+          sp: Math.sin(pitch),
         };
       }
 
-      function drawBackground(t, accentRgb, lightRgb) {
-        const stops = BG_THEMES[state.bg] || BG_THEMES.crimsonNight;
+      function projectPt(x, y, z, cam) {
+        const xr = x * cam.cy - z * cam.sy;
+        const zr = x * cam.sy + z * cam.cy;
+        const yr = y * cam.cp - zr * cam.sp;
+        const zz = y * cam.sp + zr * cam.cp;
+        const f = 1 / Math.max(0.45, 1 - 0.00068 * zz);
+        return [view.cx + xr * f * view.scale, view.cy + yr * f * view.scale, zz];
+      }
+
+      // ---- Capas visuales ----
+      function drawBackground(t, tipRgb, lightRgb) {
+        const theme = BG_THEMES[state.bg] || BG_THEMES.crimsonNight;
         const grad = ctx.createLinearGradient(0, 0, 0, view.h);
-        grad.addColorStop(0, stops[0]);
-        grad.addColorStop(0.55, stops[1]);
-        grad.addColorStop(1, stops[2]);
+        grad.addColorStop(0, theme.stops[0]);
+        grad.addColorStop(0.55, theme.stops[1]);
+        grad.addColorStop(1, theme.stops[2]);
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, view.w, view.h);
 
-        // Aura lunar / mística de fondo que se intensifica al florecer
-        const finaleProg = smoothstep(4.2, 8.2, t);
-        const cx = view.offX + LW * 0.5 * view.scale;
-        const cy = view.offY + LH * 0.42 * view.scale;
-        const rad = Math.max(view.w, view.h) * (0.42 + 0.16 * finaleProg);
-        const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, rad);
-        aura.addColorStop(0, rgbaStr(accentRgb, 0.08 + 0.2 * finaleProg));
-        aura.addColorStop(0.45, rgbaStr(lightRgb, 0.03 + 0.08 * finaleProg));
-        aura.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = aura;
-        ctx.fillRect(0, 0, view.w, view.h);
+        // Luna suave atmosférica adaptada proporcionalmente al viewport
+        const mx = clamp(view.w * 0.16, 64, view.cx - 110 * view.scale);
+        const my = clamp(view.h * 0.17, 70, view.h * 0.24);
+        const moonRef = Math.min(view.w, view.h) / 680;
+        const discR = 40 * moonRef;
+        const haloR = 152 * moonRef;
+
+        const moonHalo = ctx.createRadialGradient(mx, my, discR * 0.35, mx, my, haloR);
+        moonHalo.addColorStop(0, rgbaStr(theme.moon, 0.36));
+        moonHalo.addColorStop(0.5, rgbaStr(theme.moon, 0.14));
+        moonHalo.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = moonHalo;
+        ctx.beginPath();
+        ctx.arc(mx, my, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        const discGrad = ctx.createRadialGradient(mx, my, discR * 0.1, mx, my, discR);
+        discGrad.addColorStop(0, rgbaStr(mixRgb(theme.moon, { r: 255, g: 245, b: 250 }, 0.18), 0.72));
+        discGrad.addColorStop(0.86, rgbaStr(theme.moon, 0.62));
+        discGrad.addColorStop(1, rgbaStr(theme.moon, 0));
+        ctx.fillStyle = discGrad;
+        ctx.beginPath();
+        ctx.arc(mx, my, discR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Resplandor ambiental suave detrás del lirio al florecer
+        const bloomGlow = smoothstep(1.8, 6.2, t);
+        if (bloomGlow > 0.01) {
+          const ar = Math.min(view.w, view.h) * (0.34 + 0.12 * bloomGlow);
+          const aura = ctx.createRadialGradient(view.cx, view.cy - 30 * view.scale, 8, view.cx, view.cy - 30 * view.scale, ar);
+          aura.addColorStop(0, rgbaStr(tipRgb, 0.14 * bloomGlow));
+          aura.addColorStop(0.48, rgbaStr(lightRgb, 0.04 * bloomGlow));
+          aura.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(view.cx, view.cy - 30 * view.scale, ar, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
-      function drawStars(t) {
+      function drawStars(t, lightRgb) {
+        const appear = smoothstep(0.0, 1.2, t);
+        if (appear <= 0.01) return;
+        const col = mixRgb({ r: 255, g: 246, b: 250 }, lightRgb, 0.3);
+        const rScale = Math.max(0.75, Math.min(1.15, Math.min(view.w, view.h) / 760));
         for (let i = 0; i < stars.length; i++) {
           const s = stars[i];
-          const tw = 0.45 + 0.55 * Math.sin(t * s.speed + s.phase);
-          ctx.fillStyle = `rgba(255, 240, 246, ${(s.alpha * tw).toFixed(3)})`;
+          const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+          const sx = s.u * view.w;
+          const sy = s.v * view.h;
+          ctx.fillStyle = rgbaStr(col, s.alpha * tw * appear);
           ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.arc(sx, sy, s.r * rScale, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      function drawStem(lily, curve, stemProg, t, accentRgb, lightRgb) {
-        if (stemProg <= 0.002) return;
-        const segs = 36;
-        const maxU = easeInOutCubic(stemProg);
+      function drawSingleStemAndBranches(t, cam, activeSpecs) {
+        // Ancla la base común de los tallos al borde inferior real de cualquier pantalla
+        const yBottom = Math.max(292, (view.h - view.cy) / Math.max(0.25, view.scale) + 38);
 
-        // Sombra / base del tallo esmeralda oscuro
-        ctx.lineCap = "round";
-        for (let i = 0; i < segs; i++) {
-          const u0 = (i / segs) * maxU;
-          const u1 = ((i + 1) / segs) * maxU;
-          const a = cubicBezier(curve.p0, curve.p1, curve.p2, curve.p3, u0);
-          const b = cubicBezier(curve.p0, curve.p1, curve.p2, curve.p3, u1);
-          const width = lerp(lily.stemW * 1.18, lily.stemW * 0.56, u0);
+        // Dibujar laterales primero y central al frente (igual que en el ramo de referencia)
+        const order = activeSpecs.length > 1 ? [activeSpecs[1], activeSpecs[2], activeSpecs[0]] : [activeSpecs[0]];
 
-          const g = Math.round(lerp(66, 128, u0));
-          const r = Math.round(lerp(22, 48, u0));
-          const bl = Math.round(lerp(36, 62, u0));
-          ctx.strokeStyle = `rgb(${r}, ${g}, ${bl})`;
-          ctx.lineWidth = width;
+        const drawStyledStem = (pts, baseHalfW, tipHalfW) => {
+          if (pts.length < 2) return;
+          const left = [];
+          const right = [];
+          const hi = [];
+          const lastIdx = pts.length - 1;
+
+          for (let i = 0; i <= lastIdx; i++) {
+            const p = pts[i];
+            const prev = pts[Math.max(0, i - 1)];
+            const next = pts[Math.min(lastIdx, i + 1)];
+            const tx = next[0] - prev[0];
+            const ty = next[1] - prev[1];
+            const mag = Math.hypot(tx, ty) || 1;
+            const nx = -ty / mag;
+            const ny = tx / mag;
+            const u = i / Math.max(1, lastIdx);
+            const hw = lerp(baseHalfW, tipHalfW, u);
+
+            left.push([p[0] + nx * hw, p[1] + ny * hw]);
+            right.push([p[0] - nx * hw, p[1] - ny * hw]);
+            hi.push([p[0] + nx * hw * 0.34, p[1] + ny * hw * 0.34]);
+          }
+
+          const p0 = pts[0];
+          const p1 = pts[lastIdx];
+
+          // 1) Halo esmeralda sutil detrás del tallo
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = "rgba(28, 175, 102, 0.22)";
+          ctx.lineWidth = (baseHalfW + tipHalfW) * 1.45;
           ctx.beginPath();
-          ctx.moveTo(a[0], a[1]);
-          ctx.lineTo(b[0], b[1]);
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i <= lastIdx; i++) ctx.lineTo(pts[i][0], pts[i][1]);
           ctx.stroke();
+          ctx.restore();
 
-          // Borde de luz lateral sobre el tallo
-          ctx.strokeStyle = rgbaStr(accentRgb, 0.08 + 0.14 * u0);
-          ctx.lineWidth = width * 0.34;
+          // 2) Cuerpo cilíndrico cónico con contorno verde bosque nítido
+          ctx.save();
           ctx.beginPath();
-          ctx.moveTo(a[0] - width * 0.22, a[1]);
-          ctx.lineTo(b[0] - width * 0.22, b[1]);
-          ctx.stroke();
-        }
+          ctx.moveTo(left[0][0], left[0][1]);
+          for (let i = 1; i <= lastIdx; i++) ctx.lineTo(left[i][0], left[i][1]);
+          for (let i = lastIdx; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+          ctx.closePath();
 
-        // Pulso de energía luminosa subiendo por el tallo mientras crece
-        if (stemProg < 1.0) {
-          const tip = cubicBezier(curve.p0, curve.p1, curve.p2, curve.p3, maxU);
-          const g = ctx.createRadialGradient(tip[0], tip[1], 1, tip[0], tip[1], 32);
-          g.addColorStop(0, rgbaStr(lightRgb, 0.85));
-          g.addColorStop(0.45, rgbaStr(accentRgb, 0.45));
-          g.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(tip[0], tip[1], 32, 0, Math.PI * 2);
+          const bodyGrad = ctx.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
+          bodyGrad.addColorStop(0.0, "#104c32");
+          bodyGrad.addColorStop(0.55, "#1f8556");
+          bodyGrad.addColorStop(1.0, "#2db072");
+          ctx.fillStyle = bodyGrad;
           ctx.fill();
-        }
 
-        // Brácteas (espatas) en la cima del tallo abriéndose justo antes de los pétalos
-        const bractProg = smoothstep(0.82, 1.0, stemProg);
-        if (bractProg > 0.01) {
-          const head = curve.p3;
-          const openAng = easeOutCubic(clamp((t - lily.tOffset - 2.1) / 1.1, 0, 1)) * 0.82;
-          for (const side of [-1, 1]) {
+          ctx.strokeStyle = "#051b11";
+          ctx.lineWidth = Math.max(1.3, 1.9 * view.scale);
+          ctx.lineJoin = "round";
+          ctx.stroke();
+
+          // 3) Brillo especular lateral verde menta (volumen tubular)
+          const hiGrad = ctx.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
+          hiGrad.addColorStop(0.0, "rgba(118, 224, 168, 0.36)");
+          hiGrad.addColorStop(0.5, "rgba(156, 250, 198, 0.78)");
+          hiGrad.addColorStop(1.0, "rgba(196, 255, 222, 0.88)");
+          ctx.strokeStyle = hiGrad;
+          ctx.lineWidth = Math.max(1.0, tipHalfW * 0.48);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(hi[0][0], hi[0][1]);
+          for (let i = 1; i <= lastIdx; i++) ctx.lineTo(hi[i][0], hi[i][1]);
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        for (let si = 0; si < order.length; si++) {
+          const spec = order[si];
+          const isMain = spec.id === "center";
+          const startDelay = isMain ? 0.0 : 0.25 + spec.tOffset * 0.4;
+          const stemP = easeOutCubic(clamp((t - startDelay) / 1.75, 0, 1));
+          if (stemP <= 0.005) continue;
+
+          const [ox, oy, oz] = spec.origin;
+          // Llega justo al receptáculo bajo la flor
+          const tipY = oy + 6 * spec.scale;
+          const x0 = spec.baseX;
+          const z0 = spec.baseZ;
+          const cxM = (x0 + ox) * 0.5 + spec.bowX;
+          const cyM = (yBottom + tipY) * 0.5;
+          const czM = (z0 + oz) * 0.5;
+
+          const segs = 48;
+          const maxSeg = Math.max(2, Math.floor(segs * stemP));
+          const pts = [];
+          for (let k = 0; k <= maxSeg; k++) {
+            const u = k / segs;
+            const inv = 1 - u;
+            const px = inv * inv * x0 + 2 * inv * u * cxM + u * u * ox;
+            const py = inv * inv * yBottom + 2 * inv * u * cyM + u * u * tipY;
+            const pz = inv * inv * z0 + 2 * inv * u * czM + u * u * oz;
+            pts.push(projectPt(px, py, pz, cam));
+          }
+
+          const wScale = (isMain ? 1.0 : 0.78) * view.scale;
+          drawStyledStem(pts, Math.max(2.6, 5.4 * wScale), Math.max(1.7, 3.3 * wScale));
+
+          // Orbe luminoso en la punta mientras emerge cada tallo
+          if (stemP < 0.99) {
+            const tipPt = pts[pts.length - 1];
+            const tipGlow = 1 - smoothstep(0.82, 1.0, stemP);
+            const tr = (isMain ? 22 : 16) * view.scale;
             ctx.save();
-            ctx.translate(head[0], head[1] + 4);
-            ctx.rotate(side * (0.28 + openAng));
+            ctx.globalCompositeOperation = "lighter";
+            const tg = ctx.createRadialGradient(tipPt[0], tipPt[1], 1, tipPt[0], tipPt[1], tr);
+            tg.addColorStop(0, `rgba(220, 255, 238, ${(0.95 * tipGlow).toFixed(3)})`);
+            tg.addColorStop(0.35, `rgba(56, 245, 146, ${(0.62 * tipGlow).toFixed(3)})`);
+            tg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = tg;
             ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.quadraticCurveTo(side * 12 * lily.headScale, -18 * bractProg * lily.headScale, side * 4 * lily.headScale, -44 * bractProg * lily.headScale);
-            ctx.quadraticCurveTo(-side * 5 * lily.headScale, -20 * bractProg * lily.headScale, 0, 0);
-            ctx.fillStyle = "rgba(86, 118, 76, 0.85)";
+            ctx.arc(tipPt[0], tipPt[1], tr, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
         }
       }
 
-      function drawBud(head, budProg, openProg, scale, baseRgb, tipRgb) {
-        if (budProg <= 0.01 || openProg >= 0.96) return;
-        const alpha = 1 - smoothstep(0.35, 0.96, openProg);
-        const h = (44 + 22 * easeOutBack(budProg)) * scale;
-        const w = (15 + 9 * budProg) * scale * (1 + openProg * 0.35);
+      function drawFlowerHead(spec, t, cam, baseRgb, tipRgb, lightRgb) {
+        const lt = t - spec.tOffset;
+        const bloomRaw = clamp((lt - 1.50) / 3.45, 0, 1);
+        if (bloomRaw <= 0.002) return;
+
+        const [ox, oy, oz] = spec.origin;
+        const sc = spec.scale;
+        const ct = Math.cos(spec.tiltZ);
+        const stSin = Math.sin(spec.tiltZ);
+
+        const projLocal = (lx, ly, lz) => {
+          if (spec.tiltZ !== 0) {
+            const rx = lx * ct - ly * stSin;
+            const ry = lx * stSin + ly * ct;
+            return projectPt(ox + rx, oy + ry, oz + lz, cam);
+          }
+          return projectPt(ox + lx, oy + ly, oz + lz, cam);
+        };
 
         ctx.save();
-        ctx.translate(head[0], head[1]);
-        ctx.globalAlpha = alpha;
-        const grad = ctx.createLinearGradient(0, 6, 0, -h);
-        grad.addColorStop(0, "rgb(52, 94, 58)");
-        grad.addColorStop(0.38, rgbaStr(baseRgb, 0.95));
-        grad.addColorStop(1, rgbaStr(tipRgb, 1));
-        ctx.fillStyle = grad;
+        ctx.globalCompositeOperation = "lighter";
+
+        // Núcleo de ignición en la base de la flor
+        const heartP = easeOutCubic(clamp((lt - 1.40) / 1.3, 0, 1));
+        const heartPt = projectPt(ox, oy - 3 * sc, oz, cam);
+        const hr = (20 + 10 * heartP) * sc * view.scale;
+        const hg = ctx.createRadialGradient(heartPt[0], heartPt[1], 1, heartPt[0], heartPt[1], hr);
+        hg.addColorStop(0, rgbaStr(mixRgb(tipRgb, { r: 255, g: 255, b: 255 }, 0.52), 0.78 * heartP));
+        hg.addColorStop(0.4, rgbaStr(tipRgb, 0.36 * heartP));
+        hg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = hg;
         ctx.beginPath();
-        ctx.moveTo(0, 4);
-        ctx.bezierCurveTo(-w, -h * 0.25, -w * 0.85, -h * 0.78, 0, -h);
-        ctx.bezierCurveTo(w * 0.85, -h * 0.78, w, -h * 0.25, 0, 4);
-        ctx.closePath();
+        ctx.arc(heartPt[0], heartPt[1], hr, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-      }
 
-      // Pétalo rizado y arqueado hacia atrás característico del Lirio de Araña
-      function drawSpiderPetal(head, crownAngle, petal, pProg, t, baseRgb, tipRgb, lightRgb) {
-        if (pProg <= 0.005) return;
-        const grow = easeOutCubic(pProg);
-        const curlProg = easeInOutCubic(clamp((pProg - 0.16) / 0.84, 0, 1));
-        const flutter = Math.sin(t * 2.0 + petal.phase) * 0.035;
-        const angle = crownAngle + petal.angleOff * (0.28 + 0.72 * grow) + flutter;
-        const len = petal.len * grow;
-        const curlDir = petal.curl;
-        const segs = 16;
+        // 12 pétalos-cinta 3D en 2 coronas intercaladas (6 exteriores + 6 interiores)
+        const N = 46;
+        const rimCol = mixRgb(tipRgb, lightRgb, 0.22);
+        const hiCol = mixRgb(tipRgb, { r: 255, g: 245, b: 248 }, 0.30);
+        const built = [];
 
-        const leftPts = [];
-        const rightPts = [];
-        const spinePts = [];
+        for (let tier = 0; tier < 2; tier++) {
+          const nTier = 6;
+          const tierDelay = tier === 0 ? 0.0 : 0.14;
+          const tierLen = (tier === 0 ? 164 : 132) * sc;
+          const tierOpenAngle = tier === 0 ? 78 : 58;
+          const tierCurl = tier === 0 ? 86 : 72;
+          const tierLift = tier === 0 ? 0 : 8 * sc;
+          const tierAngleOff = spec.angleShift + (tier === 0 ? 0 : Math.PI / 6);
 
-        for (let i = 0; i <= segs; i++) {
-          const u = i / segs;
-          // Curvatura dramática hacia atrás (recurvatura típica de Lycoris radiata)
-          const bend = curlDir * curlProg * Math.pow(u, 1.85) * 1.38;
-          const curAng = angle + bend;
-          const stepDist = (len / segs) * (1 - 0.12 * u);
-          const prev = i === 0 ? [head[0], head[1]] : spinePts[i - 1];
-          const px = i === 0 ? head[0] : prev[0] + Math.cos(curAng) * stepDist;
-          const py = i === 0 ? head[1] : prev[1] + Math.sin(curAng) * stepDist;
-          spinePts.push([px, py]);
+          for (let i = 0; i < nTier; i++) {
+            const b = easeOutCubic(clamp((bloomRaw - tierDelay - i * 0.048) / 0.56, 0, 1));
+            if (b <= 0.005) continue;
 
-          const nx = -Math.sin(curAng);
-          const ny = Math.cos(curAng);
-          const profile = Math.sin(u * Math.PI) * (0.35 + 0.65 * Math.pow(1 - u, 0.35));
-          const ruffle = Math.sin(u * Math.PI * petal.ruffleFreq + petal.phase) * petal.ruffleAmp * u * grow;
-          const halfW = petal.width * (0.4 + 0.6 * grow) * profile + ruffle * 0.48;
+            const L = (0.28 + 0.72 * b) * tierLen;
+            const ds = L / N;
+            const ang = tierAngleOff + (i / nTier) * Math.PI * 2;
+            const ca = Math.cos(ang);
+            const sa = Math.sin(ang);
 
-          leftPts.push([px + nx * (halfW + ruffle * 0.32), py + ny * (halfW + ruffle * 0.32)]);
-          rightPts.push([px - nx * (halfW - ruffle * 0.25), py - ny * (halfW - ruffle * 0.25)]);
+            let rAcc = 5 * sc;
+            let hAcc = tierLift;
+            const left = [];
+            const right = [];
+            const center = [];
+            const strandL = [];
+            const strandR = [];
+            let zSum = 0;
+
+            for (let k = 0; k <= N; k++) {
+              const u = k / N;
+              const beta = ((82 - tierOpenAngle * b) + (6 + tierCurl * b) * u * u) * (Math.PI / 180);
+              if (k > 0) {
+                rAcc += Math.cos(beta) * ds;
+                hAcc += Math.sin(beta) * ds;
+              }
+              const wRib = (tier === 0 ? 0.082 : 0.074) * L * (0.48 + 0.52 * b) * Math.sin(Math.PI * Math.pow(u, 0.65));
+              const wave = 0.042 * L * b * Math.sin(Math.PI * 2 * (2 * u + 1.33)) * Math.sin(Math.PI * u);
+
+              const sampleAt = (v) => {
+                const side = v * wRib + wave;
+                const lx = rAcc * ca - side * sa;
+                const lz = rAcc * sa + side * ca;
+                const ly = -(hAcc + 3.2 * sc * b * Math.sin(u * 5 + v));
+                return projLocal(lx, ly, lz);
+              };
+
+              const pL = sampleAt(-1);
+              const pR = sampleAt(1);
+              const pC = sampleAt(0);
+              left.push(pL);
+              right.push(pR);
+              center.push(pC);
+              strandL.push(sampleAt(-0.48));
+              strandR.push(sampleAt(0.48));
+              zSum += pC[2];
+            }
+            built.push({ left, right, center, strandL, strandR, avgZ: zSum / (N + 1) });
+          }
         }
 
-        const tipPt = spinePts[spinePts.length - 1];
-        const grad = ctx.createLinearGradient(head[0], head[1], tipPt[0], tipPt[1]);
-        const deepBase = mixRgb(baseRgb, { r: 22, g: 4, b: 12 }, 0.36);
-        const midCol = mixRgb(baseRgb, tipRgb, 0.48 + petal.toneShift * 0.3);
-        const brightTip = mixRgb(tipRgb, lightRgb, 0.24);
+        built.sort((a, b) => a.avgZ - b.avgZ);
 
-        grad.addColorStop(0, rgbaStr(deepBase, 0.96));
-        grad.addColorStop(0.35, rgbaStr(baseRgb, 0.96));
-        grad.addColorStop(0.75, rgbaStr(midCol, 0.95));
-        grad.addColorStop(1, rgbaStr(brightTip, 0.98));
+        const drawRibbonStroke = (arr, color, width) => {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.moveTo(arr[0][0], arr[0][1]);
+          for (let k = 1; k < arr.length; k++) ctx.lineTo(arr[k][0], arr[k][1]);
+          ctx.stroke();
+        };
 
-        ctx.beginPath();
-        ctx.moveTo(leftPts[0][0], leftPts[0][1]);
-        for (let i = 1; i < leftPts.length; i++) ctx.lineTo(leftPts[i][0], leftPts[i][1]);
-        for (let i = rightPts.length - 1; i >= 0; i--) ctx.lineTo(rightPts[i][0], rightPts[i][1]);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        // Nervadura central luminosa + filo brillante
-        ctx.beginPath();
-        ctx.moveTo(spinePts[0][0], spinePts[0][1]);
-        for (let i = 1; i < spinePts.length; i++) ctx.lineTo(spinePts[i][0], spinePts[i][1]);
-        ctx.strokeStyle = rgbaStr(mixRgb(tipRgb, { r: 255, g: 255, b: 255 }, 0.45), 0.36 * grow);
-        ctx.lineWidth = Math.max(1, petal.width * 0.16);
-        ctx.stroke();
-      }
-
-      // Estambres largos y arqueados ("patas de araña") con anteras doradas luminosas
-      function drawSpiderStamen(head, crownAngle, st, sProg, t, tipRgb, lightRgb) {
-        if (sProg <= 0.005) return;
-        const grow = easeOutCubic(sProg);
-        const sway = Math.sin(t * 2.3 + st.phase) * 0.045;
-        const ang = crownAngle + st.angleOff * 0.85 + sway;
-        const len = st.len * grow;
-
-        const dirX = Math.cos(ang);
-        const dirY = Math.sin(ang);
-        const perpX = -dirY;
-        const perpY = dirX;
-
-        const p0 = [head[0], head[1]];
-        const p1 = [
-          head[0] + dirX * len * 0.42 + perpX * st.arch * len * 0.24,
-          head[1] + dirY * len * 0.42 + perpY * st.arch * len * 0.24 + len * 0.08,
-        ];
-        const p2 = [
-          head[0] + dirX * len * 0.78 + perpX * st.arch * len * 0.12,
-          head[1] + dirY * len * 0.78 + perpY * st.arch * len * 0.12 - st.tipLift * 0.35 * grow,
-        ];
-        const p3 = [
-          head[0] + dirX * len,
-          head[1] + dirY * len - st.tipLift * grow,
-        ];
-
-        const grad = ctx.createLinearGradient(p0[0], p0[1], p3[0], p3[1]);
-        grad.addColorStop(0, rgbaStr(tipRgb, 0.85));
-        grad.addColorStop(0.65, rgbaStr(mixRgb(tipRgb, lightRgb, 0.55), 0.92));
-        grad.addColorStop(1, rgbaStr(lightRgb, 0.98));
-
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 1.65;
         ctx.lineCap = "round";
-        ctx.stroke();
+        ctx.lineJoin = "round";
+        for (let idx = 0; idx < built.length; idx++) {
+          const p = built[idx];
+          const startPt = p.center[0];
+          const endPt = p.center[p.center.length - 1];
 
-        // Antera luminosa en la punta
-        const antherProg = smoothstep(0.55, 1.0, sProg);
-        if (antherProg > 0.02) {
-          const pulse = 0.78 + 0.22 * Math.sin(t * 3.8 + st.phase);
-          const haloR = (8.5 + 5.5 * pulse) * antherProg;
-          const halo = ctx.createRadialGradient(p3[0], p3[1], 0.5, p3[0], p3[1], haloR);
-          halo.addColorStop(0, rgbaStr({ r: 255, g: 255, b: 255 }, 0.95 * antherProg));
-          halo.addColorStop(0.35, rgbaStr(lightRgb, 0.85 * antherProg));
-          halo.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = halo;
+          const bodyGrad = ctx.createLinearGradient(startPt[0], startPt[1], endPt[0], endPt[1]);
+          bodyGrad.addColorStop(0, rgbaStr(baseRgb, 0.28));
+          bodyGrad.addColorStop(0.55, rgbaStr(mixRgb(baseRgb, tipRgb, 0.55), 0.25));
+          bodyGrad.addColorStop(1, rgbaStr(tipRgb, 0.36));
+
           ctx.beginPath();
-          ctx.arc(p3[0], p3[1], haloR, 0, Math.PI * 2);
+          ctx.moveTo(p.left[0][0], p.left[0][1]);
+          for (let k = 1; k < p.left.length; k++) ctx.lineTo(p.left[k][0], p.left[k][1]);
+          for (let k = p.right.length - 1; k >= 0; k--) ctx.lineTo(p.right[k][0], p.right[k][1]);
+          ctx.closePath();
+          ctx.fillStyle = bodyGrad;
           ctx.fill();
 
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath();
-          ctx.ellipse(p3[0], p3[1], 3.4 * antherProg, 2.0 * antherProg, ang + 0.5, 0, Math.PI * 2);
-          ctx.fill();
+          const silkGrad = ctx.createLinearGradient(startPt[0], startPt[1], endPt[0], endPt[1]);
+          silkGrad.addColorStop(0, rgbaStr(baseRgb, 0.20));
+          silkGrad.addColorStop(0.65, rgbaStr(tipRgb, 0.26));
+          silkGrad.addColorStop(1, rgbaStr(rimCol, 0.40));
+          drawRibbonStroke(p.strandL, silkGrad, Math.max(0.7, 1.0 * sc * view.scale));
+          drawRibbonStroke(p.strandR, silkGrad, Math.max(0.7, 1.0 * sc * view.scale));
+
+          const edgeGrad = ctx.createLinearGradient(startPt[0], startPt[1], endPt[0], endPt[1]);
+          edgeGrad.addColorStop(0, rgbaStr(baseRgb, 0.42));
+          edgeGrad.addColorStop(0.5, rgbaStr(tipRgb, 0.65));
+          edgeGrad.addColorStop(1, rgbaStr(hiCol, 0.88));
+          drawRibbonStroke(p.left, rgbaStr(tipRgb, 0.26), Math.max(2.0, 3.4 * sc * view.scale));
+          drawRibbonStroke(p.right, rgbaStr(tipRgb, 0.26), Math.max(2.0, 3.4 * sc * view.scale));
+          drawRibbonStroke(p.left, edgeGrad, Math.max(1.0, 1.55 * sc * view.scale));
+          drawRibbonStroke(p.right, edgeGrad, Math.max(1.0, 1.55 * sc * view.scale));
         }
-      }
 
-      function drawFourPointStar(x, y, size, alpha, colRgb) {
-        if (alpha <= 0.02) return;
-        ctx.save();
-        ctx.translate(x, y);
-        const halo = ctx.createRadialGradient(0, 0, 0.5, 0, 0, size * 1.45);
-        halo.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(3)})`);
-        halo.addColorStop(0.32, rgbaStr(colRgb, alpha * 0.65));
-        halo.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(0, 0, size * 1.45, 0, Math.PI * 2);
-        ctx.fill();
+        // 10 estambres largos arqueados + anteras doradas por flor
+        const g = easeOutCubic(clamp((lt - 3.75) / 2.25, 0, 1));
+        if (g > 0.005) {
+          const Ns = 44;
+          const Lst = 205 * sc * g;
+          const dsSt = Lst / Ns;
+          const antherP = smoothstep(0.72, 1.0, g);
 
-        const inner = size * 0.16;
-        ctx.beginPath();
-        ctx.moveTo(0, -size);
-        ctx.quadraticCurveTo(inner, -inner, size, 0);
-        ctx.quadraticCurveTo(inner, inner, 0, size);
-        ctx.quadraticCurveTo(-inner, inner, -size, 0);
-        ctx.quadraticCurveTo(-inner, -inner, 0, -size);
-        ctx.closePath();
-        ctx.fillStyle = `rgba(255, 252, 245, ${(alpha * 0.95).toFixed(3)})`;
-        ctx.fill();
-        ctx.restore();
-      }
+          const rArr = new Float32Array(Ns + 1);
+          const hArr = new Float32Array(Ns + 1);
+          let rAcc = 4.5 * sc;
+          let hAcc = 8 * sc;
+          rArr[0] = rAcc;
+          hArr[0] = hAcc;
+          for (let k = 1; k <= Ns; k++) {
+            const s = k / Ns;
+            const beta = (30 - 44 * s + 106 * s * s) * (Math.PI / 180);
+            rAcc += Math.cos(beta) * dsSt;
+            hAcc += Math.sin(beta) * dsSt;
+            rArr[k] = rAcc;
+            hArr[k] = hAcc;
+          }
 
-      function drawMotesAndLights(t, dt, activeLilies, tipRgb, lightRgb) {
-        const activeCount = Math.floor(motes.length * clamp(state.particleDensity / 1.4, 0.15, 1));
-        for (let i = 0; i < activeCount; i++) {
-          const m = motes[i];
-          if (t < m.appearAt) continue;
-          const fadeIn = smoothstep(m.appearAt, m.appearAt + 1.4, t);
-          if (!paused) {
-            m.y -= m.vy * dt * state.speed;
-            m.x += (m.vx + Math.sin(t * m.swayFreq + m.phase) * 14 + pointer.smoothNx * 16) * dt;
-            if (m.y < -30) {
-              m.y = LH + 24;
-              m.x = 80 + ((m.x + 217) % 840);
+          const nSt = 10;
+          for (let j = 0; j < nSt; j++) {
+            const lenVar = 0.88 + 0.20 * ((j % 3) / 2);
+            const sway = 5.5 * sc * Math.sin(1.35 * t + j * 0.95 + spec.angleShift);
+            const ang = spec.angleShift + 0.31 + (j / nSt) * Math.PI * 2;
+            const ca = Math.cos(ang);
+            const sa = Math.sin(ang);
+
+            const pts = [];
+            for (let k = 0; k <= Ns; k++) {
+              const u = k / Ns;
+              const lx = rArr[k] * lenVar * ca + sway * u * u;
+              const lz = rArr[k] * lenVar * sa + sway * 0.45 * u * u;
+              const ly = -(hArr[k] * lenVar);
+              pts.push(projLocal(lx, ly, lz));
+            }
+
+            const p0 = pts[0];
+            const pEnd = pts[pts.length - 1];
+            const stGrad = ctx.createLinearGradient(p0[0], p0[1], pEnd[0], pEnd[1]);
+            stGrad.addColorStop(0, rgbaStr(tipRgb, 0.46));
+            stGrad.addColorStop(0.55, rgbaStr(mixRgb(tipRgb, lightRgb, 0.55), 0.72));
+            stGrad.addColorStop(1, rgbaStr(lightRgb, 0.94));
+
+            ctx.strokeStyle = rgbaStr(lightRgb, 0.18);
+            ctx.lineWidth = Math.max(2.0, 3.0 * sc * view.scale);
+            ctx.beginPath();
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+            ctx.stroke();
+
+            ctx.strokeStyle = stGrad;
+            ctx.lineWidth = Math.max(0.95, 1.35 * sc * view.scale);
+            ctx.beginPath();
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+            ctx.stroke();
+
+            if (antherP > 0.02) {
+              const pulse = 0.84 + 0.16 * Math.sin(3.4 * t + j + spec.angleShift);
+              const ar = (10.5 + 4.8 * pulse) * sc * antherP * view.scale;
+              const ag = ctx.createRadialGradient(pEnd[0], pEnd[1], 0.5, pEnd[0], pEnd[1], ar);
+              ag.addColorStop(0, `rgba(255, 255, 255, ${(0.96 * antherP).toFixed(3)})`);
+              ag.addColorStop(0.28, rgbaStr(lightRgb, 0.85 * antherP));
+              ag.addColorStop(0.65, rgbaStr(tipRgb, 0.22 * antherP));
+              ag.addColorStop(1, "rgba(0,0,0,0)");
+              ctx.fillStyle = ag;
+              ctx.beginPath();
+              ctx.arc(pEnd[0], pEnd[1], ar, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = "#ffffff";
+              ctx.beginPath();
+              ctx.arc(pEnd[0], pEnd[1], Math.max(1.5, 2.2 * sc * antherP * view.scale), 0, Math.PI * 2);
+              ctx.fill();
             }
           }
-          const pulse = 0.5 + 0.5 * Math.sin(t * 2.6 + m.phase);
-          const col = m.kind === "firefly" ? lightRgb : tipRgb;
-          const alpha = fadeIn * (0.28 + 0.62 * pulse);
-          const r = m.r * (0.85 + 0.35 * pulse);
+        }
+        ctx.restore();
+      }
 
-          const g = ctx.createRadialGradient(m.x, m.y, 0.2, m.x, m.y, r * 4.4);
-          g.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(3)})`);
-          g.addColorStop(0.35, rgbaStr(col, alpha * 0.72));
-          g.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(m.x, m.y, r * 4.4, 0, Math.PI * 2);
-          ctx.fill();
+      function drawEmbersAndBursts(t, dt, cam, tipRgb, lightRgb) {
+        const appear = smoothstep(4.2, 6.2, t);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        if (appear > 0.01) {
+          const activeCount = Math.floor(embers.length * clamp(state.particleDensity / 1.35, 0.15, 1));
+          const rScale = Math.max(0.75, Math.min(1.15, Math.min(view.w, view.h) / 720));
+          for (let i = 0; i < activeCount; i++) {
+            const em = embers[i];
+            const vNorm = (((em.v - t * em.spd) % 1) + 1) % 1;
+            const edgeFade = Math.sin(vNorm * Math.PI);
+            const sx = em.u * view.w + em.drift * Math.sin(t * 0.85 + em.phase);
+            const sy = vNorm * view.h;
+            const tw = (0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 3.6 + em.phase))) * appear * edgeFade;
+            if (tw <= 0.02) continue;
+            const col = mixRgb(tipRgb, lightRgb, em.tint);
+            const rad = em.r * 3.8 * rScale;
+            const g = ctx.createRadialGradient(sx, sy, 0.2, sx, sy, rad);
+            g.addColorStop(0, `rgba(255, 255, 255, ${(tw * 0.92).toFixed(3)})`);
+            g.addColorStop(0.36, rgbaStr(col, tw * 0.72));
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
-        // Luces finales centelleantes alrededor de la corona al terminar de florecer
-        const glintCount = Math.floor(finaleGlints.length * clamp(state.particleDensity, 0.25, 1.5));
-        for (let i = 0; i < Math.min(finaleGlints.length, glintCount); i++) {
-          const gl = finaleGlints[i];
-          if (state.lilyCount === 1 && gl.lilyIdx !== 2) continue;
-          const lily = ALL_LILIES[gl.lilyIdx];
-          if (!lily) continue;
-          const appear = smoothstep(gl.delay, gl.delay + 1.4, t);
-          if (appear <= 0.01) continue;
-          const curve = getStemCurve(lily, t);
-          const tw = Math.pow(0.5 + 0.5 * Math.sin(t * gl.speed + gl.phase), 1.8);
-          const gx = curve.p3[0] + gl.dx + Math.sin(t * 0.8 + gl.phase) * 10;
-          const gy = curve.p3[1] + gl.dy + Math.cos(t * 0.7 + gl.phase) * 8;
-          drawFourPointStar(gx, gy, gl.size * (0.65 + 0.45 * tw), appear * (0.25 + 0.75 * tw), i % 2 === 0 ? lightRgb : tipRgb);
-        }
-
-        // Partículas interactivas por click
+        // Chispas interactivas por click
         for (let i = bursts.length - 1; i >= 0; i--) {
           const b = bursts[i];
           if (!paused) {
             b.age += dt;
             b.x += b.vx * dt;
             b.y += b.vy * dt;
-            b.vy -= 18 * dt;
+            b.vy -= 22 * dt;
             b.vx *= 0.985;
           }
           if (b.age >= b.life) {
@@ -1135,42 +1184,48 @@
           }
           const a = 1 - b.age / b.life;
           const col = b.gold ? lightRgb : tipRgb;
-          const g = ctx.createRadialGradient(b.x, b.y, 0.3, b.x, b.y, b.r * 4.2);
+          const r = b.r * 4.2;
+          const g = ctx.createRadialGradient(b.x, b.y, 0.3, b.x, b.y, r);
           g.addColorStop(0, `rgba(255, 255, 255, ${a.toFixed(3)})`);
           g.addColorStop(0.38, rgbaStr(col, a * 0.78));
           g.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r * 4.2, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        ctx.restore();
       }
 
-      function applyOpticalBloom(t) {
+      function applyMultiScaleBloom(t) {
         if (!state.glowEnabled || state.bloomIntensity <= 0.01) return;
-        const bw = bloomCanvas.width;
-        const bh = bloomCanvas.height;
-        const finaleBoost = 0.75 + 0.45 * smoothstep(5.0, 8.5, t);
-        const strength = clamp(0.56 * state.bloomIntensity * finaleBoost, 0, 1);
+        const pulse = 0.88 + 0.14 * Math.sin(t * 2.0) * smoothstep(4.5, 7.5, t);
+        const strength = clamp(0.62 * state.bloomIntensity * pulse, 0, 1);
 
-        bloomCtx.clearRect(0, 0, bw, bh);
+        // Pasada 1: halo medio (1/4-res, rápido en móvil y desktop)
+        bloomMidCtx.clearRect(0, 0, bloomMidCanvas.width, bloomMidCanvas.height);
         if (SUPPORTS_FILTER) {
-          bloomCtx.filter = `blur(${Math.max(4, Math.round(bw * 0.024))}px) brightness(1.18)`;
+          bloomMidCtx.filter = `blur(${Math.max(2, Math.round(bloomMidCanvas.width * 0.014))}px) brightness(1.18)`;
         }
-        bloomCtx.drawImage(canvas, 0, 0, bw, bh);
-        bloomCtx.filter = "none";
+        bloomMidCtx.drawImage(canvas, 0, 0, bloomMidCanvas.width, bloomMidCanvas.height);
+        bloomMidCtx.filter = "none";
+
+        // Pasada 2: halo amplio neón (1/8-res)
+        bloomWideCtx.clearRect(0, 0, bloomWideCanvas.width, bloomWideCanvas.height);
+        if (SUPPORTS_FILTER) {
+          bloomWideCtx.filter = `blur(${Math.max(4, Math.round(bloomWideCanvas.width * 0.042))}px) brightness(1.30)`;
+        }
+        bloomWideCtx.drawImage(canvas, 0, 0, bloomWideCanvas.width, bloomWideCanvas.height);
+        bloomWideCtx.filter = "none";
 
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalCompositeOperation = "screen";
-        ctx.globalAlpha = strength;
-        ctx.drawImage(bloomCanvas, 0, 0, canvas.width, canvas.height);
-
-        // Segunda pasada suave para halo cinematográfico del final
-        if (finaleBoost > 0.85 && SUPPORTS_FILTER) {
-          ctx.globalAlpha = clamp(strength * 0.45, 0, 0.65);
-          ctx.drawImage(bloomCanvas, 0, 0, canvas.width, canvas.height);
-        }
+        ctx.globalAlpha = clamp(strength * 0.72, 0, 0.95);
+        ctx.drawImage(bloomMidCanvas, 0, 0, canvas.width, canvas.height);
+        ctx.globalAlpha = clamp(strength * 0.85, 0, 0.95);
+        ctx.drawImage(bloomWideCanvas, 0, 0, canvas.width, canvas.height);
         ctx.restore();
       }
 
@@ -1181,121 +1236,66 @@
         if (!paused) {
           elapsed += dt * state.speed;
         }
-        pointer.smoothNx += (pointer.nx - pointer.smoothNx) * Math.min(1, dt * 4.5);
 
         const baseRgb = hexToRgb(state.petalBase);
         const tipRgb = hexToRgb(state.petalTip);
         const lightRgb = hexToRgb(state.lightColor);
+        const cam = makeCamera(elapsed);
+
+        const activeSpecs = state.lilyCount === 1 ? [FLOWER_SPECS[0]] : FLOWER_SPECS;
 
         ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
         drawBackground(elapsed, tipRgb, lightRgb);
-
-        ctx.save();
-        ctx.translate(view.offX, view.offY);
-        ctx.scale(view.scale, view.scale);
-
-        drawStars(elapsed);
-
-        const activeLilies = state.lilyCount === 1 ? [ALL_LILIES[2]] : ALL_LILIES;
-
-        for (let li = 0; li < activeLilies.length; li++) {
-          const lily = activeLilies[li];
-          const lt = Math.max(0, elapsed - lily.tOffset);
-          const curve = getStemCurve(lily, elapsed);
-
-          // Fase 1: tallo crece desde la base poco a poco (0.0 → 2.2s)
-          const stemProg = clamp(lt / 2.2, 0, 1);
-          drawStem(lily, curve, stemProg, elapsed, tipRgb, lightRgb);
-
-          // Fase 2: capullo en la punta (1.85 → 2.9s)
-          const budProg = clamp((lt - 1.85) / 0.85, 0, 1);
-          const bloomStart = 2.45;
-          const openProg = clamp((lt - bloomStart) / 1.35, 0, 1);
-          drawBud(curve.p3, budProg, openProg, lily.headScale, baseRgb, tipRgb);
-
-          // Resplandor central de la corona al abrir
-          if (openProg > 0.05) {
-            const finalePulse = 0.85 + 0.15 * Math.sin(elapsed * 2.4 + lily.swayPhase);
-            const coreR = (155 + 65 * smoothstep(4.8, 8.0, lt)) * lily.headScale * finalePulse;
-            const halo = ctx.createRadialGradient(curve.p3[0], curve.p3[1], 4, curve.p3[0], curve.p3[1], coreR);
-            halo.addColorStop(0, rgbaStr(lightRgb, 0.36 * openProg));
-            halo.addColorStop(0.38, rgbaStr(tipRgb, 0.24 * openProg));
-            halo.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = halo;
-            ctx.beginPath();
-            ctx.arc(curve.p3[0], curve.p3[1], coreR, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // Fase 3: pétalos de araña floreciendo progresivamente en corona (2.5 → 5.6s)
-          for (let fi = 0; fi < lily.florets.length; fi++) {
-            const fl = lily.florets[fi];
-            for (let pi = 0; pi < fl.petals.length; pi++) {
-              const pt = fl.petals[pi];
-              const pProg = clamp((lt - (bloomStart + pt.delay)) / 1.45, 0, 1);
-              drawSpiderPetal(curve.p3, fl.crownAngle, pt, pProg, elapsed, baseRgb, tipRgb, lightRgb);
-            }
-          }
-
-          // Núcleo central radiante
-          if (openProg > 0.1) {
-            const coreGlow = ctx.createRadialGradient(curve.p3[0], curve.p3[1], 1, curve.p3[0], curve.p3[1], 24 * lily.headScale);
-            coreGlow.addColorStop(0, rgbaStr(lightRgb, 0.95 * openProg));
-            coreGlow.addColorStop(0.5, rgbaStr(tipRgb, 0.72 * openProg));
-            coreGlow.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = coreGlow;
-            ctx.beginPath();
-            ctx.arc(curve.p3[0], curve.p3[1], 24 * lily.headScale, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // Fase 4: estambres largos arqueados con puntas luminosas (4.0 → 6.8s)
-          for (let fi = 0; fi < lily.florets.length; fi++) {
-            const fl = lily.florets[fi];
-            for (let si = 0; si < fl.stamens.length; si++) {
-              const st = fl.stamens[si];
-              const sProg = clamp((lt - (3.95 + st.delay)) / 1.55, 0, 1);
-              drawSpiderStamen(curve.p3, fl.crownAngle, st, sProg, elapsed, tipRgb, lightRgb);
-            }
-          }
+        drawStars(elapsed, lightRgb);
+        drawSingleStemAndBranches(elapsed, cam, activeSpecs);
+        for (let i = 0; i < activeSpecs.length; i++) {
+          drawFlowerHead(activeSpecs[i], elapsed, cam, baseRgb, tipRgb, lightRgb);
         }
-
-        // Fase 5: partículas, luces finales y destellos
-        drawMotesAndLights(elapsed, dt, activeLilies, tipRgb, lightRgb);
-
-        ctx.restore();
-
-        // Bloom óptico cinematográfico
-        applyOpticalBloom(elapsed);
+        drawEmbersAndBursts(elapsed, dt, cam, tipRgb, lightRgb);
+        applyMultiScaleBloom(elapsed);
 
         requestAnimationFrame(frame);
       }
 
-      // ---- Interacción del canvas y teclado ----
-      canvas.addEventListener("pointermove", (e) => {
-        pointer.nx = (e.clientX / Math.max(1, view.w)) * 2 - 1;
-      });
-      canvas.addEventListener("pointerleave", () => {
-        pointer.nx = 0;
-      });
+      // ---- Interacción 3D (arrastrar para rotar + click para luces) ----
       canvas.addEventListener("pointerdown", (e) => {
-        const lx = (e.clientX - view.offX) / view.scale;
-        const ly = (e.clientY - view.offY) / view.scale;
-        for (let i = 0; i < 18; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 35 + Math.random() * 115;
-          bursts.push({
-            x: lx,
-            y: ly,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 35,
-            r: 1.8 + Math.random() * 3.2,
-            age: 0,
-            life: 1.0 + Math.random() * 1.1,
-            gold: Math.random() > 0.45,
-          });
+        dragging = true;
+        dragMoved = false;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastPtrX;
+        const dy = e.clientY - lastPtrY;
+        if (Math.hypot(dx, dy) > 3) dragMoved = true;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        yawOffset += dx * 0.008;
+        pitchOffset = clamp(pitchOffset + dy * 0.006, -0.7, 0.7);
+      });
+      canvas.addEventListener("pointerup", (e) => {
+        const wasClick = dragging && !dragMoved;
+        dragging = false;
+        if (wasClick) {
+          for (let i = 0; i < 18; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 35 + Math.random() * 115;
+            bursts.push({
+              x: e.clientX,
+              y: e.clientY,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 30,
+              r: 1.8 + Math.random() * 3.0,
+              age: 0,
+              life: 0.9 + Math.random() * 1.1,
+              gold: Math.random() > 0.4,
+            });
+          }
         }
       });
+      canvas.addEventListener("pointercancel", () => { dragging = false; });
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && state.editorOpen) {

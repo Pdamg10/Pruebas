@@ -308,6 +308,176 @@
     return hasCustom || Boolean(findPrimaryCanvas());
   }
 
+  // ---- Parche EBML puro en JS para inyectar Duration real en blobs WebM ----
+  function readEbmlVint(bytes, offset) {
+    if (offset >= bytes.length) return null;
+    const first = bytes[offset];
+    if (first === 0) return null;
+    let mask = 0x80;
+    let length = 1;
+    while (length <= 8 && (first & mask) === 0) {
+      mask >>= 1;
+      length++;
+    }
+    if (length > 8 || offset + length > bytes.length) return null;
+    let value = first & (mask - 1);
+    let allOnes = value === mask - 1;
+    for (let i = 1; i < length; i++) {
+      const b = bytes[offset + i];
+      if (b !== 0xff) allOnes = false;
+      value = value * 256 + b;
+    }
+    return { length, value, unknown: allOnes };
+  }
+
+  function encodeEbmlVint(value, minWidth = 1) {
+    let width = Math.max(1, minWidth);
+    while (width < 8) {
+      const maxVal = Math.pow(2, 7 * width) - 2;
+      if (value <= maxVal) break;
+      width++;
+    }
+    const out = new Uint8Array(width);
+    let v = Math.floor(value);
+    for (let i = width - 1; i >= 0; i--) {
+      out[i] = v & 0xff;
+      v = Math.floor(v / 256);
+    }
+    out[0] |= 1 << (8 - width);
+    return out;
+  }
+
+  function readEbmlIdLength(bytes, offset) {
+    if (offset >= bytes.length) return 0;
+    const b = bytes[offset];
+    if (b & 0x80) return 1;
+    if (b & 0x40) return 2;
+    if (b & 0x20) return 3;
+    if (b & 0x10) return 4;
+    return 0;
+  }
+
+  async function patchWebmDuration(blob, durationMs) {
+    if (!blob || !(durationMs > 0)) return blob;
+    try {
+      const buf = await blob.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      // Verificar cabecera EBML (0x1A45DFA3)
+      if (bytes.length < 32 || bytes[0] !== 0x1a || bytes[1] !== 0x45 || bytes[2] !== 0xdf || bytes[3] !== 0xa3) {
+        return blob;
+      }
+      const ebmlSize = readEbmlVint(bytes, 4);
+      if (!ebmlSize) return blob;
+      let pos = 4 + ebmlSize.length + ebmlSize.value;
+      // Verificar Segment (0x18538067)
+      if (pos + 4 > bytes.length || bytes[pos] !== 0x18 || bytes[pos + 1] !== 0x53 || bytes[pos + 2] !== 0x80 || bytes[pos + 3] !== 0x67) {
+        return blob;
+      }
+      const segSizeOffset = pos + 4;
+      const segSize = readEbmlVint(bytes, segSizeOffset);
+      if (!segSize) return blob;
+      let cur = segSizeOffset + segSize.length;
+      const scanLimit = Math.min(bytes.length, cur + 65536);
+
+      while (cur + 4 < scanLimit) {
+        const idLen = readEbmlIdLength(bytes, cur);
+        if (!idLen || cur + idLen >= bytes.length) break;
+        const sizeInfo = readEbmlVint(bytes, cur + idLen);
+        if (!sizeInfo) break;
+        const bodyStart = cur + idLen + sizeInfo.length;
+        const bodyEnd = sizeInfo.unknown ? bytes.length : bodyStart + sizeInfo.value;
+
+        // Elemento Info (0x1549A966)
+        if (idLen === 4 && bytes[cur] === 0x15 && bytes[cur + 1] === 0x49 && bytes[cur + 2] === 0xa9 && bytes[cur + 3] === 0x66) {
+          if (sizeInfo.unknown || bodyEnd > bytes.length) return blob;
+          let timecodeScale = 1000000;
+          let durationOffset = -1;
+          let durationLen = 0;
+
+          let p = bodyStart;
+          while (p < bodyEnd) {
+            const subIdLen = readEbmlIdLength(bytes, p);
+            if (!subIdLen || p + subIdLen >= bodyEnd) break;
+            const subSize = readEbmlVint(bytes, p + subIdLen);
+            if (!subSize || subSize.unknown) break;
+            const subValStart = p + subIdLen + subSize.length;
+            const subValEnd = subValStart + subSize.value;
+            if (subValEnd > bodyEnd) break;
+
+            if (subIdLen === 3 && bytes[p] === 0x2a && bytes[p + 1] === 0xd7 && bytes[p + 2] === 0xb1) {
+              let scale = 0;
+              for (let k = subValStart; k < subValEnd; k++) scale = scale * 256 + bytes[k];
+              if (scale > 0) timecodeScale = scale;
+            } else if (subIdLen === 2 && bytes[p] === 0x44 && bytes[p + 1] === 0x89) {
+              durationOffset = subValStart;
+              durationLen = subSize.value;
+            }
+            p = subValEnd;
+          }
+
+          const durationTicks = (durationMs * 1e6) / timecodeScale;
+          if (durationOffset !== -1 && (durationLen === 4 || durationLen === 8)) {
+            const copy = new Uint8Array(bytes);
+            const dv = new DataView(copy.buffer);
+            if (durationLen === 8) dv.setFloat64(durationOffset, durationTicks, false);
+            else dv.setFloat32(durationOffset, durationTicks, false);
+            return new Blob([copy], { type: blob.type });
+          }
+
+          // Insertar Duration (11 bytes: ID 0x4489 + VINT 0x88 + float64 BE)
+          const durElem = new Uint8Array(11);
+          durElem[0] = 0x44;
+          durElem[1] = 0x89;
+          durElem[2] = 0x88;
+          new DataView(durElem.buffer).setFloat64(3, durationTicks, false);
+
+          const newInfoVint = encodeEbmlVint(sizeInfo.value + durElem.length, sizeInfo.length);
+          const infoDelta = durElem.length + (newInfoVint.length - sizeInfo.length);
+
+          let outBytes;
+          if (segSize.unknown) {
+            outBytes = new Uint8Array(bytes.length + infoDelta);
+            let o = 0;
+            outBytes.set(bytes.subarray(0, cur + idLen), o);
+            o += cur + idLen;
+            outBytes.set(newInfoVint, o);
+            o += newInfoVint.length;
+            outBytes.set(bytes.subarray(bodyStart, bodyEnd), o);
+            o += bodyEnd - bodyStart;
+            outBytes.set(durElem, o);
+            o += durElem.length;
+            outBytes.set(bytes.subarray(bodyEnd), o);
+          } else {
+            const newSegVint = encodeEbmlVint(segSize.value + infoDelta, segSize.length);
+            const segDelta = newSegVint.length - segSize.length;
+            outBytes = new Uint8Array(bytes.length + infoDelta + segDelta);
+            let o = 0;
+            outBytes.set(bytes.subarray(0, segSizeOffset), o);
+            o += segSizeOffset;
+            outBytes.set(newSegVint, o);
+            o += newSegVint.length;
+            outBytes.set(bytes.subarray(segSizeOffset + segSize.length, cur + idLen), o);
+            o += cur + idLen - (segSizeOffset + segSize.length);
+            outBytes.set(newInfoVint, o);
+            o += newInfoVint.length;
+            outBytes.set(bytes.subarray(bodyStart, bodyEnd), o);
+            o += bodyEnd - bodyStart;
+            outBytes.set(durElem, o);
+            o += durElem.length;
+            outBytes.set(bytes.subarray(bodyEnd), o);
+          }
+          return new Blob([outBytes], { type: blob.type });
+        }
+
+        if (sizeInfo.unknown || bodyEnd <= cur) break;
+        cur = bodyEnd;
+      }
+      return blob;
+    } catch {
+      return blob;
+    }
+  }
+
   function restartSceneFromBeginning() {
     if (customExporter && typeof customExporter.restart === "function") {
       customExporter.restart();
@@ -513,7 +683,7 @@
     outBytes.push(0x00); // Fin de bloques de imagen
   }
 
-  function encodeAnimatedGif(framesRgba, width, height, delayCs) {
+  function encodeAnimatedGif(framesRgba, width, height, frameDelaysCs) {
     const { palette, palCount } = buildMedianCutPalette(framesRgba, width, height);
     const lut = new Int16Array(32768);
     lut.fill(-1);
@@ -555,8 +725,8 @@
 
     const totalPixels = width * height;
     const indexed = new Uint8Array(totalPixels);
-    const delayLo = delayCs & 0xff;
-    const delayHi = (delayCs >> 8) & 0xff;
+    const isDelayArray = Array.isArray(frameDelaysCs);
+    const defaultDelayCs = isDelayArray ? 8 : Math.max(2, frameDelaysCs || 8);
 
     for (let f = 0; f < framesRgba.length; f++) {
       const data = framesRgba[f];
@@ -564,8 +734,9 @@
         const off = p * 4;
         indexed[p] = mapPixel(data[off], data[off + 1], data[off + 2]);
       }
+      const dCs = Math.max(2, Math.min(65535, isDelayArray ? (frameDelaysCs[f] || defaultDelayCs) : defaultDelayCs));
       // Graphic Control Extension
-      out.push(0x21, 0xf9, 0x04, 0x00, delayLo, delayHi, 0x00, 0x00);
+      out.push(0x21, 0xf9, 0x04, 0x00, dCs & 0xff, (dCs >> 8) & 0xff, 0x00, 0x00);
       // Image Descriptor
       out.push(0x2c, 0x00, 0x00, 0x00, 0x00, width & 0xff, (width >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff, 0x00);
       // LZW Image Data
@@ -603,14 +774,12 @@
     menu.hidden = true;
 
     let statusResetTimer = 0;
-    let activeRecorder = null;
+    let activeVideoStop = null;
     let activeGifCancel = null;
-    let recRafId = 0;
-    let recTickId = 0;
-    let recAutoStopId = 0;
+    let customDurationSec = 20;
 
     function isRecordingBusy() {
-      return Boolean(activeRecorder || activeGifCancel);
+      return Boolean(activeVideoStop || activeGifCancel);
     }
 
     function setBtnStatus(label, revertMs = 1800) {
@@ -632,8 +801,8 @@
     }
 
     function stopActiveRecording() {
-      if (activeRecorder && activeRecorder.state === "recording") {
-        activeRecorder.stop();
+      if (activeVideoStop) {
+        activeVideoStop();
       }
       if (activeGifCancel) {
         activeGifCancel();
@@ -700,10 +869,9 @@
         return;
       }
 
-      // Reiniciar y reproducir la animación desde el principio antes de grabar
+      // Reiniciar la escena ANTES de iniciar el stream para que Frame 0 ya sea t=0 limpio (sin cuadro negro inicial)
       restartSceneFromBeginning();
 
-      // Esperar 1 frame para que la escena renderice t=0 limpio antes del primer cuadro del video
       requestAnimationFrame(() => {
         let targetW;
         let targetH;
@@ -719,8 +887,8 @@
           targetH = 720;
         }
 
-        // Limitar a 1080p y forzar dimensiones pares (requisito de codificadores H.264/MP4)
-        const maxDim = 1920;
+        // 720p HD máximo (dimensiones pares para H.264/MP4) para sostener 30 FPS reales sin saturar el encoder
+        const maxDim = 1280;
         if (targetW > maxDim || targetH > maxDim) {
           const ratio = Math.min(maxDim / targetW, maxDim / targetH);
           targetW = Math.round(targetW * ratio);
@@ -729,13 +897,23 @@
         targetW = Math.max(2, targetW - (targetW % 2));
         targetH = Math.max(2, targetH - (targetH % 2));
 
+        // Montar recCanvas en el DOM (invisible para el usuario, activo para el compositor)
+        // Evita el recorte de timestamps/duración que sufre captureStream() en canvas desconectados en Chromium
         const recCanvas = document.createElement("canvas");
         recCanvas.width = targetW;
         recCanvas.height = targetH;
-        const recCtx = recCanvas.getContext("2d");
-        const bg = getSceneBgColor();
+        recCanvas.setAttribute("aria-hidden", "true");
+        recCanvas.style.cssText =
+          "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.004;pointer-events:none;z-index:-1;contain:strict;";
+        document.body.appendChild(recCanvas);
 
-        function drawFrame() {
+        const recCtx = recCanvas.getContext("2d", { alpha: false });
+        const bg = getSceneBgColor();
+        const targetFps = 30;
+        const frameIntervalMs = 1000 / targetFps;
+        const targetMs = durationSec > 0 ? durationSec * 1000 : 0;
+
+        function paintRecCanvas() {
           if (hasCustom) {
             customExporter.drawVideoFrame(recCtx, targetW, targetH);
           } else {
@@ -744,50 +922,171 @@
             recCtx.drawImage(src, 0, 0, targetW, targetH);
             drawOverlayTextIfPresent(recCtx, targetW, targetH);
           }
-          recRafId = requestAnimationFrame(drawFrame);
         }
-        drawFrame();
 
-        const stream = recCanvas.captureStream(30);
+        // Pintar el cuadro t=0 real antes de abrir el stream para alinear PTS=0 con el inicio de la escena
+        paintRecCanvas();
+
+        let stream = recCanvas.captureStream(0);
+        let videoTrack = stream.getVideoTracks()[0] || null;
+        let useManualFrame = Boolean(videoTrack && typeof videoTrack.requestFrame === "function");
+        if (!useManualFrame) {
+          stream.getTracks().forEach((t) => t.stop());
+          stream = recCanvas.captureStream(targetFps);
+          videoTrack = stream.getVideoTracks()[0] || null;
+        }
+
         const chunks = [];
         let recorder;
         try {
-          const options = { videoBitsPerSecond: 6000000 };
+          const options = { videoBitsPerSecond: 4500000 };
           if (fmt.mime) options.mimeType = fmt.mime;
           recorder = new MediaRecorder(stream, options);
         } catch {
           recorder = new MediaRecorder(stream);
         }
 
-        activeRecorder = recorder;
-        const startedAt = Date.now();
+        let recRafId = 0;
+        let recHeartbeatId = 0;
+        let recTickId = 0;
+        let finishTimerId = 0;
+        let recordingStartedAt = 0;
+        let recordedDurationMs = 0;
+        let lastPushAt = -Infinity;
+        let finishing = false;
+        let cleaned = false;
+
+        function pushFrame() {
+          paintRecCanvas();
+          if (useManualFrame && videoTrack && typeof videoTrack.requestFrame === "function") {
+            videoTrack.requestFrame();
+          }
+        }
+
+        function cleanupResources() {
+          if (cleaned) return;
+          cleaned = true;
+          cancelAnimationFrame(recRafId);
+          clearInterval(recHeartbeatId);
+          clearInterval(recTickId);
+          clearTimeout(finishTimerId);
+          stream.getTracks().forEach((t) => t.stop());
+          if (recCanvas.parentNode) recCanvas.remove();
+          activeVideoStop = null;
+          btn.classList.remove("recording");
+        }
+
+        function requestGracefulStop(isManual) {
+          if (finishing || cleaned) return;
+          finishing = true;
+          clearInterval(recTickId);
+
+          if (recordingStartedAt > 0) {
+            recordedDurationMs = Math.max(0, performance.now() - recordingStartedAt);
+          } else {
+            cleanupResources();
+            try {
+              if (recorder.state === "recording") recorder.stop();
+            } catch {
+              // ignorar
+            }
+            setBtnStatus("Cancelado", 1200);
+            return;
+          }
+
+          btn.innerHTML = "<span>⚙ Guardando…</span>";
+          // Breve flush final para vaciar el pipeline del encoder sin recortar los últimos cuadros
+          const tailMs = isManual ? 120 : 150;
+          const flushEndAt = performance.now() + tailMs;
+
+          function pumpTail() {
+            if (cleaned) return;
+            const now = performance.now();
+            if (now < flushEndAt) {
+              if (now - lastPushAt >= frameIntervalMs * 0.85) {
+                pushFrame();
+                lastPushAt = now;
+              }
+              finishTimerId = setTimeout(pumpTail, 34);
+              return;
+            }
+            cancelAnimationFrame(recRafId);
+            clearInterval(recHeartbeatId);
+            pushFrame();
+            recordedDurationMs = Math.max(recordedDurationMs, performance.now() - recordingStartedAt);
+            if (recorder.state === "recording") {
+              try {
+                if (typeof recorder.requestData === "function") recorder.requestData();
+              } catch {
+                // ignorar
+              }
+              finishTimerId = setTimeout(() => {
+                if (recorder.state === "recording") recorder.stop();
+              }, 50);
+            }
+          }
+          pumpTail();
+        }
+
+        activeVideoStop = () => requestGracefulStop(true);
         btn.classList.add("recording");
 
         function updateRecLabel() {
-          const sec = Math.floor((Date.now() - startedAt) / 1000);
-          const mm = String(Math.floor(sec / 60)).padStart(2, "0");
-          const ss = String(sec % 60).padStart(2, "0");
+          if (finishing || recordingStartedAt <= 0) return;
+          const elapsedMs = performance.now() - recordingStartedAt;
           if (durationSec > 0) {
-            const left = Math.max(0, durationSec - sec);
+            const left = Math.max(0, Math.ceil((targetMs - elapsedMs) / 1000));
             btn.innerHTML = `<span>● ${left}s · Detener</span>`;
           } else {
+            const sec = Math.floor(elapsedMs / 1000);
+            const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+            const ss = String(sec % 60).padStart(2, "0");
             btn.innerHTML = `<span>⏹ ${mm}:${ss} · Detener</span>`;
           }
         }
-        updateRecLabel();
-        recTickId = setInterval(updateRecLabel, 350);
 
         recorder.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) chunks.push(ev.data);
         };
 
-        recorder.onstop = () => {
-          cancelAnimationFrame(recRafId);
-          clearInterval(recTickId);
-          clearTimeout(recAutoStopId);
-          stream.getTracks().forEach((t) => t.stop());
-          activeRecorder = null;
-          btn.classList.remove("recording");
+        recorder.onstart = () => {
+          if (cleaned || finishing) return;
+          pushFrame();
+          lastPushAt = performance.now();
+
+          function step(now) {
+            if (cleaned || finishing) return;
+            const elapsed = now - recordingStartedAt;
+            if (now - lastPushAt >= frameIntervalMs * 0.9) {
+              pushFrame();
+              lastPushAt = now;
+            }
+            if (targetMs > 0 && elapsed >= targetMs) {
+              requestGracefulStop(false);
+              return;
+            }
+            recRafId = requestAnimationFrame(step);
+          }
+          recRafId = requestAnimationFrame(step);
+
+          // Respaldo por temporizador si rAF se ralentiza en escenas muy pesadas
+          recHeartbeatId = setInterval(() => {
+            if (cleaned || finishing) return;
+            const now = performance.now();
+            if (targetMs > 0 && now - recordingStartedAt >= targetMs) {
+              requestGracefulStop(false);
+              return;
+            }
+            if (now - lastPushAt >= frameIntervalMs * 1.45) {
+              pushFrame();
+              lastPushAt = now;
+            }
+          }, 50);
+        };
+
+        recorder.onstop = async () => {
+          const finalDurMs = recordedDurationMs || (recordingStartedAt > 0 ? performance.now() - recordingStartedAt : 0);
+          cleanupResources();
 
           if (chunks.length === 0) {
             setBtnStatus("Sin video", 1800);
@@ -796,24 +1095,26 @@
           const actualMime = recorder.mimeType || fmt.mime || "video/webm";
           const isMp4 = actualMime.toLowerCase().includes("mp4");
           const ext = isMp4 ? "mp4" : "webm";
-          const blob = new Blob(chunks, { type: actualMime });
+          let blob = new Blob(chunks, { type: actualMime });
+          if (!isMp4 && finalDurMs > 0) {
+            blob = await patchWebmDuration(blob, finalDurMs);
+          }
           deliverBlob(blob, `${getSceneBaseName()}.${ext}`);
           setBtnStatus(`✓ ${ext.toUpperCase()} guardado`, 2200);
         };
 
         recorder.onerror = () => {
-          cancelAnimationFrame(recRafId);
-          clearInterval(recTickId);
-          clearTimeout(recAutoStopId);
-          stream.getTracks().forEach((t) => t.stop());
-          activeRecorder = null;
-          btn.classList.remove("recording");
+          cleanupResources();
           setBtnStatus("Error video", 2000);
         };
 
+        // PTS=0 queda fijado cuando recorder.start() captura el primer frame; sincronizamos el reloj aquí
+        recordingStartedAt = performance.now();
+        updateRecLabel();
+        recTickId = setInterval(updateRecLabel, 200);
         recorder.start(250);
-        if (durationSec > 0) {
-          recAutoStopId = setTimeout(stopActiveRecording, durationSec * 1000);
+        if (useManualFrame && videoTrack && typeof videoTrack.requestFrame === "function") {
+          videoTrack.requestFrame();
         }
       });
     }
@@ -862,10 +1163,14 @@
         const bg = getSceneBgColor();
 
         const frames = [];
-        const targetFrames = Math.max(6, Math.round(durationSec * fps));
-        const intervalMs = Math.round(1000 / fps);
-        const delayCs = Math.max(2, Math.round(100 / fps));
-        const startedAt = Date.now();
+        const frameTimes = [];
+        const targetMs = Math.max(1000, durationSec * 1000);
+        const intervalMs = 1000 / fps;
+        const startedAt = performance.now();
+        let lastCaptureAt = -Infinity;
+        let gifRafId = 0;
+        let gifHeartbeatId = 0;
+        let gifTickId = 0;
         let finished = false;
 
         btn.classList.add("recording");
@@ -873,8 +1178,9 @@
         function finishGif() {
           if (finished) return;
           finished = true;
-          clearInterval(captureTimer);
-          clearInterval(recTickId);
+          cancelAnimationFrame(gifRafId);
+          clearInterval(gifHeartbeatId);
+          clearInterval(gifTickId);
           activeGifCancel = null;
           btn.classList.remove("recording");
 
@@ -883,10 +1189,27 @@
             return;
           }
 
+          const totalRecordedMs = Math.max(intervalMs, performance.now() - startedAt);
+          const delaysCs = new Array(frames.length);
+          let accCs = 0;
+          for (let i = 0; i < frames.length; i++) {
+            const tCur = frameTimes[i];
+            const tNext = i + 1 < frames.length ? frameTimes[i + 1] : totalRecordedMs;
+            const dCs = Math.max(2, Math.min(200, Math.round((tNext - tCur) / 10)));
+            delaysCs[i] = dCs;
+            accCs += dCs;
+          }
+          // Ajustar último frame para cuadrar la duración total exacta en centisegundos
+          const targetCs = Math.round(totalRecordedMs / 10);
+          const diffCs = targetCs - accCs;
+          if (frames.length > 0 && delaysCs[frames.length - 1] + diffCs >= 2) {
+            delaysCs[frames.length - 1] += diffCs;
+          }
+
           setBtnStatus("⚙ Creando GIF…", 0);
           setTimeout(() => {
             try {
-              const gifBlob = encodeAnimatedGif(frames, gifW, gifH, delayCs);
+              const gifBlob = encodeAnimatedGif(frames, gifW, gifH, delaysCs);
               deliverBlob(gifBlob, `${getSceneBaseName()}.gif`);
               setBtnStatus("✓ GIF guardado", 2200);
             } catch (err) {
@@ -898,7 +1221,7 @@
 
         activeGifCancel = finishGif;
 
-        function captureOneFrame() {
+        function captureOneFrame(now) {
           if (finished) return;
           if (hasCustom) {
             customExporter.drawVideoFrame(capCtx, gifW, gifH);
@@ -910,20 +1233,44 @@
           }
           const imgData = capCtx.getImageData(0, 0, gifW, gifH);
           frames.push(new Uint8Array(imgData.data.buffer));
-          if (frames.length >= targetFrames) {
-            finishGif();
-          }
+          frameTimes.push(Math.max(0, now - startedAt));
+          lastCaptureAt = now;
         }
 
         function updateGifLabel() {
-          const left = Math.max(0, durationSec - Math.floor((Date.now() - startedAt) / 1000));
+          if (finished) return;
+          const left = Math.max(0, Math.ceil((targetMs - (performance.now() - startedAt)) / 1000));
           btn.innerHTML = `<span>● GIF ${left}s · Detener</span>`;
         }
 
+        captureOneFrame(startedAt);
         updateGifLabel();
-        captureOneFrame();
-        const captureTimer = setInterval(captureOneFrame, intervalMs);
-        recTickId = setInterval(updateGifLabel, 300);
+        gifTickId = setInterval(updateGifLabel, 200);
+
+        function stepGif(now) {
+          if (finished) return;
+          if (now - startedAt >= targetMs) {
+            finishGif();
+            return;
+          }
+          if (now - lastCaptureAt >= intervalMs * 0.92) {
+            captureOneFrame(now);
+          }
+          gifRafId = requestAnimationFrame(stepGif);
+        }
+        gifRafId = requestAnimationFrame(stepGif);
+
+        gifHeartbeatId = setInterval(() => {
+          if (finished) return;
+          const now = performance.now();
+          if (now - startedAt >= targetMs) {
+            finishGif();
+            return;
+          }
+          if (now - lastCaptureAt >= intervalMs * 1.4) {
+            captureOneFrame(now);
+          }
+        }, 60);
       });
     }
 
@@ -981,9 +1328,38 @@
           addMenuItem("✨", "GIF animado · 6 s (.gif)", "Bucle infinito compatible con WhatsApp", () => startGifRecording(6, 12));
         }
         if (hasVideo) {
-          addMenuItem("🎬", `Video corto · 8 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 8 s en 30 FPS", () => startVideoRecording(8));
-          addMenuItem("🎞", `Video completo · 15 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba florecimiento completo", () => startVideoRecording(15));
+          addMenuItem("🎬", `Video corto · 8 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 8 s exactos en 30 FPS", () => startVideoRecording(8));
+          addMenuItem("🎞", `Video completo · 15 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 15 s completos", () => startVideoRecording(15));
           addMenuItem("⏺", `Grabar libre (.${fmtLabel.toLowerCase()})`, "Reinicia ahora y detén cuando quieras", () => startVideoRecording(0));
+
+          const customRow = document.createElement("div");
+          customRow.className = "love-export-custom";
+          customRow.innerHTML =
+            `<span class="love-export-icon" aria-hidden="true">⏱</span>` +
+            `<span class="love-export-title">Personalizado</span>` +
+            `<input class="love-export-custom-input" type="number" min="3" max="120" step="1" value="${customDurationSec}" aria-label="Duración personalizada en segundos" />` +
+            `<span class="love-export-sub">s</span>` +
+            `<button class="love-export-custom-go" type="button">Grabar</button>`;
+          const secInput = customRow.querySelector("input");
+          const goBtn = customRow.querySelector("button");
+          const stopEvt = (e) => e.stopPropagation();
+          customRow.addEventListener("pointerdown", stopEvt);
+          customRow.addEventListener("click", stopEvt);
+          secInput.addEventListener("keydown", (e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") {
+              e.preventDefault();
+              goBtn.click();
+            }
+          });
+          goBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const parsed = Math.round(Number(secInput.value));
+            const clamped = Number.isFinite(parsed) ? LoveMath.clamp(parsed, 3, 120) : 20;
+            customDurationSec = clamped;
+            startVideoRecording(clamped);
+          });
+          menu.appendChild(customRow);
         }
       } else {
         addMenuDivider();

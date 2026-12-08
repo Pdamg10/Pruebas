@@ -784,8 +784,8 @@
         view.dpr = dpr;
 
         const aspect = 0.62;
-        const maxCellW = (w * 0.96) / COLS;
-        const maxCellH = (h * 0.92) / ROWS;
+        const maxCellW = (w * 0.99) / COLS;
+        const maxCellH = (h * 0.96) / ROWS;
         const cellH = Math.min(maxCellH, maxCellW / aspect);
         const cellW = cellH * aspect;
 
@@ -888,6 +888,15 @@
         bgGrad.addColorStop(1.0, "#010308");
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, view.w, view.h);
+
+        // Extensión suave del suelo nevado a 100% del ancho y borde inferior de la pantalla
+        const snowHorizonY = view.offY + 51.5 * view.cellH;
+        const snowFloorGrad = ctx.createLinearGradient(0, snowHorizonY, 0, view.h);
+        snowFloorGrad.addColorStop(0.0, "rgba(18, 32, 58, 0)");
+        snowFloorGrad.addColorStop(0.35, "rgba(28, 48, 82, 0.34)");
+        snowFloorGrad.addColorStop(1.0, "rgba(38, 62, 98, 0.48)");
+        ctx.fillStyle = snowFloorGrad;
+        ctx.fillRect(0, snowHorizonY, view.w, Math.max(0, view.h - snowHorizonY));
 
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";

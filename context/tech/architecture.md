@@ -7,12 +7,14 @@
 ```text
 Love/
 ├── README.md                         ← Repository overview, catalog, and usage guide
-├── index.html                        ← Root zero-dependency web gallery linking all 15 web scenes
-├── love_offline.html                 ← Single-file offline portable bundle (all 15 scenes embedded, ~566 KB)
+├── index.html                        ← Root zero-dependency web gallery linking all 17 web scenes
+├── love_offline.html                 ← Single-file offline portable bundle (all 17 scenes embedded)
 ├── python/
 │   ├── love_core.py                  ← Shared Python core (math/easing, heart geo, import_cv2_safe, run_scene_app)
 │   ├── bloom.py                      ← Reusable botanical rendering & multi-scale optical glow engine
 │   ├── sunflower.py                  ← Declarative consumer of bloom.py (`scene`, `glow`)
+│   ├── {lirio_arana,loto,neo_galaxia,corazon_3d,flor,cyber_page,para_ti,aleatorio}.py
+│   │                                 ← PyQt6 desktop scenes completing 17/17 1:1 parity with `web/*.html`
 │   ├── {carta,corazon,corazon_mariposas,gatito,peces_koi,vela}.py
 │   │                                 ← Standalone PyQt6 desktop interactive scenes (60 FPS)
 │   ├── rose_3d.py                    ← 3D particle engine (NumPy + OpenCV) + PyQt6 viewer + MP4 export
@@ -24,8 +26,8 @@ Love/
 │   ├── {rose_3d,sunflower,carta,corazon,corazon_mariposas,gatito,peces_koi,vela,kokoro}.html
 │   │                                 ← Zero-dependency single-file HTML5 Canvas scenes (Python parity)
 │   ├── cyber_page.html               ← Zero-dependency standalone browser port of apps/cyber-page/
-│   └── {lirio_arana,corazon_3d,Flor,Para_Ti,aleatorio}.html
-│                                     ← Additional browser scenes (Canvas 2D / HTML5) including editable Spider Lily
+│   └── {lirio_arana,loto,neo_galaxia,corazon_3d,Flor,Para_Ti,aleatorio}.html
+│                                     ← Additional editable/browser scenes (Canvas 2D / 3D HTML5)
 ├── apps/
 │   └── cyber-page/                   ← React 19 + TypeScript + Vite 7 + Tailwind + Radix UI app
 ├── scripts/
@@ -61,10 +63,11 @@ Love/
 - **Critical invariant:** Saves and restores `QT_QPA_PLATFORM_PLUGIN_PATH` around `import cv2` so OpenCV's bundled Qt5 plugin path never hijacks PyQt6.
 
 ### 6. Web Gallery (`index.html`), Standalone Scenes (`web/`), and `apps/cyber-page/`
-- `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 15 `web/*.html` scenes.
+- `index.html` acts as a zero-dependency root launcher (works via `python3 -m http.server 8000` or GitHub Pages) filtering and linking all 17 `web/*.html` scenes.
+- **Full-Viewport Adaptive Rendering (`web/*.html`):** Every Canvas scene separates **aspect-locked hero geometry** (sunflower head, Yin-Yang koi circle, parametric hearts, 3D lotus/galaxy/spider-lily/rose) from **normalized `[0..1]` full-viewport ambient layers** (stars, pollen, pond currents & particles, bokeh, embers, snow, radial glows) and dynamically anchors stems to the real viewport bottom (`yBottom`). Wide-aspect butterfly origins extend past ultrawide margins (`web/corazon_mariposas.html`), `web/vela.html` dynamically resizes its ASCII grid `(COLS × ROWS)` on `resize()` so the spreading fire and ember field fill 100% of both widescreen and portrait viewports edge-to-edge, `web/rose_3d.html` uses responsive focal `min(rh/960, rw/520)` to prevent portrait clipping, `web/loto.html` repositions its phase HUD on narrow screens (`< 680px`), and `web/kokoro.html` renders crisp DPR-scaled Canvas with balanced vertical heart framing.
 - `web/rose_3d.html` uses typed `Float32Array` particle buffers + an `O(N)` per-pixel Z-buffer + 1/4-resolution GPU-filtered bloom pass to match `python/rose_3d.py` smoothly at 60 FPS in browsers.
 - `web/cyber_page.html` provides a zero-build standalone dedication studio over a movie-grade Matrix digital rain engine (staggered grid-aligned column streams, white-hot glowing heads, phosphor trails, live shimmer, selectable katakana/Spanish/binary/romantic/custom-word charsets) where the message is always visible, all customizations live in a 4-tab drawer toggled from the top-right `Editar` button (`Texto`, `Tarjeta`, `Lluvia`, `Compartir`), and users can export lossless HD PNGs in 4 aspect ratios (`4:5`, `9:16`, `1:1`, `16:9`) or open/download a clean standalone dedicated page (`?data=...&view=1` or `.html`), while `apps/cyber-page/` keeps the React/Vite source (`apps/cyber-page/package.json`, `vite.config.ts`, `src/`).
-- `scripts/build_portable.py` generates `love_offline.html` (~566 KB), embedding all 15 scenes plus deduplicated `web/shared/scene-ui.{css,js}` in strict JSON and launching scenes inside a fullscreen `srcdoc` iframe viewer (with `postMessage` bridge for `← Galería`, standalone `.html` downloads, raw binary `Blob` downloads for `.mp4`/`.webm`, PNG/JPG/WebP data-URL downloads, standalone dedicated HTML exports, `Esc`, and mobile Back button via `history.pushState`/`popstate`). This bypasses Android/iOS `content://` and `file://` restrictions on relative HTML links.
+- `scripts/build_portable.py` generates `love_offline.html`, embedding all 17 scenes plus deduplicated `web/shared/scene-ui.{css,js}` in strict JSON and launching scenes inside a fullscreen `srcdoc` iframe viewer (with `postMessage` bridge for `← Galería`, standalone `.html` downloads, raw binary `Blob` downloads for `.mp4`/`.webm`/`.gif`, PNG/JPG/WebP data-URL downloads, standalone dedicated HTML exports, `Esc`, and mobile Back button via `history.pushState`/`popstate`). This bypasses Android/iOS `content://` and `file://` restrictions on relative HTML links.
 
 ## Architectural Risks & Boundaries
 - **GitHub 100 MB file limit:** `rosa.mp4` (`~151 MB`) MUST remain excluded via `.gitignore` (it is regenerable with `python/rose_3d.py`).

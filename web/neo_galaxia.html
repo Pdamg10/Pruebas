@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Neo Galaxia — Espiral Cósmica</title>
+  <link rel="stylesheet" href="shared/scene-ui.css" />
+  <style>
+    :root {
+      --accent: #ff3cb4;
+      --accent-r: 255;
+      --accent-g: 60;
+      --accent-b: 180;
+      --accent-mid: #ff9de0;
+      --love-ui-bg: rgba(8, 6, 22, 0.66);
+      --love-ui-bg-hover: rgba(24, 14, 52, 0.86);
+      --love-ui-border: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.34);
+      --love-ui-border-hover: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.72);
+      --love-ui-text: #f6edff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%; height: 100dvh;
+      overflow: hidden; background: #03030b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f6edff; user-select: none; -webkit-user-select: none;
+    }
+
+    #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    #stage:active { cursor: grabbing; }
+
+    .edit-trigger {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top, 16px));
+      right: max(16px, env(safe-area-inset-right, 16px));
+      z-index: 10010; appearance: none;
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 15px; border-radius: 999px;
+      font-family: inherit; font-size: 0.8rem; font-weight: 600; color: #f6edff;
+      background: rgba(10, 8, 28, 0.72);
+      border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.44);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      cursor: pointer; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+    }
+    .edit-trigger:hover, .edit-trigger.active {
+      background: rgba(28, 16, 60, 0.88);
+      border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.85);
+    }
+    .edit-trigger:active { transform: scale(0.96); }
+    .edit-trigger svg { width: 14px; height: 14px; stroke: var(--accent-mid); }
+
+    .drawer-backdrop {
+      position: fixed; inset: 0; z-index: 10002;
+      background: rgba(2, 2, 10, 0.36); opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .editor-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 10005;
+      width: min(352px, 92vw); display: flex; flex-direction: column;
+      background: rgba(8, 7, 22, 0.94);
+      border-left: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.34);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      box-shadow: -16px 0 46px rgba(0, 0, 0, 0.65);
+      transform: translateX(104%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      padding-top: max(58px, calc(env(safe-area-inset-top, 16px) + 46px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .editor-drawer.open { transform: translateX(0); }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 16px; }
+    .drawer-body::-webkit-scrollbar { width: 5px; }
+    .drawer-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+
+    .editor-section { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    .editor-section:last-child { border-bottom: 0; padding-bottom: 4px; }
+    .section-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.11em; color: var(--accent-mid); }
+
+    .preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .preset-btn {
+      appearance: none; display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.04); color: #f6edff; font-family: inherit;
+      font-size: 0.77rem; font-weight: 500; cursor: pointer; text-align: left;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .preset-btn:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.24); }
+    .preset-btn.active { border-color: var(--accent); background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.18); }
+    .preset-dot { width: 14px; height: 14px; border-radius: 999px; flex-shrink: 0; box-shadow: 0 0 10px currentColor; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem; color: rgba(246, 237, 255, 0.85); }
+    .field-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; color: var(--accent-mid); }
+
+    .color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input[type="color"] {
+      width: 34px; height: 28px; border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px; background: transparent; cursor: pointer; padding: 2px;
+    }
+    .swatches { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .swatch {
+      width: 21px; height: 21px; border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.22); cursor: pointer; padding: 0;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .swatch:hover { transform: scale(1.14); }
+    .swatch.active { border-color: #ffffff; transform: scale(1.14); }
+
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 5px; }
+
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+    .ui-btn {
+      appearance: none; padding: 9px 12px; border-radius: 10px;
+      border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.55);
+      background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22);
+      color: #f6edff; font-family: inherit; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .ui-btn:hover { background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36); border-color: var(--accent); }
+    .ui-btn.ghost { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); }
+    .ui-btn.ghost:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Neo Galaxia espiral animada con brazos neón y núcleo dorado"></canvas>
+
+  <button class="edit-trigger" id="editTrigger" type="button" aria-expanded="false" aria-controls="editorDrawer" title="Personalizar colores y geometría de la galaxia">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+    </svg>
+    <span id="editTriggerLabel">Editar</span>
+  </button>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <aside class="editor-drawer" id="editorDrawer" aria-label="Editor de Neo Galaxia">
+    <div class="drawer-body">
+      <section class="editor-section">
+        <div class="section-label">Paletas Cósmicas</div>
+        <div class="preset-grid" id="presetGrid">
+          <button class="preset-btn active" type="button" data-preset="neo">
+            <span class="preset-dot" style="background:#ff3cb4;color:#ff3cb4"></span>Neo Galaxia
+          </button>
+          <button class="preset-btn" type="button" data-preset="andromeda">
+            <span class="preset-dot" style="background:#38bdf8;color:#38bdf8"></span>Andrómeda
+          </button>
+          <button class="preset-btn" type="button" data-preset="supernova">
+            <span class="preset-dot" style="background:#ff4d6d;color:#ff4d6d"></span>Supernova
+          </button>
+          <button class="preset-btn" type="button" data-preset="emerald">
+            <span class="preset-dot" style="background:#34d399;color:#34d399"></span>Esmeralda
+          </button>
+          <button class="preset-btn" type="button" data-preset="golden">
+            <span class="preset-dot" style="background:#fbbf24;color:#fbbf24"></span>Vía Láctea
+          </button>
+          <button class="preset-btn" type="button" data-preset="void">
+            <span class="preset-dot" style="background:#a855f7;color:#a855f7"></span>Agujero Violeta
+          </button>
+        </div>
+      </section>
+
+      <section class="editor-section">
+        <div class="section-label">Colores de la Galaxia</div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="coreColorInput">Núcleo galáctico</label>
+            <span class="field-val" id="coreColorVal">#fff0a6</span>
+          </div>
+          <div class="color-row">
+            <input id="coreColorInput" type="color" value="#fff0a6" />
+            <div class="swatches" id="coreSwatches">
+              <button class="swatch" type="button" data-core="#fff0a6" style="background:#fff0a6"></button>
+              <button class="swatch" type="button" data-core="#ffffff" style="background:#ffffff"></button>
+              <button class="swatch" type="button" data-core="#fde047" style="background:#fde047"></button>
+              <button class="swatch" type="button" data-core="#f5d0fe" style="background:#f5d0fe"></button>
+              <button class="swatch" type="button" data-core="#a7f3d0" style="background:#a7f3d0"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="midColorInput">Brazos intermedios</label>
+            <span class="field-val" id="midColorVal">#ff3cb4</span>
+          </div>
+          <div class="color-row">
+            <input id="midColorInput" type="color" value="#ff3cb4" />
+            <div class="swatches" id="midSwatches">
+              <button class="swatch" type="button" data-mid="#ff3cb4" style="background:#ff3cb4"></button>
+              <button class="swatch" type="button" data-mid="#38bdf8" style="background:#38bdf8"></button>
+              <button class="swatch" type="button" data-mid="#ff4d6d" style="background:#ff4d6d"></button>
+              <button class="swatch" type="button" data-mid="#a855f7" style="background:#a855f7"></button>
+              <button class="swatch" type="button" data-mid="#34d399" style="background:#34d399"></button>
+              <button class="swatch" type="button" data-mid="#fbbf24" style="background:#fbbf24"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="outerColorInput">Puntas exteriores &amp; polvo</label>
+            <span class="field-val" id="outerColorVal">#3898ff</span>
+          </div>
+          <div class="color-row">
+            <input id="outerColorInput" type="color" value="#3898ff" />
+            <div class="swatches" id="outerSwatches">
+              <button class="swatch" type="button" data-outer="#3898ff" style="background:#3898ff"></button>
+              <button class="swatch" type="button" data-outer="#818cf8" style="background:#818cf8"></button>
+              <button class="swatch" type="button" data-outer="#22d3ee" style="background:#22d3ee"></button>
+              <button class="swatch" type="button" data-outer="#c084fc" style="background:#c084fc"></button>
+              <button class="swatch" type="button" data-outer="#9d174d" style="background:#9d174d"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="editor-section">
+        <div class="section-label">Geometría &amp; Movimiento</div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="armsInput">Brazos espirales</label>
+            <span class="field-val" id="armsVal">4</span>
+          </div>
+          <input id="armsInput" type="range" min="2" max="6" step="1" value="4" />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="twistInput">Torsión espiral</label>
+            <span class="field-val" id="twistVal">5.5</span>
+          </div>
+          <input id="twistInput" type="range" min="2.5" max="9.0" step="0.25" value="5.5" />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="tiltInput">Inclinación del disco</label>
+            <span class="field-val" id="tiltVal">55%</span>
+          </div>
+          <input id="tiltInput" type="range" min="0.28" max="0.95" step="0.02" value="0.55" />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="bloomInput">Intensidad del Bloom</label>
+            <span class="field-val" id="bloomVal">100%</span>
+          </div>
+          <input id="bloomInput" type="range" min="0" max="1.6" step="0.05" value="1.0" />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="speedInput">Velocidad de rotación</label>
+            <span class="field-val" id="speedVal">1.00×</span>
+          </div>
+          <input id="speedInput" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+        </div>
+
+        <div class="action-row">
+          <button class="ui-btn" id="btnReplayDrawer" type="button">↻ Nacer de nuevo</button>
+          <button class="ui-btn ghost" id="btnResetDrawer" type="button">↺ Restablecer</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <script src="shared/scene-ui.js" data-auto-back="false"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const { clamp, lerp, easeOutCubic, smoothstep } = window.LoveMath;
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      const SUPPORTS_FILTER = (() => {
+        try {
+          const t = document.createElement("canvas").getContext("2d");
+          t.filter = "blur(4px)";
+          return t.filter === "blur(4px)";
+        } catch {
+          return false;
+        }
+      })();
+
+      const bloomMid = document.createElement("canvas");
+      const bloomMidCtx = bloomMid.getContext("2d");
+      const bloomWide = document.createElement("canvas");
+      const bloomWideCtx = bloomWide.getContext("2d");
+
+      const PRESETS = {
+        neo: { coreColor: "#fff0a6", midColor: "#ff3cb4", outerColor: "#3898ff", dustColor: "#6b38ff", bg: "#03030b" },
+        andromeda: { coreColor: "#ffffff", midColor: "#38bdf8", outerColor: "#818cf8", dustColor: "#1d4ed8", bg: "#020612" },
+        supernova: { coreColor: "#fff5c0", midColor: "#ff4d6d", outerColor: "#9d174d", dustColor: "#be123c", bg: "#090208" },
+        emerald: { coreColor: "#ecfccb", midColor: "#34d399", outerColor: "#0ea5e9", dustColor: "#059669", bg: "#020a0a" },
+        golden: { coreColor: "#fffbeb", midColor: "#fbbf24", outerColor: "#c084fc", dustColor: "#92400e", bg: "#060409" },
+        void: { coreColor: "#f5d0fe", midColor: "#a855f7", outerColor: "#22d3ee", dustColor: "#581c87", bg: "#05020d" },
+      };
+
+      const DEFAULT_STATE = {
+        activePreset: "neo",
+        coreColor: "#fff0a6",
+        midColor: "#ff3cb4",
+        outerColor: "#3898ff",
+        dustColor: "#6b38ff",
+        bg: "#03030b",
+        arms: 4,
+        twist: 5.5,
+        squash: 0.55,
+        tiltAngle: 0.45,
+        bloomIntensity: 1.0,
+        speed: 1.0,
+        glowEnabled: true,
+        editorOpen: false,
+      };
+
+      const state = { ...DEFAULT_STATE };
+
+      function hexToRgb(hex) {
+        const clean = String(hex || "#ff3cb4").replace("#", "").trim();
+        const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean.padEnd(6, "0").slice(0, 6);
+        const n = parseInt(full, 16);
+        if (Number.isNaN(n)) return { r: 255, g: 60, b: 180 };
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      }
+
+      function mixRgb(a, b, t) {
+        return { r: Math.round(lerp(a.r, b.r, t)), g: Math.round(lerp(a.g, b.g, t)), b: Math.round(lerp(a.b, b.b, t)) };
+      }
+
+      function rgbaStr(c, a = 1) {
+        return `rgba(${c.r}, ${c.g}, ${c.b}, ${clamp(a, 0, 1).toFixed(3)})`;
+      }
+
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0; a = (a + 0x6d2b79f5) | 0;
+          let r = Math.imul(a ^ (a >>> 15), 1 | a);
+          r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function gauss(rng) {
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(Math.PI * 2 * v);
+      }
+
+      const view = { w: 0, h: 0, dpr: 1, cx: 0, cy: 0, scale: 1 };
+      function resize() {
+        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        view.w = window.innerWidth;
+        view.h = window.innerHeight;
+        canvas.width = Math.max(2, Math.floor(view.w * view.dpr));
+        canvas.height = Math.max(2, Math.floor(view.h * view.dpr));
+        view.cx = view.w * 0.5;
+        view.cy = view.h * 0.5;
+        view.scale = Math.min(view.w / 620, view.h / 450) * 1.04;
+
+        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.25));
+        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.25));
+        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.125));
+        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.125));
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      // Datos procedurales de la galaxia (regenerables al cambiar brazos o torsión)
+      let bgStars = [];
+      let dustPts = [];
+      let armPts = [];
+      let corePts = [];
+      let sparkles = [];
+      const bursts = [];
+
+      function buildGalaxy() {
+        const rng = createRng(7);
+        bgStars = Array.from({ length: 260 }, () => ({
+          u: rng(),
+          v: rng(),
+          r: 0.65 + rng() * 1.55,
+          phase: rng() * Math.PI * 2,
+          speed: 1.1 + rng() * 1.8,
+        }));
+
+        dustPts = Array.from({ length: 760 }, () => {
+          const r = Math.abs(gauss(rng)) * 124;
+          const a = rng() * Math.PI * 2;
+          return {
+            x: r * Math.cos(a),
+            y: r * Math.sin(a),
+            r: 1.2 + rng() * 2.2,
+            alpha: 0.28 + rng() * 0.45,
+          };
+        });
+
+        armPts = [];
+        const perArm = 820;
+        const nArms = state.arms;
+        for (let i = 0; i < perArm; i++) {
+          const d = i / perArm;
+          const r = 10 + d * 282;
+          const spread = 4 + d * 28;
+          for (let k = 0; k < nArms; k++) {
+            const a = (k * Math.PI * 2) / nArms + d * state.twist;
+            armPts.push({
+              x: r * Math.cos(a) + gauss(rng) * spread,
+              y: r * Math.sin(a) + gauss(rng) * spread,
+              d,
+              r: 1.0 + rng() * 2.1,
+              v: 0.55 + rng() * 0.45,
+            });
+          }
+        }
+
+        corePts = Array.from({ length: 300 }, () => {
+          const r = Math.abs(gauss(rng)) * 27;
+          const a = rng() * Math.PI * 2;
+          return {
+            x: r * Math.cos(a),
+            y: r * Math.sin(a),
+            r: 1.2 + rng() * 2.4,
+            w: clamp(1 - r / 64, 0.25, 1),
+          };
+        });
+
+        sparkles = Array.from({ length: 50 }, () => {
+          const r = Math.abs(gauss(rng)) * 146;
+          const a = rng() * Math.PI * 2;
+          return {
+            x: r * Math.cos(a),
+            y: r * Math.sin(a),
+            r: 2.0 + rng() * 2.6,
+            phase: rng() * Math.PI * 2,
+          };
+        });
+      }
+
+      buildGalaxy();
+
+      let elapsed = 0;
+      let paused = false;
+      let lastTs = performance.now();
+      let rotOffset = 0;
+      let dragging = false;
+      let dragMoved = false;
+      let lastPtrX = 0;
+      let lastPtrY = 0;
+
+      const ui = window.LoveSceneUI.mount({
+        hint: "Arrastra · Click supernova",
+        buttons: [
+          { id: "btn-glow", label: "Glow: ON", title: "Activar o desactivar bloom (G)", onClick: toggleGlow },
+          { id: "btn-pause", label: "Pausar", title: "Pausar o reanudar (Espacio)", onClick: togglePause },
+          { id: "btn-replay", label: "↻ Reiniciar", title: "Ver nacimiento de la galaxia (R)", onClick: restart },
+        ],
+      });
+
+      function toggleGlow() {
+        state.glowEnabled = !state.glowEnabled;
+        ui["btn-glow"].textContent = state.glowEnabled ? "Glow: ON" : "Glow: OFF";
+      }
+      function togglePause() {
+        paused = !paused;
+        ui["btn-pause"].textContent = paused ? "Reanudar" : "Pausar";
+      }
+      function restart() {
+        elapsed = 0;
+        rotOffset = 0;
+        paused = false;
+        bursts.length = 0;
+        ui["btn-pause"].textContent = "Pausar";
+      }
+
+      function placePt(x, y, cs, sn, ct, st) {
+        const rx = x * cs - y * sn;
+        const ry = (x * sn + y * cs) * state.squash;
+        const px = rx * ct - ry * st;
+        const py = rx * st + ry * ct;
+        return [view.cx + px * view.scale, view.cy + py * view.scale];
+      }
+
+      function drawFrame(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        if (!paused) elapsed += dt * state.speed;
+
+        const cCore = hexToRgb(state.coreColor);
+        const cMid = hexToRgb(state.midColor);
+        const cOuter = hexToRgb(state.outerColor);
+        const cDust = hexToRgb(state.dustColor);
+
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.fillStyle = state.bg;
+        ctx.fillRect(0, 0, view.w, view.h);
+
+        // Nebulosa ambiental sutil que abraza toda la pantalla
+        const nebR = Math.max(view.w, view.h) * 0.62;
+        const neb = ctx.createRadialGradient(view.cx, view.cy, 4, view.cx, view.cy, nebR);
+        neb.addColorStop(0, rgbaStr(cDust, 0.14));
+        neb.addColorStop(0.45, rgbaStr(cOuter, 0.05));
+        neb.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = neb;
+        ctx.fillRect(0, 0, view.w, view.h);
+
+        const spin = elapsed * 0.16 + rotOffset;
+        const cs = Math.cos(spin), sn = Math.sin(spin);
+        const ct = Math.cos(state.tiltAngle), st = Math.sin(state.tiltAngle);
+
+        // 1) Estrellas de fondo distribuidas en 100% del viewport
+        const bgP = smoothstep(0.0, 1.0, elapsed);
+        if (bgP > 0.01) {
+          const rScale = Math.max(0.72, Math.min(1.15, Math.min(view.w, view.h) / 760));
+          for (let i = 0; i < bgStars.length; i++) {
+            const s = bgStars[i];
+            const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * s.speed + s.phase));
+            ctx.fillStyle = `rgba(240, 245, 255, ${(tw * bgP * 0.85).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(s.u * view.w, s.v * view.h, s.r * rScale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        // 2) Polvo cósmico exterior
+        const dustP = easeOutCubic(clamp((elapsed - 0.6) / 1.5, 0, 1));
+        if (dustP > 0.01) {
+          const csD = Math.cos(spin * 0.75), snD = Math.sin(spin * 0.75);
+          const nDust = Math.floor(dustPts.length * dustP);
+          for (let i = 0; i < nDust; i++) {
+            const d = dustPts[i];
+            const [sx, sy] = placePt(d.x, d.y, csD, snD, ct, st);
+            ctx.fillStyle = rgbaStr(cDust, d.alpha * 0.6);
+            ctx.beginPath();
+            ctx.arc(sx, sy, d.r * view.scale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 3) Brazos espirales (nacen desde el núcleo hacia el exterior)
+        const armP = easeOutCubic(clamp((elapsed - 1.4) / 4.6, 0, 1));
+        if (armP > 0.005) {
+          for (let i = 0; i < armPts.length; i++) {
+            const p = armPts[i];
+            if (p.d > armP) break;
+            const [sx, sy] = placePt(p.x, p.y, cs, sn, ct, st);
+            const col = p.d < 0.45
+              ? mixRgb(cCore, cMid, p.d / 0.45)
+              : mixRgb(cMid, cOuter, (p.d - 0.45) / 0.55);
+            ctx.fillStyle = rgbaStr(col, p.v * 0.82);
+            ctx.beginPath();
+            ctx.arc(sx, sy, p.r * view.scale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 4) Núcleo galáctico + sol central incandescente + destellos blancos
+        const coreP = easeOutCubic(clamp((elapsed - 4.6) / 1.8, 0, 1));
+        if (coreP > 0.01) {
+          const csC = Math.cos(spin * 1.15), snC = Math.sin(spin * 1.15);
+          const nCore = Math.floor(corePts.length * coreP);
+          for (let i = 0; i < nCore; i++) {
+            const c = corePts[i];
+            const [sx, sy] = placePt(c.x, c.y, csC, snC, ct, st);
+            ctx.fillStyle = rgbaStr(cCore, c.w * 0.85);
+            ctx.beginPath();
+            ctx.arc(sx, sy, c.r * view.scale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          const haloR = 72 * view.scale * coreP;
+          const halo = ctx.createRadialGradient(view.cx, view.cy, 2, view.cx, view.cy, haloR);
+          halo.addColorStop(0, `rgba(255, 250, 224, ${(0.95 * coreP).toFixed(3)})`);
+          halo.addColorStop(0.24, rgbaStr(cCore, 0.78 * coreP));
+          halo.addColorStop(0.55, rgbaStr(cMid, 0.34 * coreP));
+          halo.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(view.cx, view.cy, haloR, 0, Math.PI * 2);
+          ctx.fill();
+
+          const spP = smoothstep(5.4, 6.8, elapsed);
+          if (spP > 0.01) {
+            for (let i = 0; i < sparkles.length; i++) {
+              const sp = sparkles[i];
+              const [sx, sy] = placePt(sp.x, sp.y, cs, sn, ct, st);
+              const tw = (0.45 + 0.55 * Math.sin(elapsed * 3.2 + sp.phase)) * spP;
+              ctx.fillStyle = `rgba(255, 252, 255, ${(tw * 0.92).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(sx, sy, sp.r * view.scale, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // 5) Estallidos supernova por click
+        for (let i = bursts.length - 1; i >= 0; i--) {
+          const b = bursts[i];
+          if (!paused) {
+            b.age += dt;
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+            b.vx *= 0.98;
+            b.vy *= 0.98;
+          }
+          if (b.age >= b.life) { bursts.splice(i, 1); continue; }
+          const a = 1 - b.age / b.life;
+          ctx.fillStyle = rgbaStr(b.gold ? cCore : cMid, a * 0.9);
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r * (0.5 + a), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Bloom óptico multi-escala (1/4-res + 1/8-res)
+        if (state.glowEnabled && state.bloomIntensity > 0.01) {
+          const str = clamp(0.65 * state.bloomIntensity, 0, 1);
+          bloomMidCtx.clearRect(0, 0, bloomMid.width, bloomMid.height);
+          if (SUPPORTS_FILTER) bloomMidCtx.filter = `blur(${Math.max(2, Math.round(bloomMid.width * 0.014))}px) brightness(1.22)`;
+          bloomMidCtx.drawImage(canvas, 0, 0, bloomMid.width, bloomMid.height);
+          bloomMidCtx.filter = "none";
+
+          bloomWideCtx.clearRect(0, 0, bloomWide.width, bloomWide.height);
+          if (SUPPORTS_FILTER) bloomWideCtx.filter = `blur(${Math.max(4, Math.round(bloomWide.width * 0.04))}px) brightness(1.32)`;
+          bloomWideCtx.drawImage(canvas, 0, 0, bloomWide.width, bloomWide.height);
+          bloomWideCtx.filter = "none";
+
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalCompositeOperation = "screen";
+          ctx.globalAlpha = clamp(str * 0.68, 0, 0.95);
+          ctx.drawImage(bloomMid, 0, 0, canvas.width, canvas.height);
+          ctx.globalAlpha = clamp(str * 0.80, 0, 0.95);
+          ctx.drawImage(bloomWide, 0, 0, canvas.width, canvas.height);
+          ctx.restore();
+        }
+
+        requestAnimationFrame(drawFrame);
+      }
+
+      // Interacción canvas
+      canvas.addEventListener("pointerdown", (e) => {
+        dragging = true; dragMoved = false; lastPtrX = e.clientX; lastPtrY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastPtrX, dy = e.clientY - lastPtrY;
+        if (Math.hypot(dx, dy) > 3) dragMoved = true;
+        lastPtrX = e.clientX; lastPtrY = e.clientY;
+        rotOffset += dx * 0.008;
+        state.squash = clamp(state.squash + dy * 0.003, 0.28, 0.95);
+        syncEditorUI();
+      });
+      canvas.addEventListener("pointerup", (e) => {
+        const wasClick = dragging && !dragMoved;
+        dragging = false;
+        if (wasClick) {
+          for (let i = 0; i < 24; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 35 + Math.random() * 140;
+            bursts.push({
+              x: e.clientX, y: e.clientY, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+              r: 1.6 + Math.random() * 2.8, age: 0, life: 0.9 + Math.random() * 1.0, gold: Math.random() > 0.45,
+            });
+          }
+        }
+      });
+      canvas.addEventListener("pointercancel", () => { dragging = false; });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && state.editorOpen) { e.preventDefault(); state.editorOpen = false; syncEditorUI(); return; }
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        if (e.code === "Space") { e.preventDefault(); togglePause(); }
+        else if (e.key === "r" || e.key === "R") restart();
+        else if (e.key === "g" || e.key === "G") toggleGlow();
+      }, true);
+
+      // Panel Editor
+      const editTrigger = document.getElementById("editTrigger");
+      const editTriggerLabel = document.getElementById("editTriggerLabel");
+      const drawerBackdrop = document.getElementById("drawerBackdrop");
+      const editorDrawer = document.getElementById("editorDrawer");
+
+      const coreColorInput = document.getElementById("coreColorInput");
+      const coreColorVal = document.getElementById("coreColorVal");
+      const midColorInput = document.getElementById("midColorInput");
+      const midColorVal = document.getElementById("midColorVal");
+      const outerColorInput = document.getElementById("outerColorInput");
+      const outerColorVal = document.getElementById("outerColorVal");
+      const armsInput = document.getElementById("armsInput");
+      const armsVal = document.getElementById("armsVal");
+      const twistInput = document.getElementById("twistInput");
+      const twistVal = document.getElementById("twistVal");
+      const tiltInput = document.getElementById("tiltInput");
+      const tiltVal = document.getElementById("tiltVal");
+      const bloomInput = document.getElementById("bloomInput");
+      const bloomVal = document.getElementById("bloomVal");
+      const speedInput = document.getElementById("speedInput");
+      const speedVal = document.getElementById("speedVal");
+
+      function syncEditorUI() {
+        const rgb = hexToRgb(state.midColor);
+        const mid = mixRgb(rgb, { r: 255, g: 255, b: 255 }, 0.45);
+        const root = document.documentElement.style;
+        root.setProperty("--accent", state.midColor);
+        root.setProperty("--accent-r", String(rgb.r));
+        root.setProperty("--accent-g", String(rgb.g));
+        root.setProperty("--accent-b", String(rgb.b));
+        root.setProperty("--accent-mid", `rgb(${mid.r}, ${mid.g}, ${mid.b})`);
+
+        editorDrawer.classList.toggle("open", state.editorOpen);
+        drawerBackdrop.classList.toggle("open", state.editorOpen);
+        editTrigger.classList.toggle("active", state.editorOpen);
+        editTrigger.setAttribute("aria-expanded", String(state.editorOpen));
+        editTriggerLabel.textContent = state.editorOpen ? "Cerrar" : "Editar";
+
+        coreColorInput.value = state.coreColor; coreColorVal.textContent = state.coreColor.toLowerCase();
+        midColorInput.value = state.midColor; midColorVal.textContent = state.midColor.toLowerCase();
+        outerColorInput.value = state.outerColor; outerColorVal.textContent = state.outerColor.toLowerCase();
+        armsInput.value = state.arms; armsVal.textContent = String(state.arms);
+        twistInput.value = state.twist; twistVal.textContent = state.twist.toFixed(1);
+        tiltInput.value = state.squash; tiltVal.textContent = `${Math.round(state.squash * 100)}%`;
+        bloomInput.value = state.bloomIntensity; bloomVal.textContent = `${Math.round(state.bloomIntensity * 100)}%`;
+        speedInput.value = state.speed; speedVal.textContent = `${state.speed.toFixed(2)}×`;
+
+        document.querySelectorAll("#presetGrid .preset-btn").forEach((b) => b.classList.toggle("active", b.dataset.preset === state.activePreset));
+        document.querySelectorAll("#coreSwatches .swatch").forEach((s) => s.classList.toggle("active", (s.dataset.core || "").toLowerCase() === state.coreColor.toLowerCase()));
+        document.querySelectorAll("#midSwatches .swatch").forEach((s) => s.classList.toggle("active", (s.dataset.mid || "").toLowerCase() === state.midColor.toLowerCase()));
+        document.querySelectorAll("#outerSwatches .swatch").forEach((s) => s.classList.toggle("active", (s.dataset.outer || "").toLowerCase() === state.outerColor.toLowerCase()));
+      }
+
+      editTrigger.addEventListener("pointerdown", (e) => e.stopPropagation());
+      editTrigger.addEventListener("click", (e) => { e.stopPropagation(); state.editorOpen = !state.editorOpen; syncEditorUI(); });
+      drawerBackdrop.addEventListener("click", () => { state.editorOpen = false; syncEditorUI(); });
+      editorDrawer.addEventListener("pointerdown", (e) => e.stopPropagation());
+
+      document.querySelectorAll("#presetGrid .preset-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          const p = PRESETS[b.dataset.preset];
+          if (!p) return;
+          state.activePreset = b.dataset.preset;
+          Object.assign(state, p);
+          syncEditorUI();
+        });
+      });
+
+      coreColorInput.addEventListener("input", (e) => { state.coreColor = e.target.value; state.activePreset = ""; syncEditorUI(); });
+      document.querySelectorAll("#coreSwatches .swatch").forEach((s) => s.addEventListener("click", () => { state.coreColor = s.dataset.core; state.activePreset = ""; syncEditorUI(); }));
+
+      midColorInput.addEventListener("input", (e) => { state.midColor = e.target.value; state.activePreset = ""; syncEditorUI(); });
+      document.querySelectorAll("#midSwatches .swatch").forEach((s) => s.addEventListener("click", () => { state.midColor = s.dataset.mid; state.activePreset = ""; syncEditorUI(); }));
+
+      outerColorInput.addEventListener("input", (e) => { state.outerColor = e.target.value; state.dustColor = e.target.value; state.activePreset = ""; syncEditorUI(); });
+      document.querySelectorAll("#outerSwatches .swatch").forEach((s) => s.addEventListener("click", () => { state.outerColor = s.dataset.outer; state.dustColor = s.dataset.outer; state.activePreset = ""; syncEditorUI(); }));
+
+      armsInput.addEventListener("input", (e) => { state.arms = parseInt(e.target.value, 10); buildGalaxy(); syncEditorUI(); });
+      twistInput.addEventListener("input", (e) => { state.twist = parseFloat(e.target.value); buildGalaxy(); syncEditorUI(); });
+      tiltInput.addEventListener("input", (e) => { state.squash = parseFloat(e.target.value); syncEditorUI(); });
+      bloomInput.addEventListener("input", (e) => { state.bloomIntensity = parseFloat(e.target.value); syncEditorUI(); });
+      speedInput.addEventListener("input", (e) => { state.speed = parseFloat(e.target.value); syncEditorUI(); });
+
+      document.getElementById("btnReplayDrawer").addEventListener("click", restart);
+      document.getElementById("btnResetDrawer").addEventListener("click", () => {
+        const keepOpen = state.editorOpen;
+        Object.assign(state, DEFAULT_STATE, { editorOpen: keepOpen });
+        ui["btn-glow"].textContent = "Glow: ON";
+        buildGalaxy();
+        syncEditorUI();
+        restart();
+      });
+
+      syncEditorUI();
+      requestAnimationFrame(drawFrame);
+    })();
+  </script>
+</body>
+</html>

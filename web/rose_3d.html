@@ -403,7 +403,7 @@
 
         const dur = SPEED.assembleDuration;
         const assembled = t >= dur * 1.45;
-        const f = CAMERA.focal * (rh / 960.0);
+        const f = CAMERA.focal * Math.min(rh / 960.0, rw / 520.0);
         const halfW = rw * 0.5;
         const midY = rh * 0.52;
         const camDist = CAMERA.distance;

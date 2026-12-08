@@ -75,8 +75,8 @@
         showGlow: true,         // Brillo subacuático (tecla G)
         glowStrength: 0.50,
         speed: 1.0,
-        particleCount: 95,
-        currentLines: 14,
+        particleCount: 140,
+        currentLines: 18,
         interactiveRipples: true,
       };
 
@@ -163,19 +163,19 @@
         cellScaleNoise[i] = (rng() - 0.5) * 0.10;
       }
 
-      // Corrientes horizontales tenues del agua
+      // Corrientes horizontales tenues del agua a lo ancho y alto de toda la pantalla
       const currents = Array.from({ length: CONFIG.currentLines }, (_, i) => ({
-        y0: 70 + (i / CONFIG.currentLines) * (LOGICAL - 140) + (rng() - 0.5) * 40,
+        yNorm: 0.04 + (i / CONFIG.currentLines) * 0.92 + (rng() - 0.5) * 0.035,
         seed: rng() * TAU,
-        amp: 7 + rng() * 11,
-        freq: 0.008 + rng() * 0.008,
+        amp: 6 + rng() * 11,
+        freq: 0.0055 + rng() * 0.0065,
         speed: 0.6 + rng() * 0.9,
       }));
 
-      // Partículas brillantes flotando en el estanque
+      // Partículas brillantes flotando por 100% del estanque (coordenadas normalizadas 0..1)
       const particles = Array.from({ length: CONFIG.particleCount }, () => ({
-        x: rng() * LOGICAL,
-        y: rng() * LOGICAL,
+        u: rng(),
+        v: rng(),
         seed: rng() * TAU,
         depth: rng(),
         warm: rng() > 0.45,
@@ -254,8 +254,8 @@
         view.h = h;
         view.dpr = dpr;
 
-        // Área cuadrada centrada para mantener el círculo Yin-Yang exacto
-        const box = Math.min(w, h) * 0.94;
+        // Área cuadrada centrada para mantener el círculo Yin-Yang exacto sin deformación
+        const box = Math.min(w, h) * 0.98;
         view.boxSize = box;
         view.offX = (w - box) * 0.5;
         view.offY = (h - box) * 0.5;
@@ -608,20 +608,19 @@
       }
 
       function drawWaterCurrents(g, t) {
-        const sc = view.boxSize / LOGICAL;
         g.save();
-        g.translate(view.offX, view.offY);
-        g.scale(sc, sc);
-        g.lineWidth = 1.1;
+        g.lineWidth = 1.05;
+        const step = Math.max(24, Math.round(view.w / 48));
 
         for (const cur of currents) {
           const shimmer = 0.5 + 0.5 * Math.sin(t * cur.speed + cur.seed);
-          const col = mixColor([12, 18, 22], [40, 54, 64], shimmer * 0.68);
+          const col = mixColor([12, 18, 22], [44, 60, 72], shimmer * 0.70);
           g.strokeStyle = `rgba(${col[0]}, ${col[1]}, ${col[2]}, 0.34)`;
+          const baseY = cur.yNorm * view.h;
           g.beginPath();
-          for (let x = -120; x <= LOGICAL + 120; x += 28) {
-            const y = cur.y0 + Math.sin(x * cur.freq + cur.seed + t * 0.75) * cur.amp;
-            if (x === -120) g.moveTo(x, y);
+          for (let x = -step; x <= view.w + step; x += step) {
+            const y = baseY + Math.sin(x * cur.freq + cur.seed + t * 0.75) * cur.amp;
+            if (x === -step) g.moveTo(x, y);
             else g.lineTo(x, y);
           }
           g.stroke();
@@ -656,17 +655,15 @@
       }
 
       function drawPondParticles(g, t) {
-        const sc = view.boxSize / LOGICAL;
         g.save();
-        g.translate(view.offX, view.offY);
-        g.scale(sc, sc);
-        g.font = `700 10px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+        const ptScale = Math.max(0.75, Math.min(1.15, Math.min(view.w, view.h) / 860));
+        g.font = `700 ${Math.round(10 * ptScale)}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
         g.textAlign = "center";
         g.textBaseline = "middle";
 
         for (const pt of particles) {
-          const px = pt.x + Math.sin(t * 0.55 + pt.seed) * 14;
-          const py = pt.y + Math.cos(t * 0.48 + pt.seed) * 16;
+          const px = pt.u * view.w + Math.sin(t * 0.55 + pt.seed) * 16;
+          const py = pt.v * view.h + Math.cos(t * 0.48 + pt.seed) * 18;
           const twinkle = 0.5 + 0.5 * Math.sin(t * 1.9 + pt.seed);
           const alpha = (0.14 + 0.52 * pt.depth) * (0.25 + 0.75 * twinkle);
           const base = pt.warm ? [196, 140, 74] : [136, 160, 178];
@@ -675,7 +672,7 @@
             g.fillText("+", px, py);
           } else {
             g.beginPath();
-            g.arc(px, py, 0.8 + pt.depth * 1.2, 0, TAU);
+            g.arc(px, py, (0.85 + pt.depth * 1.25) * ptScale, 0, TAU);
             g.fill();
           }
         }

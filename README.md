@@ -6,7 +6,7 @@ Colección unificada de animaciones procedurales, arte ASCII luminoso, partícul
 
 ## Vista rápida de la galería web
 
-Abre `index.html` desde un servidor local (o activa **GitHub Pages** desde la rama `main`, carpeta `/`) para navegar las **15 escenas interactivas** sin pasos de compilación:
+Abre `index.html` desde un servidor local (o activa **GitHub Pages** desde la rama `main`, carpeta `/`) para navegar las **17 escenas interactivas** sin pasos de compilación:
 
 ```bash
 python3 -m http.server 8000
@@ -19,9 +19,11 @@ python3 -m http.server 8000
 
 | Escena | Web (`web/`) | Escritorio (`python/`) | Controles principales |
 | --- | --- | --- | --- |
-| **Lirio de Araña — Higanbana** | `web/lirio_arana.html` | — | Florecimiento desde tallo + bloom + partículas · `Editar` color de pétalos · `Click` luces · `G` glow · `R` repetir |
+| **Lirio de Araña — Higanbana 3D** | `web/lirio_arana.html` | `python/lirio_arana.py` | Ramo de 3 flores 3D en un solo tallo (12 pétalos-cinta + 10 estambres c/u) + bloom · `Arrastrar` 3D · `Editar` / `1-6` paletas · `N` 3/1 flores · `G` glow · `R` repetir |
+| **Loto Procedural — 137.5°** | `web/loto.html` | `python/loto.py` | 34 pétalos 3D en ángulo áureo (`01 seed.place()` → `02 petals.open()` → `03 light.bloom()`) · `Arrastrar` 3D · `Editar` / `1-6` paletas · `W` wireframe · `H` HUD · `G` glow |
+| **Neo Galaxia — Espiral Cósmica** | `web/neo_galaxia.html` | `python/neo_galaxia.py` | Galaxia espiral neón inclinada (4 brazos, núcleo dorado, polvo cósmico) · `Arrastrar` · `Click` supernova · `Editar` / `1-6` paletas · `B` brazos · `G` glow |
 | **Bloom — Rosa 3D** | `web/rose_3d.html` | `python/rose_3d.py` | Arrastrar para rotar · `Espacio` pausa · `R` reiniciar · `G` glow · `--save rosa.mp4` |
-| **Cyber Page** | `web/cyber_page.html` | *(React/Vite en `apps/cyber-page/`)* | Panel `Cyber Rain` · Editar carta · `Enviar` copia URL `?data=...` |
+| **Cyber Page** | `web/cyber_page.html` | `python/cyber_page.py` *(+ React/Vite en `apps/cyber-page/`)* | Matrix Rain + tarjeta editable · `1-6` temas · `C` alfabeto · `E` editar · `G` glow · `Espacio` pausa |
 | **Sunflower — Bloom** | `web/sunflower.html` | `python/sunflower.py` + `python/bloom.py` | `Click` / `R` reiniciar · `Espacio` pausa · `Esc` salir |
 | **Corazón de Mariposas** | `web/corazon_mariposas.html` | `python/corazon_mariposas.py` | `Click` destellos · `Z` / rueda zoom 2× · `G` glow · `R` repetir |
 | **Love Heart (64 idiomas)** | `web/corazon.html` | `python/corazon.py` | `Click` chispas · `Espacio` pausa · `R` repetir |
@@ -30,10 +32,10 @@ python3 -m http.server 8000
 | **Gatito Navideño** | `web/gatito.html` | `python/gatito.py` | Mover mouse (ojos/cabeza) · `Click` corazones · `R` repetir |
 | **Vela — Incendio ASCII** | `web/vela.html` | `python/vela.py` | Mover mouse (brisa) · `Click` brasas · `R` reiniciar |
 | **Kokoro — Para ti** | `web/kokoro.html` | `python/kokoro.py` | Animación paramétrica continua (`Canvas 2D` / `Matplotlib`) |
-| **Corazón 3D** | `web/corazon_3d.html` | — | Corazón diamante 3D facetado + partículas · Arrastrar · `Espacio` pausa · `R` centrar |
-| **Flor Animada** | `web/Flor.html` | — | Crecimiento botánico paso a paso · `Click` polen · `Espacio` pausa · `R` plantar |
-| **Para Ti** | `web/Para_Ti.html` | — | Escena romántica interactiva |
-| **Animación de Amor** | `web/aleatorio.html` | — | Composición generativa aleatoria |
+| **Corazón 3D** | `web/corazon_3d.html` | `python/corazon_3d.py` | Corazón diamante 3D facetado + partículas · Arrastrar · `Espacio` pausa · `R` centrar |
+| **Flor Animada** | `web/Flor.html` | `python/flor.py` | Crecimiento botánico paso a paso · `Click` polen · `Espacio` pausa · `R` plantar |
+| **Para Ti** | `web/Para_Ti.html` | `python/para_ti.py` | Botón central `PULSAR` · `Click` / `Enter` burbujas de amor + corazones · `R` reiniciar |
+| **Animación de Amor** | `web/aleatorio.html` | `python/aleatorio.py` | Nubes, corazones flotantes y burbujas aleatorias · `Click` nueva burbuja · `Espacio` pausa · `R` reiniciar |
 
 ---
 
@@ -41,10 +43,10 @@ python3 -m http.server 8000
 
 ```text
 Love/
-├── index.html          # Galería web principal (15 escenas con filtros, cero dependencias)
-├── love_offline.html   # Bundle portátil de un solo archivo con las 15 escenas 100% offline
-├── python/             # Escenas de escritorio PyQt6 / OpenCV / Matplotlib + love_core.py + bloom.py
-├── web/                # 15 escenas web + dashboard/exportador multi-formato en web/shared/
+├── index.html          # Galería web principal (17 escenas con filtros, cero dependencias)
+├── love_offline.html   # Bundle portátil de un solo archivo con las 17 escenas 100% offline
+├── python/             # 17 escenas de escritorio PyQt6 / OpenCV / Matplotlib + love_core.py + bloom.py
+├── web/                # 17 escenas web + dashboard/exportador multi-formato en web/shared/
 ├── apps/
 │   └── cyber-page/     # Código fuente React 19 + TypeScript + Vite 7 + Tailwind + Radix UI
 ├── scripts/aief.py     # Validador AIEF L3 nativo en Python (cero dependencias)

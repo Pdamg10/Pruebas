@@ -129,8 +129,8 @@
 
         // Ambiente e interactividad
         speed: 1.0,           // Velocidad general (1.0 = normal)
-        stars: 100,
-        motes: 36,
+        stars: 145,
+        motes: 54,
         interactiveSparkles: true,
         interactiveSway: true,
       };
@@ -246,24 +246,25 @@
       const petalDefaultLen = Math.max(135, maxSeedR * 1.16);
       const petalDefaultW = Math.max(36, petalDefaultLen * 0.28);
 
-      // Estrellas
+      // Estrellas distribuidas a pantalla completa (coordenadas normalizadas 0..1)
       const stars = Array.from({ length: CONFIG.stars }, () => ({
-        x: rngRange(rng, 20, LOGICAL_W - 20),
-        y: rngRange(rng, 20, LOGICAL_H - 120),
-        r: rngRange(rng, 0.8, 2.2),
+        u: rng(),
+        v: rng() * 0.92,
+        r: rngRange(rng, 0.75, 2.1),
         phase: rngRange(rng, 0, Math.PI * 2),
         speed: rngRange(rng, 0.6, 1.8),
-        alpha: rngRange(rng, 0.28, 0.88),
+        alpha: rngRange(rng, 0.26, 0.88),
       }));
 
-      // Partículas de polen luminoso
+      // Partículas de polen luminoso distribuidas por todo el viewport
       const motes = Array.from({ length: CONFIG.motes }, () => ({
-        ox: rngRange(rng, -290, 290),
-        oy: rngRange(rng, -260, 280),
-        r: rngRange(rng, 1.8, 4.4),
-        speed: rngRange(rng, 14, 36),
+        u: rng(),
+        v: rng(),
+        r: rngRange(rng, 1.8, 4.2),
+        speed: rngRange(rng, 0.018, 0.048),
+        drift: rngRange(rng, 14, 34),
         phase: rngRange(rng, 0, Math.PI * 2),
-        alphaMul: rngRange(rng, 0.4, 1.1),
+        alphaMul: rngRange(rng, 0.42, 1.05),
       }));
 
       // Variación orgánica sutil por pétalo
@@ -350,7 +351,7 @@
         view.w = w;
         view.h = h;
         view.dpr = dpr;
-        view.scale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+        view.scale = Math.min(w / 920, h / 1040);
         view.offX = (w - LOGICAL_W * view.scale) * 0.5;
         view.offY = (h - LOGICAL_H * view.scale) * 0.5;
 
@@ -382,10 +383,12 @@
 
       function getStemPoints(t) {
         const { dx } = getSway(t);
+        const bottomLogicalY = Math.max(stemBase[1], (view.h - view.offY) / Math.max(0.15, view.scale) + 10);
+        const extraY = bottomLogicalY - stemBase[1];
         return [
-          stemBase,
-          [stemC1[0] + dx * 0.25, stemC1[1]],
-          [stemC2[0] + dx * 0.65, stemC2[1]],
+          [stemBase[0], bottomLogicalY],
+          [stemC1[0] + dx * 0.25, stemC1[1] + extraY * 0.45],
+          [stemC2[0] + dx * 0.65, stemC2[1] + extraY * 0.12],
           [headCenter[0] + dx, headCenter[1]],
         ];
       }
@@ -408,11 +411,12 @@
       }
 
       function drawStars(g, t) {
+        const rScale = Math.max(0.75, Math.min(1.15, Math.min(view.w, view.h) / 900));
         for (const s of stars) {
           const twinkle = 0.55 + 0.45 * Math.sin(t * s.speed + s.phase);
           g.fillStyle = `rgba(215, 228, 255, ${(s.alpha * twinkle).toFixed(3)})`;
           g.beginPath();
-          g.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          g.arc(s.u * view.w, s.v * view.h, s.r * rScale, 0, Math.PI * 2);
           g.fill();
         }
       }
@@ -771,21 +775,21 @@
         g.restore();
       }
 
-      function drawPollenMotes(g, head, t) {
+      function drawPollenMotes(g, t) {
         const vis = easeOutCubic((t - 3.0) / 2.5);
         if (vis <= 0.01) return;
 
+        const rScale = Math.max(0.72, Math.min(1.15, view.scale * 1.15));
         for (const m of motes) {
-          const yCycle = (((m.oy - t * m.speed + 280) % 560) + 560) % 560 - 280;
-          const xDrift = m.ox + Math.sin(t * 0.9 + m.phase) * 26;
-          const fadeEdge = 1 - Math.abs(yCycle) / 280;
+          const vNorm = (((m.v - t * m.speed) % 1) + 1) % 1;
+          const fadeEdge = Math.sin(vNorm * Math.PI);
           const twinkle = 0.55 + 0.45 * Math.sin(t * 2.2 + m.phase);
-          const alpha = vis * fadeEdge * twinkle * m.alphaMul * 0.92;
+          const alpha = vis * fadeEdge * twinkle * m.alphaMul * 0.90;
           if (alpha <= 0.02) continue;
 
-          const px = head[0] + xDrift;
-          const py = head[1] + yCycle;
-          const R = m.r * 3.0;
+          const px = m.u * view.w + Math.sin(t * 0.85 + m.phase) * m.drift;
+          const py = vNorm * view.h;
+          const R = m.r * 3.0 * rScale;
           const grad = g.createRadialGradient(px, py, 0, px, py, R);
           grad.addColorStop(0.0, `rgba(255, 246, 180, ${alpha.toFixed(3)})`);
           grad.addColorStop(0.4, `rgba(255, 198, 66, ${(alpha * 0.55).toFixed(3)})`);
@@ -933,6 +937,7 @@
 
         ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
         drawBackground(ctx);
+        drawStars(ctx, elapsed);
 
         ctx.save();
         ctx.translate(view.offX, view.offY);
@@ -942,7 +947,6 @@
         const head = stemPts[3];
         const { rad: swayRad } = getSway(elapsed);
 
-        drawStars(ctx, elapsed);
         drawAmbientHalo(ctx, head, elapsed);
         drawStem(ctx, stemPts, elapsed);
         drawLeaves(ctx, stemPts, elapsed);
@@ -950,10 +954,11 @@
         drawPetals(ctx, head, elapsed, swayRad);
         drawSeedDiskBase(ctx, head, elapsed);
         drawSeeds(ctx, head, elapsed, swayRad);
-        drawPollenMotes(ctx, head, elapsed);
         updateAndDrawSparkles(ctx, dt);
 
         ctx.restore();
+
+        drawPollenMotes(ctx, elapsed);
 
         applyOpticalBloom(elapsed);
 
