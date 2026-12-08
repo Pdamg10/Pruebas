@@ -591,7 +591,7 @@
       let currentZoom = 1.0;
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));
@@ -923,8 +923,17 @@
       // LOOP PRINCIPAL (60 FPS)
       // =====================================================================
       function frame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(frame);
+          return;
+        }
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
+        if (paused && tapSparks.length === 0 && Math.abs(targetZoom - currentZoom) < 0.002) {
+          requestAnimationFrame(frame);
+          return;
+        }
         if (!paused) elapsed += dt * CONFIG.speed;
 
         currentZoom += (targetZoom - currentZoom) * Math.min(1, dt * 6.5);

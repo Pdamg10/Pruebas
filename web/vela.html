@@ -519,7 +519,7 @@
       const view = { w: 960, h: 720, dpr: 1, cellW: 9, cellH: 12, offX: 0, offY: 0, fontSize: 12 };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));
@@ -621,11 +621,27 @@
       });
 
       // =====================================================================
-      // LOOP PRINCIPAL ASCII (60 FPS)
+      // LOOP PRINCIPAL ASCII (~36 FPS optimizado + pausa en segundo plano)
       // =====================================================================
+      let lastRenderTs = 0;
       function frame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(frame);
+          return;
+        }
+        if (now - lastRenderTs < 26) {
+          requestAnimationFrame(frame);
+          return;
+        }
+        lastRenderTs = now;
+
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
+        if (paused && clickEmbers.length === 0) {
+          requestAnimationFrame(frame);
+          return;
+        }
         if (!paused) elapsed += dt * CONFIG.speed;
 
         pointer.smoothWind += (pointer.wind - pointer.smoothWind) * Math.min(1, dt * 5.0);
@@ -660,7 +676,8 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        // 1) Grilla ASCII coloreada
+        // 1) Grilla ASCII coloreada (con caché de color por cuantización para reducir fillStyle)
+        let lastColKey = -1;
         for (let r = 0; r < ROWS; r++) {
           const py = view.offY + (r + 0.5) * view.cellH;
           for (let c = 0; c < COLS; c++) {
@@ -674,11 +691,14 @@
 
             const jitter = (cellNoise[idx] - 0.5) * 0.08;
             const charIdx = Math.min(rampLen, Math.max(1, Math.round(clamp(lum + jitter) * rampLen)));
-            const R = Math.min(255, Math.round(clamp(rr) * 255));
-            const G = Math.min(255, Math.round(clamp(gg) * 255));
-            const B = Math.min(255, Math.round(clamp(bb) * 255));
-
-            ctx.fillStyle = `rgb(${R}, ${G}, ${B})`;
+            const R = Math.min(255, ((clamp(rr) * 31) | 0) << 3);
+            const G = Math.min(255, ((clamp(gg) * 31) | 0) << 3);
+            const B = Math.min(255, ((clamp(bb) * 31) | 0) << 3);
+            const colKey = (R << 16) | (G << 8) | B;
+            if (colKey !== lastColKey) {
+              lastColKey = colKey;
+              ctx.fillStyle = `rgb(${R},${G},${B})`;
+            }
             ctx.fillText(ramp[charIdx], view.offX + (c + 0.5) * view.cellW, py);
           }
         }

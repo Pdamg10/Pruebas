@@ -39,9 +39,8 @@
       display: inline-flex; align-items: center; gap: 7px;
       padding: 8px 15px; border-radius: 999px;
       font-family: inherit; font-size: 0.8rem; font-weight: 600; color: #eef8ff;
-      background: rgba(6, 18, 28, 0.74);
+      background: rgba(6, 18, 28, 0.86);
       border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.44);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
       cursor: pointer; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
       transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
     }
@@ -62,9 +61,8 @@
     .editor-drawer {
       position: fixed; top: 0; right: 0; bottom: 0; z-index: 10005;
       width: min(352px, 92vw); display: flex; flex-direction: column;
-      background: rgba(5, 13, 22, 0.94);
+      background: rgba(5, 13, 22, 0.96);
       border-left: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.34);
-      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
       box-shadow: -16px 0 46px rgba(0, 0, 0, 0.65);
       transform: translateX(104%);
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -349,16 +347,16 @@
 
       const view = { w: 0, h: 0, dpr: 1 };
       function resize() {
-        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         view.w = window.innerWidth;
         view.h = window.innerHeight;
         canvas.width = Math.max(2, Math.floor(view.w * view.dpr));
         canvas.height = Math.max(2, Math.floor(view.h * view.dpr));
 
-        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.25));
-        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.25));
-        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.125));
-        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.125));
+        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.22));
+        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.22));
+        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.11));
+        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.11));
       }
       window.addEventListener("resize", resize);
       resize();
@@ -374,6 +372,30 @@
         pick: rng(),
       }));
       const bursts = [];
+
+      // Sprites pre-renderizados de bokeh (evita 110 createRadialGradient() por frame)
+      const BOKEH_SPRITE_SZ = 48;
+      let bokehSpriteKey = "";
+      let bokehSprites = [];
+      function ensureBokehSprites(pRgb, cRgb, rRgb) {
+        const key = `${state.petalColor}|${state.coreColor}|${state.ringColor}`;
+        if (key === bokehSpriteKey) return;
+        bokehSpriteKey = key;
+        bokehSprites = [pRgb, cRgb, rRgb].map((col) => {
+          const c = document.createElement("canvas");
+          c.width = BOKEH_SPRITE_SZ;
+          c.height = BOKEH_SPRITE_SZ;
+          const g = c.getContext("2d");
+          const h = BOKEH_SPRITE_SZ * 0.5;
+          const grad = g.createRadialGradient(h, h, 0.5, h, h, h);
+          grad.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+          grad.addColorStop(0.35, rgbaStr(col, 0.75));
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = grad;
+          g.fillRect(0, 0, BOKEH_SPRITE_SZ, BOKEH_SPRITE_SZ);
+          return c;
+        });
+      }
 
       let elapsed = 0;
       let paused = false;
@@ -478,6 +500,11 @@
       }
 
       function drawFrame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(drawFrame);
+          return;
+        }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
         if (!paused) elapsed += dt * state.speed;
@@ -486,6 +513,7 @@
         const pDeep = mixRgb(pRgb, { r: 24, g: 4, b: 18 }, 0.45);
         const cRgb = hexToRgb(state.coreColor);
         const rRgb = hexToRgb(state.ringColor);
+        ensureBokehSprites(pRgb, cRgb, rRgb);
 
         ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
         const bg = ctx.createRadialGradient(view.w * 0.5, view.h * 0.48, 10, view.w * 0.5, view.h * 0.48, Math.max(view.w, view.h) * 0.72);
@@ -647,7 +675,7 @@
           }
         }
 
-        // 7) Partículas bokeh flotantes distribuidas en 100% del viewport
+        // 7) Partículas bokeh flotantes distribuidas en 100% del viewport (sprites sin GC)
         const bokehP = smoothstep(2.6, 5.4, elapsed);
         if (bokehP > 0.01) {
           ctx.save();
@@ -661,16 +689,10 @@
             const sy = vNorm * view.h;
             const tw = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * 2.2 + b.phase))) * bokehP * edgeFade;
             if (tw <= 0.02) continue;
-            const colB = b.pick < 0.45 ? pRgb : b.pick < 0.75 ? cRgb : rRgb;
+            const sp = bokehSprites[b.pick < 0.45 ? 0 : b.pick < 0.75 ? 1 : 2];
             const rad = b.r * 2.15 * rScale;
-            const g = ctx.createRadialGradient(sx, sy, 0.2, sx, sy, rad);
-            g.addColorStop(0, `rgba(255, 255, 255, ${(0.85 * tw).toFixed(3)})`);
-            g.addColorStop(0.35, rgbaStr(colB, 0.75 * tw));
-            g.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.globalAlpha = tw;
+            ctx.drawImage(sp, sx - rad, sy - rad, rad * 2, rad * 2);
           }
           ctx.restore();
         }

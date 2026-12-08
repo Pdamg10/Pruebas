@@ -429,7 +429,7 @@
       const view = { w: 960, h: 640, dpr: 1, cellW: 9, cellH: 12, offX: 0, offY: 0, fontSize: 12 };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));
@@ -515,8 +515,17 @@
       const rampLen = ramp.length - 1;
 
       function frame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(frame);
+          return;
+        }
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
+        if (paused && clickSparks.length === 0) {
+          requestAnimationFrame(frame);
+          return;
+        }
         if (!paused) elapsed += dt * CONFIG.speed;
 
         // 1) Dibujar la escena en el framebuffer 96×54

@@ -242,7 +242,7 @@
       };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));
@@ -797,11 +797,26 @@
       }
 
       // =====================================================================
-      // LOOP PRINCIPAL (60 FPS)
+      // LOOP PRINCIPAL (~40 FPS optimizado + pausa en segundo plano)
       // =====================================================================
+      let lastRenderTs = 0;
       function frame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(frame);
+          return;
+        }
+        if (now - lastRenderTs < 24) {
+          requestAnimationFrame(frame);
+          return;
+        }
+        lastRenderTs = now;
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
+        if (paused && ripples.length === 0 && feedPellets.length === 0) {
+          requestAnimationFrame(frame);
+          return;
+        }
         if (!paused) elapsed += dt * CONFIG.speed;
 
         // 1) Rasterizar ambos koi creciendo de bebés a adultos en el framebuffer 152×98
@@ -845,6 +860,7 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
+        let lastColKey = -1;
         for (let r = 0; r < ROWS; r++) {
           const py = view.offY + (r + 0.5) * view.cellH;
           for (let c = 0; c < COLS; c++) {
@@ -860,7 +876,12 @@
             if (lum < 0.035) continue;
 
             const charIdx = Math.min(RAMP_LEN, Math.max(1, Math.round(clamp(lum + cellScaleNoise[idx]) * RAMP_LEN)));
-            ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(alpha / 255).toFixed(2)})`;
+            const qr = cr & 248, qg = cg & 248, qb = cb & 248, qa = alpha & 240;
+            const colKey = (qr << 24) | (qg << 16) | (qb << 8) | qa;
+            if (colKey !== lastColKey) {
+              lastColKey = colKey;
+              ctx.fillStyle = `rgba(${qr},${qg},${qb},${(qa / 255).toFixed(2)})`;
+            }
             ctx.fillText(RAMP[charIdx], view.offX + (c + 0.5) * view.cellW, py);
           }
         }

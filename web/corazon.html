@@ -233,7 +233,7 @@
       const view = { w: 800, h: 800, dpr: 1, scale: 1, offX: 0, offY: 0 };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));
@@ -421,6 +421,32 @@
       const totalDuration = layout.totalDuration;
       const sparks = [];
 
+      // Cache offscreen del corazón completo (reemplaza ~120 shadowBlur + fillText/frame por 1 drawImage)
+      const heartCacheCanvas = document.createElement("canvas");
+      heartCacheCanvas.width = LOGICAL_W;
+      heartCacheCanvas.height = LOGICAL_H;
+      const heartCacheCtx = heartCacheCanvas.getContext("2d");
+      let heartBaked = false;
+
+      function bakeCompletedHeart() {
+        if (heartBaked) return;
+        heartCacheCtx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+        heartCacheCtx.textAlign = "center";
+        heartCacheCtx.textBaseline = "middle";
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          heartCacheCtx.font = `700 ${item.fontSize}px ${FONT_STACK}`;
+          if (CONFIG.glowStrength > 0) {
+            heartCacheCtx.shadowColor = item.color;
+            heartCacheCtx.shadowBlur = 7 * CONFIG.glowStrength;
+          }
+          heartCacheCtx.fillStyle = item.color;
+          heartCacheCtx.fillText(item.text, item.x, item.y);
+        }
+        heartCacheCtx.shadowBlur = 0;
+        heartBaked = true;
+      }
+
       // Partículas ambientales carmesí distribuidas en 100% del viewport
       const ambRng = createRng(991);
       const ambientDots = Array.from({ length: 68 }, () => ({
@@ -487,8 +513,17 @@
       // RENDER LOOP (60 FPS)
       // =====================================================================
       function frame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(frame);
+          return;
+        }
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
+        if (paused && sparks.length === 0) {
+          requestAnimationFrame(frame);
+          return;
+        }
         if (!paused) elapsed += dt * CONFIG.speed;
 
         ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -541,30 +576,35 @@
         ctx.scale(view.scale * beatScale, view.scale * beatScale);
         ctx.translate(-CENTER_X, -CENTER_Y);
 
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
+        if (elapsed >= totalDuration + 0.45) {
+          bakeCompletedHeart();
+          ctx.drawImage(heartCacheCanvas, 0, 0);
+        } else {
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
 
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          if (elapsed < item.appearAt) continue;
+          for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            if (elapsed < item.appearAt) continue;
 
-          const p = clamp((elapsed - item.appearAt) / 0.38);
-          const alpha = easeOutCubic(p);
-          const pop = p < 1 ? easeOutBack(p, 1.15) : 1.0;
+            const p = clamp((elapsed - item.appearAt) / 0.38);
+            const alpha = easeOutCubic(p);
+            const pop = p < 1 ? easeOutBack(p, 1.15) : 1.0;
 
-          ctx.save();
-          ctx.translate(item.x, item.y);
-          if (pop !== 1.0) ctx.scale(pop, pop);
-          ctx.globalAlpha = alpha;
-          ctx.font = `700 ${item.fontSize}px ${FONT_STACK}`;
+            ctx.save();
+            ctx.translate(item.x, item.y);
+            if (pop !== 1.0) ctx.scale(pop, pop);
+            ctx.globalAlpha = alpha;
+            ctx.font = `700 ${item.fontSize}px ${FONT_STACK}`;
 
-          if (CONFIG.glowStrength > 0) {
-            ctx.shadowColor = item.color;
-            ctx.shadowBlur = 7 * CONFIG.glowStrength;
+            if (CONFIG.glowStrength > 0) {
+              ctx.shadowColor = item.color;
+              ctx.shadowBlur = 7 * CONFIG.glowStrength;
+            }
+            ctx.fillStyle = item.color;
+            ctx.fillText(item.text, 0, 0);
+            ctx.restore();
           }
-          ctx.fillStyle = item.color;
-          ctx.fillText(item.text, 0, 0);
-          ctx.restore();
         }
 
         // Chispas al tocar

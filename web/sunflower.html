@@ -330,8 +330,21 @@
       let petalsBaked = false;
       const PETALS_DONE_T = 5.35;
 
-      // Chispas interactivas al tocar/hacer click
+      // Chispas interactivas al tocar/hacer click + sprite de polen pre-renderizado
       const sparkles = [];
+      const pollenSprite = (() => {
+        const c = document.createElement("canvas");
+        c.width = 32;
+        c.height = 32;
+        const g = c.getContext("2d");
+        const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+        grad.addColorStop(0.0, "rgba(255, 248, 192, 1)");
+        grad.addColorStop(0.42, "rgba(255, 198, 66, 0.55)");
+        grad.addColorStop(1.0, "rgba(255, 160, 20, 0)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 32, 32);
+        return c;
+      })();
 
       // Estado de puntero/tacto para brisa interactiva suave
       const pointer = { nx: 0, ny: 0, smoothNx: 0, active: false };
@@ -340,7 +353,7 @@
       const view = { w: 800, h: 900, dpr: 1, scale: 1, offX: 0, offY: 0 };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));
@@ -780,6 +793,7 @@
         if (vis <= 0.01) return;
 
         const rScale = Math.max(0.72, Math.min(1.15, view.scale * 1.15));
+        g.save();
         for (const m of motes) {
           const vNorm = (((m.v - t * m.speed) % 1) + 1) % 1;
           const fadeEdge = Math.sin(vNorm * Math.PI);
@@ -790,18 +804,15 @@
           const px = m.u * view.w + Math.sin(t * 0.85 + m.phase) * m.drift;
           const py = vNorm * view.h;
           const R = m.r * 3.0 * rScale;
-          const grad = g.createRadialGradient(px, py, 0, px, py, R);
-          grad.addColorStop(0.0, `rgba(255, 246, 180, ${alpha.toFixed(3)})`);
-          grad.addColorStop(0.4, `rgba(255, 198, 66, ${(alpha * 0.55).toFixed(3)})`);
-          grad.addColorStop(1.0, "rgba(255, 160, 20, 0)");
-          g.fillStyle = grad;
-          g.beginPath();
-          g.arc(px, py, R, 0, Math.PI * 2);
-          g.fill();
+          g.globalAlpha = alpha;
+          g.drawImage(pollenSprite, px - R, py - R, R * 2, R * 2);
         }
+        g.restore();
       }
 
       function updateAndDrawSparkles(g, dt) {
+        if (sparkles.length === 0) return;
+        g.save();
         for (let i = sparkles.length - 1; i >= 0; i--) {
           const sp = sparkles[i];
           sp.age += dt;
@@ -811,20 +822,15 @@
           }
           sp.x += sp.vx * dt;
           sp.y += sp.vy * dt;
-          sp.vy -= 18 * dt; // Flotan suavemente hacia arriba
+          sp.vy -= 18 * dt;
           sp.vx *= 0.985;
 
           const alpha = (1 - sp.age / sp.life) * 0.95;
-          const R = sp.r * (0.7 + 0.6 * (1 - sp.age / sp.life));
-          const grad = g.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, R * 2.8);
-          grad.addColorStop(0.0, `rgba(255, 250, 204, ${alpha.toFixed(3)})`);
-          grad.addColorStop(0.45, `rgba(255, 196, 60, ${(alpha * 0.55).toFixed(3)})`);
-          grad.addColorStop(1.0, "rgba(255, 160, 20, 0)");
-          g.fillStyle = grad;
-          g.beginPath();
-          g.arc(sp.x, sp.y, R * 2.8, 0, Math.PI * 2);
-          g.fill();
+          const R = sp.r * (0.7 + 0.6 * (1 - sp.age / sp.life)) * 2.8;
+          g.globalAlpha = alpha;
+          g.drawImage(pollenSprite, sp.x - R, sp.y - R, R * 2, R * 2);
         }
+        g.restore();
       }
 
       function applyOpticalBloom(t) {
@@ -920,8 +926,17 @@
       // LOOP PRINCIPAL (60 FPS)
       // =====================================================================
       function frame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(frame);
+          return;
+        }
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
+        if (paused && sparkles.length === 0) {
+          requestAnimationFrame(frame);
+          return;
+        }
 
         if (!paused) {
           elapsed += dt * CONFIG.speed;

@@ -13,6 +13,7 @@
 | corazon_3d, skypack, threejs, cdn, black-screen, scroll, back-button, bfcache | lessons/no-dead-cdn-threejs-skypack.md | Replaced dead `skypack.dev` Three.js import with zero-dep 3D Canvas (`web/corazon_3d.html`) and persisted gallery scroll + filter across both `← Galería` and browser Back. |
 | mobile, android, ios, content-uri, file-not-found, offline, portable, bundle, srcdoc | lessons/mobile-local-html-portable-bundle.md | Build single-file `love_offline.html` via `scripts/build_portable.py` (fullscreen `srcdoc` viewer + `postMessage` bridge) so all 14 scenes work locally on phones without "Archivo no encontrado". |
 | mediarecorder, video, mp4, webm, gif, duration, captureStream, detached-canvas, ebml | lessons/web-mediarecorder-dom-canvas-duration.md | Mount recording canvas in DOM (`opacity:0.004`), pace `captureStream(0)` + `requestFrame()` at 30 FPS with tail flush, patch WebM EBML `Duration`, and use per-frame real timestamps in GIFs to eliminate 25–50% duration truncation. |
+| performance, gpu, cpu, ram, backdrop-filter, canvas, sprites, prebake, hidden, throttle | lessons/web-canvas-gpu-optimization.md | Eliminate `backdrop-filter` over live `<canvas>`, replace per-frame `createRadialGradient()`/`shadowBlur` with pre-rendered sprites, pre-bake settled galaxy/heart layers, cap DPR, throttle dense ASCII grids, and skip frames when `document.hidden` or paused. |
 
 ## Recent Reports
 

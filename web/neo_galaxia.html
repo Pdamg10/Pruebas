@@ -39,9 +39,8 @@
       display: inline-flex; align-items: center; gap: 7px;
       padding: 8px 15px; border-radius: 999px;
       font-family: inherit; font-size: 0.8rem; font-weight: 600; color: #f6edff;
-      background: rgba(10, 8, 28, 0.72);
+      background: rgba(10, 8, 28, 0.86);
       border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.44);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
       cursor: pointer; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
       transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
     }
@@ -62,9 +61,8 @@
     .editor-drawer {
       position: fixed; top: 0; right: 0; bottom: 0; z-index: 10005;
       width: min(352px, 92vw); display: flex; flex-direction: column;
-      background: rgba(8, 7, 22, 0.94);
+      background: rgba(8, 7, 22, 0.96);
       border-left: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.34);
-      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
       box-shadow: -16px 0 46px rgba(0, 0, 0, 0.65);
       transform: translateX(104%);
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -358,7 +356,7 @@
 
       const view = { w: 0, h: 0, dpr: 1, cx: 0, cy: 0, scale: 1 };
       function resize() {
-        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         view.w = window.innerWidth;
         view.h = window.innerHeight;
         canvas.width = Math.max(2, Math.floor(view.w * view.dpr));
@@ -367,10 +365,10 @@
         view.cy = view.h * 0.5;
         view.scale = Math.min(view.w / 620, view.h / 450) * 1.04;
 
-        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.25));
-        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.25));
-        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.125));
-        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.125));
+        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.22));
+        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.22));
+        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.11));
+        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.11));
       }
       window.addEventListener("resize", resize);
       resize();
@@ -382,6 +380,52 @@
       let corePts = [];
       let sparkles = [];
       const bursts = [];
+
+      // Cache offscreen de la galaxia completa (pasa de ~4,340 arc()/frame a 1 drawImage una vez formada)
+      const GALAXY_SPRITE_SIZE = 720;
+      const GALAXY_HALF = GALAXY_SPRITE_SIZE * 0.5;
+      const galaxySprite = document.createElement("canvas");
+      galaxySprite.width = GALAXY_SPRITE_SIZE;
+      galaxySprite.height = GALAXY_SPRITE_SIZE;
+      const galaxySpriteCtx = galaxySprite.getContext("2d");
+      let galaxySpriteKey = "";
+
+      function ensureGalaxySprite(cCore, cMid, cOuter, cDust) {
+        const key = `${state.coreColor}|${state.midColor}|${state.outerColor}|${state.dustColor}|${state.arms}|${state.twist}`;
+        if (key === galaxySpriteKey) return;
+        galaxySpriteKey = key;
+        const g = galaxySpriteCtx;
+        g.clearRect(0, 0, GALAXY_SPRITE_SIZE, GALAXY_SPRITE_SIZE);
+        g.save();
+        g.translate(GALAXY_HALF, GALAXY_HALF);
+        g.globalCompositeOperation = "lighter";
+
+        for (let i = 0; i < dustPts.length; i++) {
+          const d = dustPts[i];
+          g.fillStyle = rgbaStr(cDust, d.alpha * 0.6);
+          g.beginPath();
+          g.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          g.fill();
+        }
+        for (let i = 0; i < armPts.length; i++) {
+          const p = armPts[i];
+          const col = p.d < 0.45
+            ? mixRgb(cCore, cMid, p.d / 0.45)
+            : mixRgb(cMid, cOuter, (p.d - 0.45) / 0.55);
+          g.fillStyle = rgbaStr(col, p.v * 0.82);
+          g.beginPath();
+          g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          g.fill();
+        }
+        for (let i = 0; i < corePts.length; i++) {
+          const c = corePts[i];
+          g.fillStyle = rgbaStr(cCore, c.w * 0.85);
+          g.beginPath();
+          g.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
 
       function buildGalaxy() {
         const rng = createRng(7);
@@ -491,6 +535,11 @@
       }
 
       function drawFrame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(drawFrame);
+          return;
+        }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
         if (!paused) elapsed += dt * state.speed;
@@ -534,57 +583,22 @@
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
 
-        // 2) Polvo cósmico exterior
-        const dustP = easeOutCubic(clamp((elapsed - 0.6) / 1.5, 0, 1));
-        if (dustP > 0.01) {
-          const csD = Math.cos(spin * 0.75), snD = Math.sin(spin * 0.75);
-          const nDust = Math.floor(dustPts.length * dustP);
-          for (let i = 0; i < nDust; i++) {
-            const d = dustPts[i];
-            const [sx, sy] = placePt(d.x, d.y, csD, snD, ct, st);
-            ctx.fillStyle = rgbaStr(cDust, d.alpha * 0.6);
-            ctx.beginPath();
-            ctx.arc(sx, sy, d.r * view.scale, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
+        // 2-4) Polvo, brazos y núcleo: 1 solo drawImage rotado cuando ya terminó de formarse (15× menos CPU/GPU)
+        if (elapsed >= 6.45) {
+          ensureGalaxySprite(cCore, cMid, cOuter, cDust);
+          ctx.save();
+          ctx.translate(view.cx, view.cy);
+          ctx.rotate(state.tiltAngle);
+          ctx.scale(view.scale, view.scale * state.squash);
+          ctx.rotate(spin);
+          ctx.drawImage(galaxySprite, -GALAXY_HALF, -GALAXY_HALF);
+          ctx.restore();
 
-        // 3) Brazos espirales (nacen desde el núcleo hacia el exterior)
-        const armP = easeOutCubic(clamp((elapsed - 1.4) / 4.6, 0, 1));
-        if (armP > 0.005) {
-          for (let i = 0; i < armPts.length; i++) {
-            const p = armPts[i];
-            if (p.d > armP) break;
-            const [sx, sy] = placePt(p.x, p.y, cs, sn, ct, st);
-            const col = p.d < 0.45
-              ? mixRgb(cCore, cMid, p.d / 0.45)
-              : mixRgb(cMid, cOuter, (p.d - 0.45) / 0.55);
-            ctx.fillStyle = rgbaStr(col, p.v * 0.82);
-            ctx.beginPath();
-            ctx.arc(sx, sy, p.r * view.scale, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        // 4) Núcleo galáctico + sol central incandescente + destellos blancos
-        const coreP = easeOutCubic(clamp((elapsed - 4.6) / 1.8, 0, 1));
-        if (coreP > 0.01) {
-          const csC = Math.cos(spin * 1.15), snC = Math.sin(spin * 1.15);
-          const nCore = Math.floor(corePts.length * coreP);
-          for (let i = 0; i < nCore; i++) {
-            const c = corePts[i];
-            const [sx, sy] = placePt(c.x, c.y, csC, snC, ct, st);
-            ctx.fillStyle = rgbaStr(cCore, c.w * 0.85);
-            ctx.beginPath();
-            ctx.arc(sx, sy, c.r * view.scale, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          const haloR = 72 * view.scale * coreP;
+          const haloR = 72 * view.scale;
           const halo = ctx.createRadialGradient(view.cx, view.cy, 2, view.cx, view.cy, haloR);
-          halo.addColorStop(0, `rgba(255, 250, 224, ${(0.95 * coreP).toFixed(3)})`);
-          halo.addColorStop(0.24, rgbaStr(cCore, 0.78 * coreP));
-          halo.addColorStop(0.55, rgbaStr(cMid, 0.34 * coreP));
+          halo.addColorStop(0, "rgba(255, 250, 224, 0.95)");
+          halo.addColorStop(0.24, rgbaStr(cCore, 0.78));
+          halo.addColorStop(0.55, rgbaStr(cMid, 0.34));
           halo.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = halo;
           ctx.beginPath();
@@ -592,15 +606,82 @@
           ctx.fill();
 
           const spP = smoothstep(5.4, 6.8, elapsed);
-          if (spP > 0.01) {
-            for (let i = 0; i < sparkles.length; i++) {
-              const sp = sparkles[i];
-              const [sx, sy] = placePt(sp.x, sp.y, cs, sn, ct, st);
-              const tw = (0.45 + 0.55 * Math.sin(elapsed * 3.2 + sp.phase)) * spP;
-              ctx.fillStyle = `rgba(255, 252, 255, ${(tw * 0.92).toFixed(3)})`;
+          for (let i = 0; i < sparkles.length; i++) {
+            const sp = sparkles[i];
+            const [sx, sy] = placePt(sp.x, sp.y, cs, sn, ct, st);
+            const tw = (0.45 + 0.55 * Math.sin(elapsed * 3.2 + sp.phase)) * spP;
+            ctx.fillStyle = `rgba(255, 252, 255, ${(tw * 0.92).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, sp.r * view.scale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Fase de formación progresiva (0..6.45s)
+          const dustP = easeOutCubic(clamp((elapsed - 0.6) / 1.5, 0, 1));
+          if (dustP > 0.01) {
+            const csD = Math.cos(spin * 0.75), snD = Math.sin(spin * 0.75);
+            const nDust = Math.floor(dustPts.length * dustP);
+            for (let i = 0; i < nDust; i++) {
+              const d = dustPts[i];
+              const [sx, sy] = placePt(d.x, d.y, csD, snD, ct, st);
+              ctx.fillStyle = rgbaStr(cDust, d.alpha * 0.6);
               ctx.beginPath();
-              ctx.arc(sx, sy, sp.r * view.scale, 0, Math.PI * 2);
+              ctx.arc(sx, sy, d.r * view.scale, 0, Math.PI * 2);
               ctx.fill();
+            }
+          }
+
+          const armP = easeOutCubic(clamp((elapsed - 1.4) / 4.6, 0, 1));
+          if (armP > 0.005) {
+            for (let i = 0; i < armPts.length; i++) {
+              const p = armPts[i];
+              if (p.d > armP) break;
+              const [sx, sy] = placePt(p.x, p.y, cs, sn, ct, st);
+              const col = p.d < 0.45
+                ? mixRgb(cCore, cMid, p.d / 0.45)
+                : mixRgb(cMid, cOuter, (p.d - 0.45) / 0.55);
+              ctx.fillStyle = rgbaStr(col, p.v * 0.82);
+              ctx.beginPath();
+              ctx.arc(sx, sy, p.r * view.scale, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          const coreP = easeOutCubic(clamp((elapsed - 4.6) / 1.8, 0, 1));
+          if (coreP > 0.01) {
+            const csC = Math.cos(spin * 1.15), snC = Math.sin(spin * 1.15);
+            const nCore = Math.floor(corePts.length * coreP);
+            for (let i = 0; i < nCore; i++) {
+              const c = corePts[i];
+              const [sx, sy] = placePt(c.x, c.y, csC, snC, ct, st);
+              ctx.fillStyle = rgbaStr(cCore, c.w * 0.85);
+              ctx.beginPath();
+              ctx.arc(sx, sy, c.r * view.scale, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            const haloR = 72 * view.scale * coreP;
+            const halo = ctx.createRadialGradient(view.cx, view.cy, 2, view.cx, view.cy, haloR);
+            halo.addColorStop(0, `rgba(255, 250, 224, ${(0.95 * coreP).toFixed(3)})`);
+            halo.addColorStop(0.24, rgbaStr(cCore, 0.78 * coreP));
+            halo.addColorStop(0.55, rgbaStr(cMid, 0.34 * coreP));
+            halo.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(view.cx, view.cy, haloR, 0, Math.PI * 2);
+            ctx.fill();
+
+            const spP = smoothstep(5.4, 6.8, elapsed);
+            if (spP > 0.01) {
+              for (let i = 0; i < sparkles.length; i++) {
+                const sp = sparkles[i];
+                const [sx, sy] = placePt(sp.x, sp.y, cs, sn, ct, st);
+                const tw = (0.45 + 0.55 * Math.sin(elapsed * 3.2 + sp.phase)) * spP;
+                ctx.fillStyle = `rgba(255, 252, 255, ${(tw * 0.92).toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(sx, sy, sp.r * view.scale, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
           }
         }

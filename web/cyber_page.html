@@ -162,8 +162,6 @@
       font-family: var(--card-font);
       text-align: var(--card-align);
       background: rgba(var(--card-bg-r), var(--card-bg-g), var(--card-bg-b), var(--card-opacity));
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.42);
       box-shadow:
         0 0 calc(72px * var(--card-glow)) rgba(var(--accent-r), var(--accent-g), var(--accent-b), calc(0.42 * var(--card-glow))),
@@ -1352,7 +1350,7 @@
       }
 
       function resizeRain() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
         rainCanvas.width = Math.floor(window.innerWidth * dpr);
         rainCanvas.height = Math.floor(window.innerHeight * dpr);
         rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1370,7 +1368,37 @@
       window.addEventListener("resize", resizeRain);
       resizeRain();
 
+      let lastRainDrawTs = 0;
+      let rainHeadSprite = null;
+      let rainHeadSpriteCol = "";
+      function ensureRainHeadSprite(rgb) {
+        if (rainHeadSpriteCol === state.rainColor && rainHeadSprite) return rainHeadSprite;
+        rainHeadSpriteCol = state.rainColor;
+        const c = document.createElement("canvas");
+        c.width = 32;
+        c.height = 32;
+        const g = c.getContext("2d");
+        const grad = g.createRadialGradient(16, 16, 1, 16, 16, 16);
+        grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.65)`);
+        grad.addColorStop(0.45, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.22)`);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 32, 32);
+        rainHeadSprite = c;
+        return c;
+      }
+
       function renderRain(now) {
+        if (document.hidden) {
+          lastRainTs = now;
+          requestAnimationFrame(renderRain);
+          return;
+        }
+        if (now - lastRainDrawTs < 26) {
+          requestAnimationFrame(renderRain);
+          return;
+        }
+        lastRainDrawTs = now;
         const dt = Math.min(0.05, Math.max(0.001, (now - lastRainTs) / 1000));
         lastRainTs = now;
 
@@ -1444,22 +1472,19 @@
             rCtx.fillText(ch, x, y);
           }
 
-          // Punta blanca incandescente (firma visual de película Matrix)
+          // Punta blanca incandescente (sprite radial suave sin shadowBlur)
           if (headInt >= 0 && headInt <= gridRows) {
             const y = headInt * rowStep;
             const ch = s.chars[headInt % s.chars.length] || "0";
-            rCtx.globalAlpha = 1;
             if (state.rainGlow) {
-              rCtx.save();
-              rCtx.shadowColor = state.rainColor;
-              rCtx.shadowBlur = 14;
-              rCtx.fillStyle = "#ffffff";
-              rCtx.fillText(ch, x, y);
-              rCtx.restore();
-            } else {
-              rCtx.fillStyle = "#ffffff";
-              rCtx.fillText(ch, x, y);
+              const sp = ensureRainHeadSprite(rgb);
+              const rad = state.rainFontSize * 1.15;
+              rCtx.globalAlpha = 1;
+              rCtx.drawImage(sp, x - rad, y + state.rainFontSize * 0.5 - rad, rad * 2, rad * 2);
             }
+            rCtx.globalAlpha = 1;
+            rCtx.fillStyle = "#ffffff";
+            rCtx.fillText(ch, x, y);
           }
         }
 

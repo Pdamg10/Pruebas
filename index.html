@@ -61,7 +61,6 @@
                         rgba(88, 12, 36, 0.34) 0%,
                         rgba(17, 3, 7, 0) 68%
                     );
-                background-attachment: fixed;
                 color: var(--text);
                 font-family:
                     ui-sans-serif,
@@ -96,10 +95,9 @@
                 background: radial-gradient(
                     ellipse at center,
                     rgba(244, 114, 182, 0.22) 0%,
-                    rgba(190, 24, 93, 0.1) 42%,
+                    rgba(190, 24, 93, 0.09) 42%,
                     rgba(17, 3, 7, 0) 74%
                 );
-                filter: blur(22px);
                 pointer-events: none;
                 z-index: 0;
             }
@@ -133,8 +131,6 @@
                 );
                 border: 1px solid rgba(244, 114, 182, 0.36);
                 box-shadow: 0 0 24px rgba(244, 114, 182, 0.18);
-                backdrop-filter: blur(10px);
-                -webkit-backdrop-filter: blur(10px);
                 padding: 6px 15px;
                 border-radius: 999px;
                 margin-bottom: 18px;
@@ -196,10 +192,8 @@
                 gap: 8px;
                 padding: 6px 10px;
                 border-radius: 999px;
-                background: rgba(18, 5, 11, 0.66);
+                background: rgba(18, 5, 11, 0.84);
                 border: 1px solid rgba(255, 200, 218, 0.14);
-                backdrop-filter: blur(12px);
-                -webkit-backdrop-filter: blur(12px);
                 margin-bottom: 28px;
             }
 
@@ -237,9 +231,7 @@
             .filter-btn {
                 appearance: none;
                 border: 1px solid var(--border);
-                background: rgba(20, 6, 12, 0.68);
-                backdrop-filter: blur(12px);
-                -webkit-backdrop-filter: blur(12px);
+                background: rgba(20, 6, 12, 0.84);
                 color: var(--muted);
                 padding: 9px 18px;
                 border-radius: 999px;
@@ -296,12 +288,10 @@
                     ),
                     linear-gradient(
                         160deg,
-                        rgba(28, 8, 17, 0.82) 0%,
-                        rgba(16, 4, 10, 0.88) 100%
+                        rgba(28, 8, 17, 0.90) 0%,
+                        rgba(16, 4, 10, 0.94) 100%
                     );
-                backdrop-filter: blur(14px);
-                -webkit-backdrop-filter: blur(14px);
-                border: 1px solid rgba(255, 206, 224, 0.14);
+                border: 1px solid rgba(255, 206, 224, 0.15);
                 border-radius: var(--radius);
                 padding: 22px;
                 overflow: hidden;
@@ -960,7 +950,7 @@
 
                 restoreState();
 
-                // Partículas ambientales suaves (destellos rosados y dorados en profundidad)
+                // Partículas ambientales ligeras: sprites pre-renderizados + 30 FPS + pausa al ocultar pestaña
                 const canvas = document.getElementById("ambientCanvas");
                 const ctx = canvas && canvas.getContext("2d");
                 const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -972,65 +962,86 @@
                         [251, 191, 36],
                         [192, 132, 252],
                     ];
+                    const SPRITE_SIZE = 32;
+                    const sprites = PALETTE.map(([r, g, b]) => {
+                        const c = document.createElement("canvas");
+                        c.width = SPRITE_SIZE;
+                        c.height = SPRITE_SIZE;
+                        const s = c.getContext("2d");
+                        const half = SPRITE_SIZE * 0.5;
+                        const glow = s.createRadialGradient(half, half, 0, half, half, half);
+                        glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.95)`);
+                        glow.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, 0.25)`);
+                        glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+                        s.fillStyle = glow;
+                        s.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+                        return c;
+                    });
+
                     let w = 0;
                     let h = 0;
                     let motes = [];
+                    let rafId = 0;
+                    let lastFrame = 0;
 
                     function initMotes() {
-                        const dpr = Math.min(window.devicePixelRatio || 1, 2);
                         w = window.innerWidth;
                         h = window.innerHeight;
-                        canvas.width = Math.floor(w * dpr);
-                        canvas.height = Math.floor(h * dpr);
-                        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                        const count = Math.min(54, Math.max(24, Math.floor((w * h) / 28000)));
-                        motes = Array.from({ length: count }, () => {
-                            const c = PALETTE[Math.floor(Math.random() * PALETTE.length)];
-                            return {
-                                x: Math.random() * w,
-                                y: Math.random() * h,
-                                r: 1.1 + Math.random() * 2.4,
-                                vx: (Math.random() - 0.5) * 0.22,
-                                vy: -(0.12 + Math.random() * 0.36),
-                                phase: Math.random() * Math.PI * 2,
-                                speed: 0.012 + Math.random() * 0.02,
-                                rgb: c,
-                            };
-                        });
+                        canvas.width = Math.max(1, Math.floor(w));
+                        canvas.height = Math.max(1, Math.floor(h));
+                        const count = Math.min(44, Math.max(20, Math.floor((w * h) / 34000)));
+                        motes = Array.from({ length: count }, () => ({
+                            x: Math.random() * w,
+                            y: Math.random() * h,
+                            r: 1.1 + Math.random() * 2.4,
+                            vx: (Math.random() - 0.5) * 0.44,
+                            vy: -(0.24 + Math.random() * 0.72),
+                            phase: Math.random() * Math.PI * 2,
+                            speed: 0.024 + Math.random() * 0.04,
+                            sprite: sprites[Math.floor(Math.random() * sprites.length)],
+                        }));
                     }
 
                     window.addEventListener("resize", initMotes, { passive: true });
                     initMotes();
 
-                    function animateMotes() {
+                    function animateMotes(now) {
+                        if (document.hidden) {
+                            rafId = 0;
+                            return;
+                        }
+                        rafId = requestAnimationFrame(animateMotes);
+                        if (now - lastFrame < 32) return;
+                        lastFrame = now;
+
                         ctx.clearRect(0, 0, w, h);
                         for (let i = 0; i < motes.length; i++) {
                             const m = motes[i];
-                            m.x += m.vx + Math.sin(m.phase) * 0.14;
+                            m.x += m.vx + Math.sin(m.phase) * 0.28;
                             m.y += m.vy;
                             m.phase += m.speed;
 
-                            if (m.y < -12) {
-                                m.y = h + 12;
+                            if (m.y < -16) {
+                                m.y = h + 16;
                                 m.x = Math.random() * w;
                             }
-                            if (m.x < -12) m.x = w + 12;
-                            if (m.x > w + 12) m.x = -12;
+                            if (m.x < -16) m.x = w + 16;
+                            if (m.x > w + 16) m.x = -16;
 
-                            const alpha = 0.18 + 0.42 * (0.5 + 0.5 * Math.sin(m.phase));
-                            const [r, g, b] = m.rgb;
-                            const glow = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 5.2);
-                            glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.95).toFixed(3)})`);
-                            glow.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.25).toFixed(3)})`);
-                            glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-                            ctx.fillStyle = glow;
-                            ctx.beginPath();
-                            ctx.arc(m.x, m.y, m.r * 5.2, 0, Math.PI * 2);
-                            ctx.fill();
+                            const rad = m.r * 5.2;
+                            ctx.globalAlpha = 0.18 + 0.42 * (0.5 + 0.5 * Math.sin(m.phase));
+                            ctx.drawImage(m.sprite, m.x - rad, m.y - rad, rad * 2, rad * 2);
                         }
-                        requestAnimationFrame(animateMotes);
+                        ctx.globalAlpha = 1;
                     }
-                    requestAnimationFrame(animateMotes);
+
+                    document.addEventListener("visibilitychange", () => {
+                        if (!document.hidden && !rafId) {
+                            lastFrame = 0;
+                            rafId = requestAnimationFrame(animateMotes);
+                        }
+                    });
+                    rafId = requestAnimationFrame(animateMotes);
                 }
             })();
         </script>

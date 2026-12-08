@@ -771,7 +771,7 @@
       const view = { w: 1000, h: 700, dpr: 1, cellW: 8, cellH: 10, offX: 0, offY: 0, fontSize: 10 };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));
@@ -859,8 +859,17 @@
       // LOOP PRINCIPAL ASCII (60 FPS)
       // =====================================================================
       function frame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(frame);
+          return;
+        }
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
+        if (paused && userHearts.length === 0) {
+          requestAnimationFrame(frame);
+          return;
+        }
         if (!paused) elapsed += dt * CONFIG.speed;
 
         pointer.sx += (pointer.nx - pointer.sx) * Math.min(1, dt * 6.0);

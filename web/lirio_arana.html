@@ -60,10 +60,8 @@
       gap: 6px;
       padding: 7px 14px;
       border-radius: 999px;
-      background: rgba(14, 4, 8, 0.68);
+      background: rgba(14, 4, 8, 0.84);
       border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.45);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
       color: var(--accent-mid);
       font-family: inherit;
       font-size: 0.8rem;
@@ -120,9 +118,7 @@
       bottom: 0;
       z-index: 9995;
       width: min(360px, 100vw);
-      background: rgba(10, 4, 9, 0.94);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background: rgba(10, 4, 9, 0.96);
       border-left: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36);
       box-shadow: -12px 0 42px rgba(0, 0, 0, 0.68);
       display: flex;
@@ -598,7 +594,7 @@
       const view = { w: 0, h: 0, dpr: 1, scale: 1, cx: 0, cy: 0 };
 
       function resize() {
-        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         view.w = window.innerWidth;
         view.h = window.innerHeight;
         canvas.width = Math.max(2, Math.floor(view.w * view.dpr));
@@ -608,10 +604,10 @@
         view.cx = view.w * 0.5;
         view.cy = view.h * 0.55;
 
-        bloomMidCanvas.width = Math.max(2, Math.floor(canvas.width * 0.25));
-        bloomMidCanvas.height = Math.max(2, Math.floor(canvas.height * 0.25));
-        bloomWideCanvas.width = Math.max(2, Math.floor(canvas.width * 0.125));
-        bloomWideCanvas.height = Math.max(2, Math.floor(canvas.height * 0.125));
+        bloomMidCanvas.width = Math.max(2, Math.floor(canvas.width * 0.22));
+        bloomMidCanvas.height = Math.max(2, Math.floor(canvas.height * 0.22));
+        bloomWideCanvas.width = Math.max(2, Math.floor(canvas.width * 0.11));
+        bloomWideCanvas.height = Math.max(2, Math.floor(canvas.height * 0.11));
       }
       window.addEventListener("resize", resize);
       resize();
@@ -645,6 +641,39 @@
       }));
 
       const bursts = [];
+
+      // Cache de sprites de brillo (evita ~135 createRadialGradient() por frame)
+      const GLOW_SPRITE_SZ = 48;
+      let glowSpriteKey = "";
+      let antherSprite = null;
+      let emberSprites = [];
+      function makeGlowSprite(innerCol, midCol, outerCol) {
+        const c = document.createElement("canvas");
+        c.width = GLOW_SPRITE_SZ;
+        c.height = GLOW_SPRITE_SZ;
+        const g = c.getContext("2d");
+        const h = GLOW_SPRITE_SZ * 0.5;
+        const grad = g.createRadialGradient(h, h, 0.5, h, h, h);
+        grad.addColorStop(0, innerCol);
+        grad.addColorStop(0.34, midCol);
+        if (outerCol) grad.addColorStop(0.68, outerCol);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, GLOW_SPRITE_SZ, GLOW_SPRITE_SZ);
+        return c;
+      }
+      function ensureGlowSprites(tipRgb, lightRgb) {
+        const key = `${state.petalTip}|${state.lightColor}`;
+        if (key === glowSpriteKey) return;
+        glowSpriteKey = key;
+        antherSprite = makeGlowSprite("rgba(255,255,255,0.96)", rgbaStr(lightRgb, 0.85), rgbaStr(tipRgb, 0.22));
+        const midRgb = mixRgb(tipRgb, lightRgb, 0.5);
+        emberSprites = [
+          makeGlowSprite("rgba(255,255,255,0.92)", rgbaStr(tipRgb, 0.74)),
+          makeGlowSprite("rgba(255,255,255,0.92)", rgbaStr(midRgb, 0.74)),
+          makeGlowSprite("rgba(255,255,255,0.92)", rgbaStr(lightRgb, 0.74)),
+        ];
+      }
 
       // Estado interactivo de cámara 3D + animación
       let elapsed = 0;
@@ -1119,15 +1148,9 @@
             if (antherP > 0.02) {
               const pulse = 0.84 + 0.16 * Math.sin(3.4 * t + j + spec.angleShift);
               const ar = (10.5 + 4.8 * pulse) * sc * antherP * view.scale;
-              const ag = ctx.createRadialGradient(pEnd[0], pEnd[1], 0.5, pEnd[0], pEnd[1], ar);
-              ag.addColorStop(0, `rgba(255, 255, 255, ${(0.96 * antherP).toFixed(3)})`);
-              ag.addColorStop(0.28, rgbaStr(lightRgb, 0.85 * antherP));
-              ag.addColorStop(0.65, rgbaStr(tipRgb, 0.22 * antherP));
-              ag.addColorStop(1, "rgba(0,0,0,0)");
-              ctx.fillStyle = ag;
-              ctx.beginPath();
-              ctx.arc(pEnd[0], pEnd[1], ar, 0, Math.PI * 2);
-              ctx.fill();
+              ctx.globalAlpha = antherP;
+              ctx.drawImage(antherSprite, pEnd[0] - ar, pEnd[1] - ar, ar * 2, ar * 2);
+              ctx.globalAlpha = 1;
 
               ctx.fillStyle = "#ffffff";
               ctx.beginPath();
@@ -1155,16 +1178,10 @@
             const sy = vNorm * view.h;
             const tw = (0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 3.6 + em.phase))) * appear * edgeFade;
             if (tw <= 0.02) continue;
-            const col = mixRgb(tipRgb, lightRgb, em.tint);
+            const sp = emberSprites[em.tint < 0.34 ? 0 : em.tint < 0.67 ? 1 : 2];
             const rad = em.r * 3.8 * rScale;
-            const g = ctx.createRadialGradient(sx, sy, 0.2, sx, sy, rad);
-            g.addColorStop(0, `rgba(255, 255, 255, ${(tw * 0.92).toFixed(3)})`);
-            g.addColorStop(0.36, rgbaStr(col, tw * 0.72));
-            g.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.globalAlpha = tw;
+            ctx.drawImage(sp, sx - rad, sy - rad, rad * 2, rad * 2);
           }
         }
 
@@ -1183,17 +1200,12 @@
             continue;
           }
           const a = 1 - b.age / b.life;
-          const col = b.gold ? lightRgb : tipRgb;
+          const sp = b.gold ? emberSprites[2] : emberSprites[0];
           const r = b.r * 4.2;
-          const g = ctx.createRadialGradient(b.x, b.y, 0.3, b.x, b.y, r);
-          g.addColorStop(0, `rgba(255, 255, 255, ${a.toFixed(3)})`);
-          g.addColorStop(0.38, rgbaStr(col, a * 0.78));
-          g.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.globalAlpha = a;
+          ctx.drawImage(sp, b.x - r, b.y - r, r * 2, r * 2);
         }
+        ctx.globalAlpha = 1;
 
         ctx.restore();
       }
@@ -1229,8 +1241,13 @@
         ctx.restore();
       }
 
-      // ---- Bucle principal (60 FPS) ----
+      // ---- Bucle principal (60 FPS, pausa automática al ocultar pestaña) ----
       function frame(now) {
+        if (document.hidden) {
+          lastTs = now;
+          requestAnimationFrame(frame);
+          return;
+        }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
         if (!paused) {
@@ -1240,6 +1257,7 @@
         const baseRgb = hexToRgb(state.petalBase);
         const tipRgb = hexToRgb(state.petalTip);
         const lightRgb = hexToRgb(state.lightColor);
+        ensureGlowSprites(tipRgb, lightRgb);
         const cam = makeCamera(elapsed);
 
         const activeSpecs = state.lilyCount === 1 ? [FLOWER_SPECS[0]] : FLOWER_SPECS;
