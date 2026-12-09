@@ -377,16 +377,16 @@
 
       const view = { w: 0, h: 0, dpr: 1 };
       function resize() {
-        view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
         view.w = window.innerWidth;
         view.h = window.innerHeight;
         canvas.width = Math.max(2, Math.floor(view.w * view.dpr));
         canvas.height = Math.max(2, Math.floor(view.h * view.dpr));
 
-        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.22));
-        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.22));
-        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.11));
-        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.11));
+        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.25));
+        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.25));
+        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.12));
+        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.12));
       }
       window.addEventListener("resize", resize);
       resize();
@@ -403,8 +403,8 @@
       }));
       const bursts = [];
 
-      // Sprites pre-renderizados de bokeh (evita 110 createRadialGradient() por frame)
-      const BOKEH_SPRITE_SZ = 48;
+      // Sprites HD pre-renderizados de bokeh (96×96, evita 110 createRadialGradient() por frame)
+      const BOKEH_SPRITE_SZ = 96;
       let bokehSpriteKey = "";
       let bokehSprites = [];
       function ensureBokehSprites(pRgb, cRgb, rRgb) {

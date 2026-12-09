@@ -313,36 +313,39 @@
         };
       });
 
-      // Capas cacheadas offscreen para mantener 60 FPS en móvil y PC
+      // Capas cacheadas offscreen en 2× para máxima nitidez de semillas y pétalos a 60 FPS
+      const CACHE_SCALE = 2;
       const seedCacheSize = Math.ceil(maxSeedR * 2.35) + (Math.ceil(maxSeedR * 2.35) % 2);
       const settledSeedsCanvas = document.createElement("canvas");
-      settledSeedsCanvas.width = seedCacheSize;
-      settledSeedsCanvas.height = seedCacheSize;
+      settledSeedsCanvas.width = seedCacheSize * CACHE_SCALE;
+      settledSeedsCanvas.height = seedCacheSize * CACHE_SCALE;
       const settledSeedsCtx = settledSeedsCanvas.getContext("2d");
+      settledSeedsCtx.setTransform(CACHE_SCALE, 0, 0, CACHE_SCALE, 0, 0);
 
       const petalCacheSize = Math.ceil((petalInnerR + petalDefaultLen * 1.15) * 2.15);
       const petalsCacheCanvas = document.createElement("canvas");
-      petalsCacheCanvas.width = petalCacheSize;
-      petalsCacheCanvas.height = petalCacheSize;
+      petalsCacheCanvas.width = petalCacheSize * CACHE_SCALE;
+      petalsCacheCanvas.height = petalCacheSize * CACHE_SCALE;
       const petalsCacheCtx = petalsCacheCanvas.getContext("2d");
+      petalsCacheCtx.setTransform(CACHE_SCALE, 0, 0, CACHE_SCALE, 0, 0);
 
       let settledSeedCount = 0;
       let petalsBaked = false;
       const PETALS_DONE_T = 5.35;
 
-      // Chispas interactivas al tocar/hacer click + sprite de polen pre-renderizado
+      // Chispas interactivas al tocar/hacer click + sprite de polen HD pre-renderizado
       const sparkles = [];
       const pollenSprite = (() => {
         const c = document.createElement("canvas");
-        c.width = 32;
-        c.height = 32;
+        c.width = 64;
+        c.height = 64;
         const g = c.getContext("2d");
-        const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
         grad.addColorStop(0.0, "rgba(255, 248, 192, 1)");
         grad.addColorStop(0.42, "rgba(255, 198, 66, 0.55)");
         grad.addColorStop(1.0, "rgba(255, 160, 20, 0)");
         g.fillStyle = grad;
-        g.fillRect(0, 0, 32, 32);
+        g.fillRect(0, 0, 64, 64);
         return c;
       })();
 
@@ -353,7 +356,7 @@
       const view = { w: 800, h: 900, dpr: 1, scale: 1, offX: 0, offY: 0 };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));
@@ -697,6 +700,7 @@
 
         if (t >= PETALS_DONE_T) {
           if (!petalsBaked) {
+            petalsCacheCtx.setTransform(CACHE_SCALE, 0, 0, CACHE_SCALE, 0, 0);
             petalsCacheCtx.clearRect(0, 0, petalCacheSize, petalCacheSize);
             petalsCacheCtx.save();
             petalsCacheCtx.translate(petalCacheSize * 0.5, petalCacheSize * 0.5);
@@ -706,7 +710,7 @@
           }
           const breathe = 1 + 0.008 * Math.sin(t * 1.35);
           g.scale(breathe, breathe);
-          g.drawImage(petalsCacheCanvas, -petalCacheSize * 0.5, -petalCacheSize * 0.5);
+          g.drawImage(petalsCacheCanvas, -petalCacheSize * 0.5, -petalCacheSize * 0.5, petalCacheSize, petalCacheSize);
         } else {
           renderPetalsLayer(g, t, false);
         }
@@ -777,7 +781,7 @@
         g.rotate(swayRad);
 
         if (settledSeedCount > 0) {
-          g.drawImage(settledSeedsCanvas, -half, -half);
+          g.drawImage(settledSeedsCanvas, -half, -half, seedCacheSize, seedCacheSize);
         }
 
         for (const [s, prog] of active) {

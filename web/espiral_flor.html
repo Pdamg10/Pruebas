@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Espiral de Flor — Geometría Luminosa Editable</title>
+    <link rel="stylesheet" href="shared/scene-ui.css" />
+    <style>
+      :root {
+        --accent: #c084fc;
+        --accent-r: 192;
+        --accent-g: 132;
+        --accent-b: 252;
+        --accent-mid: #e9d5ff;
+        --love-ui-bg: rgba(12, 8, 24, 0.72);
+        --love-ui-bg-hover: rgba(28, 16, 54, 0.88);
+        --love-ui-border: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36);
+        --love-ui-border-hover: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.74);
+        --love-ui-text: #f8f2ff;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: #060312;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: #f8f2ff;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .edit-trigger {
+        position: fixed;
+        top: max(16px, env(safe-area-inset-top, 16px));
+        right: max(16px, env(safe-area-inset-right, 16px));
+        z-index: 10015;
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 15px;
+        border-radius: 999px;
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #f8f2ff;
+        background: rgba(12, 8, 28, 0.86);
+        border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.46);
+        cursor: pointer;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+        transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+      }
+      .edit-trigger:hover,
+      .edit-trigger.active {
+        background: rgba(30, 18, 62, 0.92);
+        border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.86);
+      }
+      .edit-trigger:active {
+        transform: scale(0.96);
+      }
+      .edit-trigger svg {
+        width: 14px;
+        height: 14px;
+        stroke: var(--accent-mid);
+      }
+
+      .drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 10008;
+        background: rgba(3, 2, 10, 0.45);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.24s ease;
+      }
+      .drawer-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .editor-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        height: 100dvh;
+        max-height: 100dvh;
+        z-index: 10010;
+        width: min(370px, 92vw);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: rgba(9, 7, 22, 0.97);
+        border-left: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.34);
+        box-shadow: -16px 0 46px rgba(0, 0, 0, 0.68);
+        transform: translateX(104%);
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .editor-drawer.open {
+        transform: translateX(0);
+      }
+
+      .drawer-header {
+        flex-shrink: 0;
+        padding: calc(max(16px, env(safe-area-inset-top, 16px)) + 4px) 104px 12px 16px;
+        border-bottom: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.2);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .drawer-title {
+        font-size: 0.9rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #ffffff;
+      }
+      .drawer-sub {
+        font-size: 0.72rem;
+        color: rgba(248, 242, 255, 0.65);
+      }
+
+      .drawer-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 14px 16px calc(34px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+      .drawer-body::-webkit-scrollbar {
+        width: 5px;
+      }
+      .drawer-body::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.16);
+        border-radius: 999px;
+      }
+
+      .editor-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .editor-section:last-child {
+        border-bottom: 0;
+        padding-bottom: 4px;
+      }
+      .section-label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.11em;
+        color: var(--accent-mid);
+      }
+
+      .preset-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .preset-btn {
+        appearance: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        background: rgba(255, 255, 255, 0.04);
+        color: #f8f2ff;
+        font-family: inherit;
+        font-size: 0.76rem;
+        font-weight: 500;
+        cursor: pointer;
+        text-align: left;
+        transition: border-color 0.16s ease, background 0.16s ease;
+      }
+      .preset-btn:hover {
+        background: rgba(255, 255, 255, 0.09);
+        border-color: rgba(255, 255, 255, 0.24);
+      }
+      .preset-btn.active {
+        border-color: var(--accent);
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.2);
+      }
+      .preset-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+      }
+
+      .mode-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 3px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+      }
+      .mode-tab {
+        appearance: none;
+        padding: 7px 8px;
+        border-radius: 8px;
+        border: 0;
+        background: transparent;
+        color: rgba(248, 242, 255, 0.72);
+        font-family: inherit;
+        font-size: 0.74rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.16s ease, color 0.16s ease;
+      }
+      .mode-tab.active {
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.28);
+        color: #ffffff;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .field-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.75rem;
+        color: rgba(248, 242, 255, 0.86);
+      }
+      .field-val {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.72rem;
+        color: var(--accent-mid);
+      }
+
+      .color-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      input[type="color"] {
+        width: 34px;
+        height: 28px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 8px;
+        background: transparent;
+        cursor: pointer;
+        padding: 2px;
+      }
+      .swatches {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .swatch {
+        width: 21px;
+        height: 21px;
+        border-radius: 999px;
+        border: 2px solid rgba(255, 255, 255, 0.22);
+        cursor: pointer;
+        padding: 0;
+        transition: transform 0.14s ease, border-color 0.14s ease;
+      }
+      .swatch:hover {
+        transform: scale(1.14);
+      }
+      .swatch.active {
+        border-color: #ffffff;
+        transform: scale(1.14);
+      }
+
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+        cursor: pointer;
+        height: 5px;
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 0.77rem;
+        color: rgba(248, 242, 255, 0.88);
+      }
+      .toggle-pill {
+        appearance: none;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+        color: rgba(248, 242, 255, 0.78);
+        font-family: inherit;
+        font-size: 0.72rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .toggle-pill.active {
+        border-color: var(--accent);
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.28);
+        color: #ffffff;
+      }
+
+      .action-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 2px;
+      }
+      .ui-btn {
+        appearance: none;
+        padding: 9px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.56);
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22);
+        color: #f8f2ff;
+        font-family: inherit;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.16s ease, border-color 0.16s ease;
+      }
+      .ui-btn:hover {
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36);
+        border-color: var(--accent);
+      }
+      .ui-btn.ghost {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.14);
+      }
+      .ui-btn.ghost:hover {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      @media (max-width: 640px) {
+        .edit-trigger {
+          top: max(10px, env(safe-area-inset-top, 10px));
+          right: max(10px, env(safe-area-inset-right, 10px));
+          padding: 6px 11px;
+          font-size: 0.74rem;
+          gap: 5px;
+        }
+        .editor-drawer {
+          width: 100vw;
+          border-left: 0;
+        }
+        .drawer-header {
+          padding: calc(max(10px, env(safe-area-inset-top, 10px)) + 4px) 96px 12px 14px;
+        }
+        .drawer-body {
+          padding: 12px 14px calc(36px + env(safe-area-inset-bottom, 0px));
+        }
+      }
+      @media (max-height: 480px) {
+        .drawer-header {
+          padding-top: 10px;
+          padding-bottom: 8px;
+        }
+        .drawer-sub {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Espiral de Flor luminosa editable con degradados y partículas"></canvas>
+
+    <button
+      class="edit-trigger"
+      id="editTrigger"
+      type="button"
+      aria-expanded="false"
+      aria-controls="editorDrawer"
+      title="Personalizar colores, degradados, brillo y partículas"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+      </svg>
+      <span id="editTriggerLabel">Editar</span>
+    </button>
+
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+    <aside class="editor-drawer" id="editorDrawer" aria-label="Editor de Espiral de Flor">
+      <div class="drawer-header">
+        <div class="drawer-title">Personalizar Flor</div>
+        <div class="drawer-sub">Paletas, degradados, brillo neón y lluvia de partículas</div>
+      </div>
+
+      <div class="drawer-body">
+        <section class="editor-section">
+          <div class="section-label">Paletas Destacadas</div>
+          <div class="preset-grid" id="presetGrid">
+            <button class="preset-btn active" type="button" data-preset="rainbow">
+              <span class="preset-dot" style="background:conic-gradient(#ff3b5c,#ffbe0b,#22f59e,#00c8ff,#a855f7,#ff3b5c)"></span>
+              Arcoíris Neón
+            </button>
+            <button class="preset-btn" type="button" data-preset="ruby">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#8a0024,#ff1e56,#ff9eb5)"></span>
+              Rubí Rojo
+            </button>
+            <button class="preset-btn" type="button" data-preset="sapphire">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#1d4ed8,#00b4ff,#a5f3fc)"></span>
+              Zafiro Azul
+            </button>
+            <button class="preset-btn" type="button" data-preset="sakura">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#be185d,#ff69b4,#ffe0f2)"></span>
+              Rosa Sakura
+            </button>
+            <button class="preset-btn" type="button" data-preset="amethyst">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#4c1d95,#a855f7,#f5d0fe)"></span>
+              Amatista Morado
+            </button>
+            <button class="preset-btn" type="button" data-preset="sunset">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#be123c,#ff6b1a,#fde047)"></span>
+              Atardecer Oro
+            </button>
+            <button class="preset-btn" type="button" data-preset="aurora">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#047857,#10f5a8,#67e8f9)"></span>
+              Aurora Menta
+            </button>
+            <button class="preset-btn" type="button" data-preset="cyber">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#00f0ff,#9333ea,#ff2e97)"></span>
+              Neón Ciber
+            </button>
+          </div>
+        </section>
+
+        <section class="editor-section">
+          <div class="section-label">Modo de Color</div>
+          <div class="mode-tabs" role="tablist">
+            <button class="mode-tab active" id="modeRainbowBtn" type="button" data-mode="rainbow">Arcoíris HSV</button>
+            <button class="mode-tab" id="modeGradientBtn" type="button" data-mode="gradient">Degradado 3 tonos</button>
+          </div>
+
+          <div id="rainbowControls">
+            <div class="field">
+              <div class="field-head">
+                <label for="hueOffsetInput">Color inicial del arcoíris</label>
+                <span class="field-val" id="hueOffsetVal">0°</span>
+              </div>
+              <input id="hueOffsetInput" type="range" min="0" max="360" step="5" value="0" />
+            </div>
+            <div class="field" style="margin-top:8px">
+              <div class="field-head">
+                <label for="hueSpanInput">Rango de colores</label>
+                <span class="field-val" id="hueSpanVal">108%</span>
+              </div>
+              <input id="hueSpanInput" type="range" min="0.35" max="2.2" step="0.05" value="1.08" />
+            </div>
+          </div>
+
+          <div id="gradientControls" hidden>
+            <div class="field">
+              <div class="field-head">
+                <label for="c1Input">Centro de la flor</label>
+                <span class="field-val" id="c1Val">#99002e</span>
+              </div>
+              <div class="color-row">
+                <input id="c1Input" type="color" value="#99002e" />
+                <div class="swatches" data-target="c1">
+                  <button class="swatch" type="button" data-color="#99002e" style="background:#99002e"></button>
+                  <button class="swatch" type="button" data-color="#1d4ed8" style="background:#1d4ed8"></button>
+                  <button class="swatch" type="button" data-color="#be185d" style="background:#be185d"></button>
+                  <button class="swatch" type="button" data-color="#4c1d95" style="background:#4c1d95"></button>
+                  <button class="swatch" type="button" data-color="#047857" style="background:#047857"></button>
+                  <button class="swatch" type="button" data-color="#00f0ff" style="background:#00f0ff"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:8px">
+              <div class="field-head">
+                <label for="c2Input">Pétalos intermedios</label>
+                <span class="field-val" id="c2Val">#ff1e56</span>
+              </div>
+              <div class="color-row">
+                <input id="c2Input" type="color" value="#ff1e56" />
+                <div class="swatches" data-target="c2">
+                  <button class="swatch" type="button" data-color="#ff1e56" style="background:#ff1e56"></button>
+                  <button class="swatch" type="button" data-color="#00b4ff" style="background:#00b4ff"></button>
+                  <button class="swatch" type="button" data-color="#ff69b4" style="background:#ff69b4"></button>
+                  <button class="swatch" type="button" data-color="#a855f7" style="background:#a855f7"></button>
+                  <button class="swatch" type="button" data-color="#ff6b1a" style="background:#ff6b1a"></button>
+                  <button class="swatch" type="button" data-color="#10f5a8" style="background:#10f5a8"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:8px">
+              <div class="field-head">
+                <label for="c3Input">Borde luminoso exterior</label>
+                <span class="field-val" id="c3Val">#ffadc2</span>
+              </div>
+              <div class="color-row">
+                <input id="c3Input" type="color" value="#ffadc2" />
+                <div class="swatches" data-target="c3">
+                  <button class="swatch" type="button" data-color="#ffadc2" style="background:#ffadc2"></button>
+                  <button class="swatch" type="button" data-color="#a5f3fc" style="background:#a5f3fc"></button>
+                  <button class="swatch" type="button" data-color="#ffe4f3" style="background:#ffe4f3"></button>
+                  <button class="swatch" type="button" data-color="#f5d0fe" style="background:#f5d0fe"></button>
+                  <button class="swatch" type="button" data-color="#fde047" style="background:#fde047"></button>
+                  <button class="swatch" type="button" data-color="#ffffff" style="background:#ffffff"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="bgInput">Aura del fondo</label>
+              <span class="field-val" id="bgVal">#140826</span>
+            </div>
+            <div class="color-row">
+              <input id="bgInput" type="color" value="#140826" />
+              <div class="swatches" data-target="bgAura">
+                <button class="swatch" type="button" data-color="#140826" style="background:#140826"></button>
+                <button class="swatch" type="button" data-color="#260410" style="background:#260410"></button>
+                <button class="swatch" type="button" data-color="#041630" style="background:#041630"></button>
+                <button class="swatch" type="button" data-color="#24051a" style="background:#24051a"></button>
+                <button class="swatch" type="button" data-color="#1b0630" style="background:#1b0630"></button>
+                <button class="swatch" type="button" data-color="#041c17" style="background:#041c17"></button>
+                <button class="swatch" type="button" data-color="#000000" style="background:#000000"></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="editor-section">
+          <div class="section-label">Brillo, Partículas &amp; Movimiento</div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="bloomInput">Intensidad de brillo (Bloom)</label>
+              <span class="field-val" id="bloomVal">125%</span>
+            </div>
+            <input id="bloomInput" type="range" min="0" max="1.8" step="0.05" value="1.25" />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="particlesInput">Cantidad de partículas</label>
+              <span class="field-val" id="particlesVal">115%</span>
+            </div>
+            <input id="particlesInput" type="range" min="0" max="1.5" step="0.05" value="1.15" />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="lineInput">Grosor de los pétalos</label>
+              <span class="field-val" id="lineVal">2.1 px</span>
+            </div>
+            <input id="lineInput" type="range" min="1.2" max="3.4" step="0.1" value="2.1" />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="speedInput">Velocidad de dibujo</label>
+              <span class="field-val" id="speedVal">1.00×</span>
+            </div>
+            <input id="speedInput" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+          </div>
+
+          <div class="toggle-row">
+            <span>Rotación hipnótica suave</span>
+            <button class="toggle-pill active" id="spinToggleBtn" type="button">Activa</button>
+          </div>
+
+          <div class="action-row">
+            <button class="ui-btn" id="btnReplayDrawer" type="button">↻ Dibujar de nuevo</button>
+            <button class="ui-btn ghost" id="btnResetDrawer" type="button">↺ Restablecer</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <script src="shared/scene-ui.js" data-auto-back="false"></script>
+    <script>
+      (() => {
+        "use strict";
+
+        const { clamp, lerp, easeOutCubic, smoothstep } = window.LoveMath;
+        const canvas = document.getElementById("stage");
+        const ctx = canvas.getContext("2d", { alpha: false });
+
+        // Geometría fiel al algoritmo Turtle original (180 trazos curvos)
+        const TOTAL_STEPS = 180;
+        const DRAW_DURATION_SEC = 8.0;
+        const DEG = Math.PI / 180;
+        const ARC_SEGS = 22;
+
+        const PRESETS = {
+          rainbow: {
+            mode: "rainbow",
+            hueOffset: 0,
+            hueSpan: 1.08,
+            c1: "#ff3b5c",
+            c2: "#22f59e",
+            c3: "#a855f7",
+            bgAura: "#140826",
+            accent: "#c084fc",
+          },
+          ruby: {
+            mode: "gradient",
+            hueOffset: 0,
+            hueSpan: 1.08,
+            c1: "#99002e",
+            c2: "#ff1e56",
+            c3: "#ffadc2",
+            bgAura: "#260410",
+            accent: "#ff2a62",
+          },
+          sapphire: {
+            mode: "gradient",
+            hueOffset: 205,
+            hueSpan: 1.08,
+            c1: "#1d4ed8",
+            c2: "#00b4ff",
+            c3: "#a5f3fc",
+            bgAura: "#041630",
+            accent: "#38bdf8",
+          },
+          sakura: {
+            mode: "gradient",
+            hueOffset: 330,
+            hueSpan: 1.08,
+            c1: "#be185d",
+            c2: "#ff69b4",
+            c3: "#ffe4f3",
+            bgAura: "#24051a",
+            accent: "#ff69b4",
+          },
+          amethyst: {
+            mode: "gradient",
+            hueOffset: 270,
+            hueSpan: 1.08,
+            c1: "#4c1d95",
+            c2: "#a855f7",
+            c3: "#f5d0fe",
+            bgAura: "#1b0630",
+            accent: "#c084fc",
+          },
+          sunset: {
+            mode: "gradient",
+            hueOffset: 15,
+            hueSpan: 1.08,
+            c1: "#be123c",
+            c2: "#ff6b1a",
+            c3: "#fde047",
+            bgAura: "#240a05",
+            accent: "#fb923c",
+          },
+          aurora: {
+            mode: "gradient",
+            hueOffset: 155,
+            hueSpan: 1.08,
+            c1: "#047857",
+            c2: "#10f5a8",
+            c3: "#80f8ff",
+            bgAura: "#041c17",
+            accent: "#34d399",
+          },
+          cyber: {
+            mode: "gradient",
+            hueOffset: 190,
+            hueSpan: 1.08,
+            c1: "#00f0ff",
+            c2: "#9333ea",
+            c3: "#ff2e97",
+            bgAura: "#0b0724",
+            accent: "#e879f9",
+          },
+        };
+
+        const state = {
+          preset: "rainbow",
+          mode: "rainbow",
+          hueOffset: 0,
+          hueSpan: 1.08,
+          c1: "#ff3b5c",
+          c2: "#22f59e",
+          c3: "#a855f7",
+          bgAura: "#140826",
+          bloomIntensity: 1.25,
+          particleDensity: 1.15,
+          lineWidthBase: 2.1,
+          speed: 1.0,
+          spinEnabled: true,
+          glowEnabled: true,
+        };
+
+        function hexToRgb(hex) {
+          const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "#ffffff");
+          if (!m) return { r: 255, g: 255, b: 255 };
+          return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+        }
+
+        function mixRgb(a, b, t) {
+          const u = clamp(t, 0, 1);
+          return {
+            r: Math.round(a.r + (b.r - a.r) * u),
+            g: Math.round(a.g + (b.g - a.g) * u),
+            b: Math.round(a.b + (b.b - a.b) * u),
+          };
+        }
+
+        function rgbaStr(c, a) {
+          return `rgba(${c.r}, ${c.g}, ${c.b}, ${clamp(a, 0, 1).toFixed(3)})`;
+        }
+
+        function rgbStr(c) {
+          return `rgb(${c.r}, ${c.g}, ${c.b})`;
+        }
+
+        function hsvToRgb(h, s, v) {
+          const hn = ((h % 1) + 1) % 1;
+          const i = Math.floor(hn * 6);
+          const f = hn * 6 - i;
+          const p = v * (1 - s);
+          const q = v * (1 - f * s);
+          const t = v * (1 - (1 - f) * s);
+          let r, g, b;
+          switch (i % 6) {
+            case 0: r = v; g = t; b = p; break;
+            case 1: r = q; g = v; b = p; break;
+            case 2: r = p; g = v; b = t; break;
+            case 3: r = p; g = q; b = v; break;
+            case 4: r = t; g = p; b = v; break;
+            default: r = v; g = p; b = q; break;
+          }
+          return { r: Math.round(r * 255), g: Math.round(g * 255), b: Math.round(b * 255) };
+        }
+
+        function getStrokeRgb(stepIdx) {
+          const u = stepIdx / (TOTAL_STEPS - 1);
+          if (state.mode === "rainbow") {
+            const h = state.hueOffset / 360 + u * state.hueSpan;
+            return hsvToRgb(h, 0.92, 1.0);
+          }
+          const rgb1 = hexToRgb(state.c1);
+          const rgb2 = hexToRgb(state.c2);
+          const rgb3 = hexToRgb(state.c3);
+          return u < 0.52 ? mixRgb(rgb1, rgb2, u / 0.52) : mixRgb(rgb2, rgb3, (u - 0.52) / 0.48);
+        }
+
+        function createRng(seed) {
+          let a = seed >>> 0;
+          return () => {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            let r = Math.imul(a ^ (a >>> 15), 1 | a);
+            r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+            return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        function buildTurtleSpiral() {
+          const strokes = [];
+          let x = 0;
+          let y = 0;
+          let heading = 0;
+          let minX = 0, maxX = 0, minY = 0, maxY = 0;
+
+          const touch = (px, py) => {
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+          };
+
+          for (let i = 0; i < TOTAL_STEPS; i++) {
+            const pts = [[x, y]];
+            heading += 179 * DEG;
+
+            const stepLen = i * 0.1;
+            x -= Math.cos(heading) * stepLen;
+            y -= Math.sin(heading) * stepLen;
+            pts.push([x, y]);
+            touch(x, y);
+
+            const radius = i * 0.25;
+            const ext = 120 * DEG;
+            if (radius > 1e-6) {
+              const cx = x - radius * Math.sin(heading);
+              const cy = y + radius * Math.cos(heading);
+              const a0 = heading - Math.PI * 0.5;
+              for (let k = 1; k <= ARC_SEGS; k++) {
+                const a = a0 + (ext * k) / ARC_SEGS;
+                const px = cx + radius * Math.cos(a);
+                const py = cy + radius * Math.sin(a);
+                pts.push([px, py]);
+                touch(px, py);
+              }
+              heading += ext;
+              x = pts[pts.length - 1][0];
+              y = pts[pts.length - 1][1];
+            } else {
+              heading += ext;
+            }
+
+            heading -= 14 * DEG;
+            x += Math.cos(heading) * stepLen;
+            y += Math.sin(heading) * stepLen;
+            pts.push([x, y]);
+            touch(x, y);
+
+            if (radius > 1e-6) {
+              const cx = x - radius * Math.sin(heading);
+              const cy = y + radius * Math.cos(heading);
+              const a0 = heading - Math.PI * 0.5;
+              for (let k = 1; k <= ARC_SEGS; k++) {
+                const a = a0 + (ext * k) / ARC_SEGS;
+                const px = cx + radius * Math.cos(a);
+                const py = cy + radius * Math.sin(a);
+                pts.push([px, py]);
+                touch(px, py);
+              }
+              heading += ext;
+              x = pts[pts.length - 1][0];
+              y = pts[pts.length - 1][1];
+            } else {
+              heading += ext;
+            }
+
+            const cum = new Float32Array(pts.length);
+            let totalLen = 0;
+            for (let k = 1; k < pts.length; k++) {
+              totalLen += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+              cum[k] = totalLen;
+            }
+
+            strokes.push({ pts, cum, totalLen });
+          }
+
+          const spanW = Math.max(10, maxX - minX);
+          const spanH = Math.max(10, maxY - minY);
+          return {
+            strokes,
+            cx: (minX + maxX) * 0.5,
+            cy: (minY + maxY) * 0.5,
+            spanW,
+            spanH,
+            radius: Math.hypot(spanW * 0.5, spanH * 0.5),
+          };
+        }
+
+        const spiral = buildTurtleSpiral();
+
+        // Capa transparente HD donde se hornea la flor (permite rotar y hacer bloom limpio a 60 FPS)
+        const FLOWER_TEX_LOGICAL = 840;
+        const FLOWER_TEX_SCALE = 2; // 1680×1680 px internos
+        const FLOWER_TEX_HALF = FLOWER_TEX_LOGICAL * 0.5;
+        const flowerLayer = document.createElement("canvas");
+        flowerLayer.width = FLOWER_TEX_LOGICAL * FLOWER_TEX_SCALE;
+        flowerLayer.height = FLOWER_TEX_LOGICAL * FLOWER_TEX_SCALE;
+        const flowerCtx = flowerLayer.getContext("2d");
+
+        // Buffers de bloom óptico multi-escala (1/4 y 1/8 de resolución)
+        const bloomMid = document.createElement("canvas");
+        const bloomMidCtx = bloomMid.getContext("2d", { alpha: false });
+        const bloomWide = document.createElement("canvas");
+        const bloomWideCtx = bloomWide.getContext("2d", { alpha: false });
+
+        // Sprites HD (96×96) pre-renderizados para partículas y destellos (0 createRadialGradient por frame)
+        const SPRITE_SZ = 96;
+        let spriteKey = "";
+        let glowSprites = [];
+        let starSprite = null;
+
+        function makeGlowSprite(col) {
+          const c = document.createElement("canvas");
+          c.width = SPRITE_SZ;
+          c.height = SPRITE_SZ;
+          const g = c.getContext("2d");
+          const h = SPRITE_SZ * 0.5;
+          const grad = g.createRadialGradient(h, h, 1, h, h, h);
+          grad.addColorStop(0.0, "rgba(255, 255, 255, 0.96)");
+          grad.addColorStop(0.24, rgbaStr(col, 0.85));
+          grad.addColorStop(0.58, rgbaStr(col, 0.28));
+          grad.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          g.fillStyle = grad;
+          g.fillRect(0, 0, SPRITE_SZ, SPRITE_SZ);
+          return c;
+        }
+
+        function makeStarSprite(col) {
+          const c = document.createElement("canvas");
+          c.width = SPRITE_SZ;
+          c.height = SPRITE_SZ;
+          const g = c.getContext("2d");
+          const h = SPRITE_SZ * 0.5;
+          const grad = g.createRadialGradient(h, h, 1, h, h, h * 0.92);
+          grad.addColorStop(0.0, "rgba(255, 255, 255, 1)");
+          grad.addColorStop(0.28, rgbaStr(col, 0.72));
+          grad.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          g.fillStyle = grad;
+          g.fillRect(0, 0, SPRITE_SZ, SPRITE_SZ);
+
+          // Destello de 4 puntas fino
+          g.save();
+          g.translate(h, h);
+          g.fillStyle = "rgba(255, 255, 255, 0.92)";
+          for (let a = 0; a < 2; a++) {
+            g.beginPath();
+            g.ellipse(0, 0, h * 0.86, h * 0.055, (a * Math.PI) / 2, 0, Math.PI * 2);
+            g.fill();
+          }
+          g.restore();
+          return c;
+        }
+
+        function getPaletteSampleColors() {
+          if (state.mode === "rainbow") {
+            return [0.0, 0.17, 0.36, 0.54, 0.74, 0.9].map((f) =>
+              hsvToRgb(state.hueOffset / 360 + f * state.hueSpan, 0.9, 1.0)
+            );
+          }
+          const rgb1 = hexToRgb(state.c1);
+          const rgb2 = hexToRgb(state.c2);
+          const rgb3 = hexToRgb(state.c3);
+          return [
+            rgb1,
+            mixRgb(rgb1, rgb2, 0.5),
+            rgb2,
+            mixRgb(rgb2, rgb3, 0.5),
+            rgb3,
+            mixRgb(rgb3, { r: 255, g: 255, b: 255 }, 0.45),
+          ];
+        }
+
+        function ensureSprites() {
+          const key = `${state.mode}|${state.hueOffset}|${state.hueSpan}|${state.c1}|${state.c2}|${state.c3}`;
+          if (key === spriteKey) return;
+          spriteKey = key;
+          const cols = getPaletteSampleColors();
+          glowSprites = cols.map((c) => makeGlowSprite(c));
+          starSprite = makeStarSprite(cols[2] || cols[0]);
+        }
+
+        // Poblaciones de partículas ambientales (coordenadas normalizadas [0..1] para 100% del viewport)
+        const rng = createRng(2026);
+        const bgStars = Array.from({ length: 170 }, () => ({
+          u: rng(),
+          v: rng(),
+          r: 0.65 + rng() * 1.55,
+          phase: rng() * Math.PI * 2,
+          spd: 1.1 + rng() * 2.2,
+          colorIdx: Math.floor(rng() * 6),
+        }));
+
+        const floatMotes = Array.from({ length: 95 }, () => ({
+          u: rng(),
+          v: rng(),
+          r: 3.2 + rng() * 9.5,
+          spdY: 0.012 + rng() * 0.032,
+          driftX: 12 + rng() * 34,
+          phase: rng() * Math.PI * 2,
+          twSpd: 1.0 + rng() * 2.1,
+          colorIdx: Math.floor(rng() * 6),
+          alpha: 0.35 + rng() * 0.55,
+          isStar: rng() > 0.78,
+        }));
+
+        const orbitalDust = Array.from({ length: 64 }, () => ({
+          angle: rng() * Math.PI * 2,
+          radFrac: 0.25 + rng() * 0.92,
+          omega: (rng() > 0.5 ? 1 : -1) * (0.08 + rng() * 0.22),
+          r: 2.8 + rng() * 6.4,
+          phase: rng() * Math.PI * 2,
+          colorIdx: Math.floor(rng() * 6),
+        }));
+
+        const liveSparks = [];
+
+        function spawnSpark(x, y, colIdx, burst = false) {
+          if (liveSparks.length > 260) return;
+          const ang = Math.random() * Math.PI * 2;
+          const spd = burst ? 40 + Math.random() * 170 : 12 + Math.random() * 58;
+          liveSparks.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - (burst ? 18 : 10),
+            r: burst ? 5 + Math.random() * 9 : 3.5 + Math.random() * 6.5,
+            life: burst ? 0.7 + Math.random() * 0.75 : 0.65 + Math.random() * 0.65,
+            age: 0,
+            colorIdx: colIdx % 6,
+            isStar: Math.random() > 0.55,
+          });
+        }
+
+        function spawnClickBurst(x, y) {
+          const count = Math.max(12, Math.round(28 * Math.max(0.5, state.particleDensity)));
+          for (let i = 0; i < count; i++) {
+            spawnSpark(x, y, i % 6, true);
+          }
+        }
+
+        // Conversión de coordenadas Turtle -> textura HD de la flor
+        const texFitScale = (FLOWER_TEX_LOGICAL * 0.86) / Math.max(spiral.spanW, spiral.spanH);
+        function toFlowerTex(pt) {
+          return [
+            FLOWER_TEX_HALF + (pt[0] - spiral.cx) * texFitScale,
+            FLOWER_TEX_HALF - (pt[1] - spiral.cy) * texFitScale,
+          ];
+        }
+
+        function drawStrokeOnFlower(g, stepIdx, frac = 1.0) {
+          const stroke = spiral.strokes[stepIdx];
+          const pts = stroke.pts;
+          if (pts.length < 2) return null;
+
+          const col = getStrokeRgb(stepIdx);
+          g.strokeStyle = rgbStr(col);
+          g.lineWidth = state.lineWidthBase * (FLOWER_TEX_LOGICAL / 760);
+          g.lineCap = "round";
+          g.lineJoin = "round";
+          g.beginPath();
+
+          const p0 = toFlowerTex(pts[0]);
+          g.moveTo(p0[0], p0[1]);
+
+          let tipTex = p0;
+          if (frac >= 0.999 || stroke.totalLen <= 1e-6) {
+            for (let k = 1; k < pts.length; k++) {
+              const pk = toFlowerTex(pts[k]);
+              g.lineTo(pk[0], pk[1]);
+              tipTex = pk;
+            }
+          } else {
+            const targetLen = stroke.totalLen * Math.max(0, frac);
+            for (let k = 1; k < pts.length; k++) {
+              const prevDist = stroke.cum[k - 1];
+              const curDist = stroke.cum[k];
+              if (curDist <= targetLen) {
+                const pk = toFlowerTex(pts[k]);
+                g.lineTo(pk[0], pk[1]);
+                tipTex = pk;
+              } else {
+                const segLen = curDist - prevDist;
+                const t = segLen > 1e-6 ? (targetLen - prevDist) / segLen : 0;
+                const ix = pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t;
+                const iy = pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t;
+                tipTex = toFlowerTex([ix, iy]);
+                g.lineTo(tipTex[0], tipTex[1]);
+                break;
+              }
+            }
+          }
+          g.stroke();
+          return { tipTex, col };
+        }
+
+        const view = { w: 960, h: 640, dpr: 1, cx: 480, cy: 320, drawSize: 600 };
+        let bakedCount = 0;
+        let elapsed = 0;
+        let spinTime = 0;
+        let lastTs = performance.now();
+        let paused = false;
+        let sparkEmitAcc = 0;
+
+        function resetFlowerLayer(rebakeCurrent = false) {
+          flowerCtx.setTransform(FLOWER_TEX_SCALE, 0, 0, FLOWER_TEX_SCALE, 0, 0);
+          flowerCtx.clearRect(0, 0, FLOWER_TEX_LOGICAL, FLOWER_TEX_LOGICAL);
+          const prevCount = bakedCount;
+          bakedCount = 0;
+          if (rebakeCurrent && prevCount > 0) {
+            for (let i = 0; i < prevCount; i++) {
+              drawStrokeOnFlower(flowerCtx, i, 1.0);
+            }
+            bakedCount = prevCount;
+          }
+        }
+
+        function resize() {
+          view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+          view.w = window.innerWidth;
+          view.h = window.innerHeight;
+          canvas.width = Math.max(2, Math.round(view.w * view.dpr));
+          canvas.height = Math.max(2, Math.round(view.h * view.dpr));
+          canvas.style.width = `${view.w}px`;
+          canvas.style.height = `${view.h}px`;
+
+          view.cx = view.w * 0.5;
+          view.cy = view.h * 0.5;
+          const pad = Math.min(view.w, view.h) < 520 ? 0.94 : 0.9;
+          view.drawSize = Math.min(view.w, view.h) * pad;
+
+          bloomMid.width = Math.max(96, Math.round(canvas.width * 0.25));
+          bloomMid.height = Math.max(96, Math.round(canvas.height * 0.25));
+          bloomWide.width = Math.max(64, Math.round(canvas.width * 0.12));
+          bloomWide.height = Math.max(64, Math.round(canvas.height * 0.12));
+        }
+
+        window.addEventListener("resize", resize);
+        resize();
+
+        function applyAccentTheme() {
+          const accentHex =
+            state.mode === "rainbow"
+              ? (PRESETS[state.preset] ? PRESETS[state.preset].accent : "#c084fc")
+              : state.c2;
+          const rgb = hexToRgb(accentHex);
+          const mid = mixRgb(rgb, { r: 255, g: 255, b: 255 }, 0.45);
+          const root = document.documentElement.style;
+          root.setProperty("--accent", accentHex);
+          root.setProperty("--accent-r", String(rgb.r));
+          root.setProperty("--accent-g", String(rgb.g));
+          root.setProperty("--accent-b", String(rgb.b));
+          root.setProperty("--accent-mid", rgbStr(mid));
+          document.body.style.background = state.bgAura;
+          if (window.LoveSceneUI && typeof window.LoveSceneUI.applyTheme === "function") {
+            window.LoveSceneUI.applyTheme({
+              border: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.38)`,
+              borderHover: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.78)`,
+            });
+          }
+        }
+
+        const ui = window.LoveSceneUI.mount({
+          hint: "Click: chispas · Espacio · R · G",
+          buttons: [
+            { id: "btnGlow", label: "Glow: ON", title: "Activar / desactivar brillo (G)", onClick: toggleGlow },
+            { id: "btnPause", label: "Pausar", title: "Pausar o reanudar (Espacio)", onClick: togglePause },
+            { id: "btnRestart", label: "↻ Repetir", title: "Reiniciar espiral (R)", onClick: restart },
+          ],
+        });
+
+        function syncHud() {
+          ui.btnPause.textContent = paused ? "Reanudar" : "Pausar";
+          ui.btnGlow.textContent = state.glowEnabled ? "Glow: ON" : "Glow: OFF";
+        }
+
+        function togglePause() {
+          paused = !paused;
+          syncHud();
+        }
+
+        function toggleGlow() {
+          state.glowEnabled = !state.glowEnabled;
+          syncHud();
+        }
+
+        function restart() {
+          elapsed = 0;
+          spinTime = 0;
+          paused = false;
+          liveSparks.length = 0;
+          resetFlowerLayer(false);
+          syncHud();
+        }
+
+        // ---- Controles del drawer Editar ----
+        const editTrigger = document.getElementById("editTrigger");
+        const editTriggerLabel = document.getElementById("editTriggerLabel");
+        const editorDrawer = document.getElementById("editorDrawer");
+        const drawerBackdrop = document.getElementById("drawerBackdrop");
+        const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
+        const modeRainbowBtn = document.getElementById("modeRainbowBtn");
+        const modeGradientBtn = document.getElementById("modeGradientBtn");
+        const rainbowControls = document.getElementById("rainbowControls");
+        const gradientControls = document.getElementById("gradientControls");
+
+        const hueOffsetInput = document.getElementById("hueOffsetInput");
+        const hueOffsetVal = document.getElementById("hueOffsetVal");
+        const hueSpanInput = document.getElementById("hueSpanInput");
+        const hueSpanVal = document.getElementById("hueSpanVal");
+        const c1Input = document.getElementById("c1Input");
+        const c1Val = document.getElementById("c1Val");
+        const c2Input = document.getElementById("c2Input");
+        const c2Val = document.getElementById("c2Val");
+        const c3Input = document.getElementById("c3Input");
+        const c3Val = document.getElementById("c3Val");
+        const bgInput = document.getElementById("bgInput");
+        const bgVal = document.getElementById("bgVal");
+
+        const bloomInput = document.getElementById("bloomInput");
+        const bloomVal = document.getElementById("bloomVal");
+        const particlesInput = document.getElementById("particlesInput");
+        const particlesVal = document.getElementById("particlesVal");
+        const lineInput = document.getElementById("lineInput");
+        const lineVal = document.getElementById("lineVal");
+        const speedInput = document.getElementById("speedInput");
+        const speedVal = document.getElementById("speedVal");
+        const spinToggleBtn = document.getElementById("spinToggleBtn");
+
+        let drawerOpen = false;
+        function setDrawerOpen(open) {
+          drawerOpen = Boolean(open);
+          editorDrawer.classList.toggle("open", drawerOpen);
+          drawerBackdrop.classList.toggle("open", drawerOpen);
+          editTrigger.classList.toggle("active", drawerOpen);
+          editTrigger.setAttribute("aria-expanded", drawerOpen ? "true" : "false");
+          editTriggerLabel.textContent = drawerOpen ? "Cerrar" : "Editar";
+        }
+
+        editTrigger.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setDrawerOpen(!drawerOpen);
+        });
+        drawerBackdrop.addEventListener("click", () => setDrawerOpen(false));
+        editorDrawer.addEventListener("pointerdown", (e) => e.stopPropagation());
+
+        function syncEditorUI() {
+          presetBtns.forEach((b) => b.classList.toggle("active", b.dataset.preset === state.preset));
+          const isRainbow = state.mode === "rainbow";
+          modeRainbowBtn.classList.toggle("active", isRainbow);
+          modeGradientBtn.classList.toggle("active", !isRainbow);
+          rainbowControls.hidden = !isRainbow;
+          gradientControls.hidden = isRainbow;
+
+          hueOffsetInput.value = String(state.hueOffset);
+          hueOffsetVal.textContent = `${state.hueOffset}°`;
+          hueSpanInput.value = String(state.hueSpan);
+          hueSpanVal.textContent = `${Math.round(state.hueSpan * 100)}%`;
+
+          c1Input.value = state.c1;
+          c1Val.textContent = state.c1;
+          c2Input.value = state.c2;
+          c2Val.textContent = state.c2;
+          c3Input.value = state.c3;
+          c3Val.textContent = state.c3;
+          bgInput.value = state.bgAura;
+          bgVal.textContent = state.bgAura;
+
+          document.querySelectorAll(".swatches").forEach((grp) => {
+            const target = grp.dataset.target;
+            const curVal = String(state[target] || "").toLowerCase();
+            grp.querySelectorAll(".swatch").forEach((sw) => {
+              sw.classList.toggle("active", (sw.dataset.color || "").toLowerCase() === curVal);
+            });
+          });
+
+          bloomInput.value = String(state.bloomIntensity);
+          bloomVal.textContent = `${Math.round(state.bloomIntensity * 100)}%`;
+          particlesInput.value = String(state.particleDensity);
+          particlesVal.textContent = `${Math.round(state.particleDensity * 100)}%`;
+          lineInput.value = String(state.lineWidthBase);
+          lineVal.textContent = `${state.lineWidthBase.toFixed(1)} px`;
+          speedInput.value = String(state.speed);
+          speedVal.textContent = `${state.speed.toFixed(2)}×`;
+          spinToggleBtn.classList.toggle("active", state.spinEnabled);
+          spinToggleBtn.textContent = state.spinEnabled ? "Activa" : "Quieta";
+        }
+
+        function onVisualChange(rebake = true) {
+          applyAccentTheme();
+          ensureSprites();
+          if (rebake) resetFlowerLayer(true);
+          syncEditorUI();
+        }
+
+        function applyPreset(name) {
+          const p = PRESETS[name];
+          if (!p) return;
+          state.preset = name;
+          state.mode = p.mode;
+          state.hueOffset = p.hueOffset;
+          state.hueSpan = p.hueSpan;
+          state.c1 = p.c1;
+          state.c2 = p.c2;
+          state.c3 = p.c3;
+          state.bgAura = p.bgAura;
+          onVisualChange(true);
+        }
+
+        presetBtns.forEach((btn) => {
+          btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+        });
+
+        modeRainbowBtn.addEventListener("click", () => {
+          state.mode = "rainbow";
+          state.preset = "rainbow";
+          onVisualChange(true);
+        });
+        modeGradientBtn.addEventListener("click", () => {
+          state.mode = "gradient";
+          if (state.preset === "rainbow") state.preset = "custom";
+          onVisualChange(true);
+        });
+
+        hueOffsetInput.addEventListener("input", () => {
+          state.hueOffset = Number(hueOffsetInput.value);
+          onVisualChange(true);
+        });
+        hueSpanInput.addEventListener("input", () => {
+          state.hueSpan = Number(hueSpanInput.value);
+          onVisualChange(true);
+        });
+
+        [
+          [c1Input, "c1"],
+          [c2Input, "c2"],
+          [c3Input, "c3"],
+          [bgInput, "bgAura"],
+        ].forEach(([el, key]) => {
+          el.addEventListener("input", () => {
+            state[key] = el.value;
+            if (key !== "bgAura") {
+              state.mode = "gradient";
+              state.preset = "custom";
+            }
+            onVisualChange(key !== "bgAura");
+          });
+        });
+
+        document.querySelectorAll(".swatches").forEach((grp) => {
+          const target = grp.dataset.target;
+          grp.querySelectorAll(".swatch").forEach((sw) => {
+            sw.addEventListener("click", () => {
+              state[target] = sw.dataset.color;
+              if (target !== "bgAura") {
+                state.mode = "gradient";
+                state.preset = "custom";
+              }
+              onVisualChange(target !== "bgAura");
+            });
+          });
+        });
+
+        bloomInput.addEventListener("input", () => {
+          state.bloomIntensity = Number(bloomInput.value);
+          syncEditorUI();
+        });
+        particlesInput.addEventListener("input", () => {
+          state.particleDensity = Number(particlesInput.value);
+          syncEditorUI();
+        });
+        lineInput.addEventListener("input", () => {
+          state.lineWidthBase = Number(lineInput.value);
+          onVisualChange(true);
+        });
+        speedInput.addEventListener("input", () => {
+          state.speed = Number(speedInput.value);
+          syncEditorUI();
+        });
+        spinToggleBtn.addEventListener("click", () => {
+          state.spinEnabled = !state.spinEnabled;
+          syncEditorUI();
+        });
+        document.getElementById("btnReplayDrawer").addEventListener("click", restart);
+        document.getElementById("btnResetDrawer").addEventListener("click", () => {
+          state.bloomIntensity = 1.25;
+          state.particleDensity = 1.15;
+          state.lineWidthBase = 2.1;
+          state.speed = 1.0;
+          state.spinEnabled = true;
+          state.glowEnabled = true;
+          applyPreset("rainbow");
+          syncHud();
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && drawerOpen) {
+            e.preventDefault();
+            setDrawerOpen(false);
+            return;
+          }
+          if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+          if (e.code === "Space") {
+            e.preventDefault();
+            togglePause();
+          } else if (e.key === "r" || e.key === "R") {
+            restart();
+          } else if (e.key === "g" || e.key === "G") {
+            toggleGlow();
+          } else if (e.key >= "1" && e.key <= "8") {
+            const keys = Object.keys(PRESETS);
+            applyPreset(keys[Number(e.key) - 1]);
+          }
+        });
+
+        canvas.addEventListener("pointerdown", (e) => {
+          if (drawerOpen) return;
+          spawnClickBurst(e.clientX, e.clientY);
+        });
+
+        if (window.LoveSceneUI && typeof window.LoveSceneUI.registerExporter === "function") {
+          window.LoveSceneUI.registerExporter({
+            getBaseName: () => `espiral-flor-${state.preset}`,
+            restart: () => restart(),
+          });
+        }
+
+        function renderFrame(dt) {
+          ensureSprites();
+          const progress = clamp(elapsed / DRAW_DURATION_SEC, 0, 1);
+          const exactStep = progress * TOTAL_STEPS;
+          const completed = Math.min(TOTAL_STEPS, Math.floor(exactStep));
+          const partialFrac = exactStep - completed;
+
+          if (completed < bakedCount) {
+            resetFlowerLayer(false);
+          }
+          if (completed > bakedCount) {
+            flowerCtx.setTransform(FLOWER_TEX_SCALE, 0, 0, FLOWER_TEX_SCALE, 0, 0);
+            for (let i = bakedCount; i < completed; i++) {
+              drawStrokeOnFlower(flowerCtx, i, 1.0);
+            }
+            bakedCount = completed;
+          }
+
+          ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+
+          // 1) Fondo cósmico aterciopelado teñido con la paleta activa
+          const auraRgb = hexToRgb(state.bgAura);
+          const midBg = {
+            r: Math.round(auraRgb.r * 0.42),
+            g: Math.round(auraRgb.g * 0.42),
+            b: Math.round(auraRgb.b * 0.42),
+          };
+          const edgeBg = {
+            r: Math.round(auraRgb.r * 0.14),
+            g: Math.round(auraRgb.g * 0.14),
+            b: Math.round(auraRgb.b * 0.14),
+          };
+          const maxR = Math.hypot(view.w * 0.5, view.h * 0.5) * 1.08;
+          const bgGrad = ctx.createRadialGradient(view.cx, view.cy, 6, view.cx, view.cy, maxR);
+          bgGrad.addColorStop(0.0, rgbStr(auraRgb));
+          bgGrad.addColorStop(0.52, rgbStr(midBg));
+          bgGrad.addColorStop(1.0, rgbStr(edgeBg));
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, view.w, view.h);
+
+          // Halo respirante central acorde al color dominante de la flor
+          const sampleCols = getPaletteSampleColors();
+          const heroCol = sampleCols[2] || sampleCols[0];
+          const outerCol = sampleCols[4] || heroCol;
+          const breathe = 0.88 + 0.12 * Math.sin(spinTime * 1.6);
+          const haloR = view.drawSize * (0.34 + 0.24 * easeOutCubic(progress)) * breathe;
+          const centerHalo = ctx.createRadialGradient(view.cx, view.cy, 2, view.cx, view.cy, haloR);
+          centerHalo.addColorStop(0.0, rgbaStr(heroCol, 0.24 * breathe));
+          centerHalo.addColorStop(0.48, rgbaStr(outerCol, 0.09 * breathe));
+          centerHalo.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = centerHalo;
+          ctx.fillRect(0, 0, view.w, view.h);
+
+          // 2) Estrellas de fondo + motas bokeh flotantes (100% viewport)
+          const pDens = state.particleDensity;
+          if (pDens > 0.02) {
+            const nStars = Math.min(bgStars.length, Math.round(bgStars.length * clamp(pDens, 0, 1.2)));
+            for (let i = 0; i < nStars; i++) {
+              const s = bgStars[i];
+              const tw = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(spinTime * s.spd + s.phase));
+              const tint = mixRgb({ r: 255, g: 255, b: 255 }, sampleCols[s.colorIdx % sampleCols.length], 0.32);
+              ctx.fillStyle = rgbaStr(tint, tw * 0.78);
+              ctx.beginPath();
+              ctx.arc(s.u * view.w, s.v * view.h, s.r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            const nMotes = Math.min(floatMotes.length, Math.round(floatMotes.length * clamp(pDens / 1.15, 0, 1.3)));
+            for (let i = 0; i < nMotes; i++) {
+              const m = floatMotes[i];
+              const vNorm = (((m.v - spinTime * m.spdY) % 1) + 1) % 1;
+              const edgeFade = Math.sin(vNorm * Math.PI);
+              const tw = 0.45 + 0.55 * Math.sin(spinTime * m.twSpd + m.phase);
+              const a = m.alpha * edgeFade * tw * clamp(pDens, 0, 1.3) * 0.72;
+              if (a <= 0.02) continue;
+              const mx = m.u * view.w + Math.sin(spinTime * 0.7 + m.phase) * m.driftX;
+              const my = vNorm * view.h;
+              const sz = m.r * 2.2;
+              ctx.globalAlpha = clamp(a, 0, 1);
+              const spr = m.isStar ? starSprite : glowSprites[m.colorIdx % glowSprites.length];
+              ctx.drawImage(spr, mx - sz * 0.5, my - sz * 0.5, sz, sz);
+            }
+            ctx.restore();
+          }
+
+          // 3) Flor Espiral HD (horneada + trazo en curso + rotación hipnótica)
+          const spinAngle = state.spinEnabled ? spinTime * 0.14 : 0;
+          const finishPulse = progress >= 1 ? 1 + 0.014 * Math.sin(spinTime * 1.8) : 1;
+          const drawScale = (view.drawSize / FLOWER_TEX_LOGICAL) * finishPulse;
+
+          ctx.save();
+          ctx.translate(view.cx, view.cy);
+          ctx.rotate(spinAngle);
+          ctx.scale(drawScale, drawScale);
+          ctx.translate(-FLOWER_TEX_HALF, -FLOWER_TEX_HALF);
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(flowerLayer, 0, 0, FLOWER_TEX_LOGICAL, FLOWER_TEX_LOGICAL);
+
+          // Trazo parcial en progreso + punta de luz estelar + emisión de chispas
+          let tipWorld = null;
+          let tipColIdx = Math.floor((completed / TOTAL_STEPS) * 6);
+          if (completed < TOTAL_STEPS && partialFrac > 0.001) {
+            const res = drawStrokeOnFlower(ctx, completed, partialFrac);
+            if (res && res.tipTex) {
+              const lx = (res.tipTex[0] - FLOWER_TEX_HALF) * drawScale;
+              const ly = (res.tipTex[1] - FLOWER_TEX_HALF) * drawScale;
+              const ca = Math.cos(spinAngle);
+              const sa = Math.sin(spinAngle);
+              tipWorld = [view.cx + lx * ca - ly * sa, view.cy + lx * sa + ly * ca];
+            }
+          }
+          ctx.restore();
+
+          // Emisión continua de chispas desde la pluma (o desde el aura de pétalos al terminar)
+          if (!paused && pDens > 0.05) {
+            sparkEmitAcc += dt * (completed < TOTAL_STEPS ? 36 : 14) * pDens;
+            while (sparkEmitAcc >= 1) {
+              sparkEmitAcc -= 1;
+              if (tipWorld) {
+                spawnSpark(tipWorld[0], tipWorld[1], tipColIdx, false);
+              } else if (progress >= 0.99) {
+                const a = Math.random() * Math.PI * 2;
+                const rad = view.drawSize * (0.14 + Math.random() * 0.32);
+                spawnSpark(view.cx + Math.cos(a) * rad, view.cy + Math.sin(a) * rad, Math.floor(Math.random() * 6), false);
+              }
+            }
+          }
+
+          // 4) Partículas orbitales + chispas vivas + destello de punta (aditivo)
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+
+          if (pDens > 0.05) {
+            const orbitVis = smoothstep(0.08, 0.85, progress);
+            const nOrb = Math.min(orbitalDust.length, Math.round(orbitalDust.length * clamp(pDens, 0, 1.3)));
+            const baseR = view.drawSize * 0.44;
+            for (let i = 0; i < nOrb; i++) {
+              const o = orbitalDust[i];
+              const ang = o.angle + spinTime * o.omega;
+              const rr = baseR * o.radFrac * (0.4 + 0.6 * easeOutCubic(progress));
+              const ox = view.cx + Math.cos(ang) * rr;
+              const oy = view.cy + Math.sin(ang) * rr;
+              const tw = 0.42 + 0.58 * Math.sin(spinTime * 2.6 + o.phase);
+              ctx.globalAlpha = clamp(orbitVis * tw * 0.82, 0, 1);
+              const sz = o.r * 2.4;
+              ctx.drawImage(glowSprites[o.colorIdx % glowSprites.length], ox - sz * 0.5, oy - sz * 0.5, sz, sz);
+            }
+          }
+
+          for (let i = liveSparks.length - 1; i >= 0; i--) {
+            const sp = liveSparks[i];
+            if (!paused) {
+              sp.age += dt;
+              sp.x += sp.vx * dt;
+              sp.y += sp.vy * dt;
+              sp.vx *= 0.965;
+              sp.vy = sp.vy * 0.965 - 8 * dt;
+            }
+            if (sp.age >= sp.life) {
+              liveSparks.splice(i, 1);
+              continue;
+            }
+            const k = 1 - sp.age / sp.life;
+            const sz = sp.r * (0.65 + 0.9 * k) * 2.3;
+            ctx.globalAlpha = clamp(k * 0.95, 0, 1);
+            const spr = sp.isStar ? starSprite : glowSprites[sp.colorIdx % glowSprites.length];
+            ctx.drawImage(spr, sp.x - sz * 0.5, sp.y - sz * 0.5, sz, sz);
+          }
+
+          if (tipWorld) {
+            ctx.globalAlpha = 0.98;
+            const tipSz = 30;
+            ctx.drawImage(starSprite, tipWorld[0] - tipSz * 0.5, tipWorld[1] - tipSz * 0.5, tipSz, tipSz);
+          }
+          ctx.restore();
+
+          // 5) Bloom óptico multi-escala (2 pasadas: 1/4 res + 1/8 res)
+          if (state.glowEnabled && state.bloomIntensity > 0.01) {
+            const bw1 = bloomMid.width;
+            const bh1 = bloomMid.height;
+            bloomMidCtx.setTransform(1, 0, 0, 1, 0, 0);
+            bloomMidCtx.fillStyle = "#000000";
+            bloomMidCtx.fillRect(0, 0, bw1, bh1);
+            bloomMidCtx.filter = "blur(4.5px)";
+            bloomMidCtx.drawImage(canvas, 0, 0, bw1, bh1);
+            bloomMidCtx.filter = "none";
+
+            const bw2 = bloomWide.width;
+            const bh2 = bloomWide.height;
+            bloomWideCtx.setTransform(1, 0, 0, 1, 0, 0);
+            bloomWideCtx.fillStyle = "#000000";
+            bloomWideCtx.fillRect(0, 0, bw2, bh2);
+            bloomWideCtx.filter = "blur(9px)";
+            bloomWideCtx.drawImage(bloomMid, 0, 0, bw2, bh2);
+            bloomWideCtx.filter = "none";
+
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = clamp(0.54 * state.bloomIntensity, 0, 0.95);
+            ctx.drawImage(bloomMid, 0, 0, canvas.width, canvas.height);
+            ctx.globalAlpha = clamp(0.36 * state.bloomIntensity, 0, 0.85);
+            ctx.drawImage(bloomWide, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+          }
+        }
+
+        function loop(now) {
+          if (document.hidden) {
+            lastTs = now;
+            requestAnimationFrame(loop);
+            return;
+          }
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+          lastTs = now;
+          if (!paused) {
+            if (elapsed < DRAW_DURATION_SEC) {
+              elapsed = Math.min(DRAW_DURATION_SEC, elapsed + dt * state.speed);
+            }
+            spinTime += dt;
+          }
+          if (!paused || liveSparks.length > 0) {
+            renderFrame(dt);
+          }
+          requestAnimationFrame(loop);
+        }
+
+        applyAccentTheme();
+        ensureSprites();
+        syncEditorUI();
+        syncHud();
+        renderFrame(0.016);
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>

@@ -519,7 +519,7 @@
       const view = { w: 960, h: 720, dpr: 1, cellW: 9, cellH: 12, offX: 0, offY: 0, fontSize: 12 };
 
       function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const w = window.innerWidth;
         const h = window.innerHeight;
         canvas.width = Math.max(1, Math.round(w * dpr));

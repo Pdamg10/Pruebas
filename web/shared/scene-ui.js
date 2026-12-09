@@ -266,7 +266,9 @@
       const out = document.createElement("canvas");
       out.width = w;
       out.height = h;
-      const ctx = out.getContext("2d");
+      const ctx = out.getContext("2d", { alpha: false });
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.fillStyle = getSceneBgColor();
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(src, 0, 0, w, h);
@@ -277,11 +279,19 @@
     return captureDomToCanvasFallback();
   }
 
-  function pickBestVideoFormat() {
+  function getSupportedVideoFormats() {
     if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
-      return null;
+      return [];
     }
+    // Priorizar H.264 High Profile (CABAC + 8x8 DCT) y Main Profile sobre Baseline (42E01E),
+    // que destruye partículas finas sobre fondo oscuro con macrobloques.
     const candidates = [
+      { mime: "video/mp4;codecs=avc1.640032", ext: "mp4", label: "MP4" },
+      { mime: "video/mp4;codecs=avc1.64002A", ext: "mp4", label: "MP4" },
+      { mime: "video/mp4;codecs=avc1.640028", ext: "mp4", label: "MP4" },
+      { mime: "video/mp4;codecs=avc1.64001F", ext: "mp4", label: "MP4" },
+      { mime: "video/mp4;codecs=avc1.4D4028", ext: "mp4", label: "MP4" },
+      { mime: "video/mp4;codecs=avc1.4D401F", ext: "mp4", label: "MP4" },
       { mime: "video/mp4;codecs=avc1.42E01E", ext: "mp4", label: "MP4" },
       { mime: "video/mp4;codecs=avc1", ext: "mp4", label: "MP4" },
       { mime: "video/mp4", ext: "mp4", label: "MP4" },
@@ -289,10 +299,16 @@
       { mime: "video/webm;codecs=vp8", ext: "webm", label: "WebM" },
       { mime: "video/webm", ext: "webm", label: "WebM" },
     ];
-    for (const c of candidates) {
-      if (MediaRecorder.isTypeSupported(c.mime)) return c;
+    const supported = candidates.filter((c) => MediaRecorder.isTypeSupported(c.mime));
+    if (supported.length === 0) {
+      supported.push({ mime: "", ext: "webm", label: "WebM" });
     }
-    return { mime: "", ext: "webm", label: "WebM" };
+    return supported;
+  }
+
+  function pickBestVideoFormat() {
+    const list = getSupportedVideoFormats();
+    return list.length > 0 ? list[0] : null;
   }
 
   function supportsVideoExport() {
@@ -968,37 +984,53 @@
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "r", code: "KeyR", bubbles: true }));
   }
 
-  // ---- Codificador GIF89a animado puro en JS (mediana-corte 256 colores + LZW, cero dependencias) ----
+  // ---- Codificador GIF89a animado puro en JS (mediana-corte perceptual 256 colores + Bayer 4x4 + LZW) ----
   function buildMedianCutPalette(framesRgba, width, height) {
-    const hist = new Int32Array(32768);
+    const histWeight = new Float64Array(32768);
+    const histCount = new Uint32Array(32768);
+    const histR = new Float64Array(32768);
+    const histG = new Float64Array(32768);
+    const histB = new Float64Array(32768);
     const totalPixels = width * height;
-    const pixelStep = totalPixels > 160000 ? 4 : totalPixels > 60000 ? 2 : 1;
-    const sampleCount = Math.min(framesRgba.length, 14);
+    // Muestreo fino para no saltar partículas brillantes de 1-2 px
+    const pixelStep = totalPixels > 320000 ? 2 : 1;
+    const sampleCount = Math.min(framesRgba.length, 18);
     for (let s = 0; s < sampleCount; s++) {
       const fIdx = sampleCount === 1 ? 0 : Math.floor((s * (framesRgba.length - 1)) / (sampleCount - 1));
       const data = framesRgba[fIdx];
       for (let p = 0; p < totalPixels; p += pixelStep) {
         const off = p * 4;
-        const idx = ((data[off] >> 3) << 10) | ((data[off + 1] >> 3) << 5) | (data[off + 2] >> 3);
-        hist[idx]++;
+        const r = data[off];
+        const g = data[off + 1];
+        const b = data[off + 2];
+        const idx = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+        // Ponderación perceptual: protege partículas brillantes/saturadas frente al 85% de fondo oscuro
+        const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        const weight = 1 + ((maxC + (maxC - minC)) >> 5);
+        histWeight[idx] += weight;
+        histCount[idx]++;
+        histR[idx] += r;
+        histG[idx] += g;
+        histB[idx] += b;
       }
     }
 
     const entries = [];
     for (let i = 0; i < 32768; i++) {
-      const count = hist[i];
-      if (count > 0) {
+      const cnt = histCount[i];
+      if (cnt > 0) {
         entries.push({
-          r: ((i >> 10) & 31) * 8 + 4,
-          g: ((i >> 5) & 31) * 8 + 4,
-          b: (i & 31) * 8 + 4,
-          count,
+          r: histR[i] / cnt,
+          g: histG[i] / cnt,
+          b: histB[i] / cnt,
+          weight: histWeight[i],
         });
       }
     }
 
     if (entries.length === 0) {
-      entries.push({ r: 0, g: 0, b: 0, count: 1 });
+      entries.push({ r: 0, g: 0, b: 0, weight: 1 });
     }
 
     function makeBox(items) {
@@ -1011,13 +1043,18 @@
         if (c.g > gMax) gMax = c.g;
         if (c.b < bMin) bMin = c.b;
         if (c.b > bMax) bMax = c.b;
-        total += c.count;
+        total += c.weight;
       }
       const rSpan = rMax - rMin;
       const gSpan = gMax - gMin;
       const bSpan = bMax - bMin;
-      const maxSpan = Math.max(rSpan, gSpan, bSpan);
-      return { items, total, rSpan, gSpan, bSpan, maxSpan };
+      // Ponderación perceptual por canal (verde más sensible al ojo humano)
+      const wr = rSpan * 0.85;
+      const wg = gSpan * 1.15;
+      const wb = bSpan * 0.72;
+      const maxSpan = Math.max(wr, wg, wb);
+      const splitCh = wr >= wg && wr >= wb ? "r" : wg >= wb ? "g" : "b";
+      return { items, total, maxSpan, splitCh };
     }
 
     const boxes = [makeBox(entries)];
@@ -1026,8 +1063,9 @@
       let bestScore = 0;
       for (let i = 0; i < boxes.length; i++) {
         const b = boxes[i];
-        if (b.items.length < 2 || b.maxSpan === 0) continue;
-        const score = b.total * b.maxSpan;
+        if (b.items.length < 2 || b.maxSpan < 1e-3) continue;
+        // Exponente 0.55 equilibra cobertura de fondo oscuro con riqueza de detalles brillantes
+        const score = Math.pow(b.total, 0.55) * b.maxSpan;
         if (score > bestScore) {
           bestScore = score;
           bestIdx = i;
@@ -1035,13 +1073,13 @@
       }
       if (bestIdx === -1) break;
       const box = boxes[bestIdx];
-      const ch = box.rSpan >= box.gSpan && box.rSpan >= box.bSpan ? "r" : box.gSpan >= box.bSpan ? "g" : "b";
+      const ch = box.splitCh;
       box.items.sort((a, b) => a[ch] - b[ch]);
-      let half = box.total / 2;
+      const half = box.total * 0.5;
       let acc = 0;
       let split = 1;
       for (let i = 0; i < box.items.length - 1; i++) {
-        acc += box.items[i].count;
+        acc += box.items[i].weight;
         if (acc >= half) {
           split = i + 1;
           break;
@@ -1057,24 +1095,65 @@
       let rSum = 0, gSum = 0, bSum = 0, tot = 0;
       for (let j = 0; j < items.length; j++) {
         const c = items[j];
-        rSum += c.r * c.count;
-        gSum += c.g * c.count;
-        bSum += c.b * c.count;
-        tot += c.count;
+        rSum += c.r * c.weight;
+        gSum += c.g * c.weight;
+        bSum += c.b * c.weight;
+        tot += c.weight;
       }
-      palette[i * 3] = Math.round(rSum / tot);
-      palette[i * 3 + 1] = Math.round(gSum / tot);
-      palette[i * 3 + 2] = Math.round(bSum / tot);
+      palette[i * 3] = Math.min(255, Math.max(0, Math.round(rSum / tot)));
+      palette[i * 3 + 1] = Math.min(255, Math.max(0, Math.round(gSum / tot)));
+      palette[i * 3 + 2] = Math.min(255, Math.max(0, Math.round(bSum / tot)));
     }
 
     return { palette, palCount };
   }
 
-  function encodeLzwGif(indexedPixels, outBytes) {
+  function createByteChunkWriter(chunkSize = 65536) {
+    const chunks = [];
+    let cur = new Uint8Array(chunkSize);
+    let pos = 0;
+
+    function flush() {
+      if (pos > 0) {
+        chunks.push(cur.subarray(0, pos));
+        cur = new Uint8Array(chunkSize);
+        pos = 0;
+      }
+    }
+
+    function pushByte(b) {
+      if (pos >= cur.length) flush();
+      cur[pos++] = b;
+    }
+
+    function pushBytes(arr, len = arr.length) {
+      let off = 0;
+      while (off < len) {
+        const space = cur.length - pos;
+        if (space === 0) {
+          flush();
+          continue;
+        }
+        const n = Math.min(space, len - off);
+        for (let i = 0; i < n; i++) cur[pos + i] = arr[off + i];
+        pos += n;
+        off += n;
+      }
+    }
+
+    function toBlob(type) {
+      flush();
+      return new Blob(chunks, { type });
+    }
+
+    return { pushByte, pushBytes, toBlob };
+  }
+
+  function encodeLzwGif(indexedPixels, writer) {
     const minCodeSize = 8;
     const clearCode = 256;
     const eoiCode = 257;
-    outBytes.push(minCodeSize);
+    writer.pushByte(minCodeSize);
 
     const subBlock = new Uint8Array(256);
     let subLen = 0;
@@ -1083,8 +1162,8 @@
 
     function flushSubBlock() {
       if (subLen > 0) {
-        outBytes.push(subLen);
-        for (let i = 0; i < subLen; i++) outBytes.push(subBlock[i]);
+        writer.pushByte(subLen);
+        writer.pushBytes(subBlock, subLen);
         subLen = 0;
       }
     }
@@ -1157,25 +1236,39 @@
       subBlock[subLen++] = bitBuf & 0xff;
     }
     flushSubBlock();
-    outBytes.push(0x00); // Fin de bloques de imagen
+    writer.pushByte(0x00); // Fin de bloques de imagen
   }
 
   function encodeAnimatedGif(framesRgba, width, height, frameDelaysCs) {
     const { palette, palCount } = buildMedianCutPalette(framesRgba, width, height);
-    const lut = new Int16Array(32768);
+    // LUT 6-6-6 (262k entradas) = 8x mayor precisión cromática en halos y partículas
+    const lut = new Int16Array(262144);
     lut.fill(-1);
 
+    // Matriz Bayer 4x4 centrada en [-5..+5] para suavizar banding de bloom sin meter ruido en fondos negros
+    const bayer4 = new Int8Array([
+      -5, 2, -3, 4,
+      5, -2, 3, -4,
+      -3, 4, -5, 2,
+      3, -4, 5, -2,
+    ]);
+
     function mapPixel(r, g, b) {
-      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
       let idx = lut[key];
       if (idx !== -1) return idx;
       let best = 0;
-      let bestDist = 1e9;
+      let bestDist = 1e12;
       for (let i = 0; i < palCount; i++) {
-        const dr = r - palette[i * 3];
-        const dg = g - palette[i * 3 + 1];
-        const db = b - palette[i * 3 + 2];
-        const d = dr * dr + dg * dg + db * db;
+        const pr = palette[i * 3];
+        const pg = palette[i * 3 + 1];
+        const pb = palette[i * 3 + 2];
+        const dr = r - pr;
+        const dg = g - pg;
+        const db = b - pb;
+        // Distancia perceptual Redmean
+        const rMean = (r + pr) >> 1;
+        const d = (((512 + rMean) * dr * dr) >> 8) + 4 * dg * dg + (((767 - rMean) * db * db) >> 8);
         if (d < bestDist) {
           bestDist = d;
           best = i;
@@ -1186,42 +1279,60 @@
       return best;
     }
 
-    const out = [];
-    // Cabecera GIF89a
-    out.push(0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
-    // Logical Screen Descriptor
-    out.push(width & 0xff, (width >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff, 0xf7, 0x00, 0x00);
+    const writer = createByteChunkWriter(131072);
+    // Cabecera GIF89a + Logical Screen Descriptor
+    writer.pushBytes([
+      0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
+      width & 0xff, (width >> 8) & 0xff,
+      height & 0xff, (height >> 8) & 0xff,
+      0xf7, 0x00, 0x00,
+    ]);
     // Global Color Table (256 colores)
-    for (let i = 0; i < 768; i++) out.push(palette[i]);
+    writer.pushBytes(palette, 768);
     // NETSCAPE2.0 (loop infinito)
-    out.push(
+    writer.pushBytes([
       0x21, 0xff, 0x0b,
       0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30,
-      0x03, 0x01, 0x00, 0x00, 0x00
-    );
+      0x03, 0x01, 0x00, 0x00, 0x00,
+    ]);
 
     const totalPixels = width * height;
     const indexed = new Uint8Array(totalPixels);
     const isDelayArray = Array.isArray(frameDelaysCs);
-    const defaultDelayCs = isDelayArray ? 8 : Math.max(2, frameDelaysCs || 8);
+    const defaultDelayCs = isDelayArray ? 7 : Math.max(2, frameDelaysCs || 7);
 
     for (let f = 0; f < framesRgba.length; f++) {
       const data = framesRgba[f];
-      for (let p = 0; p < totalPixels; p++) {
-        const off = p * 4;
-        indexed[p] = mapPixel(data[off], data[off + 1], data[off + 2]);
+      for (let y = 0; y < height; y++) {
+        const bRow = (y & 3) << 2;
+        const rowOff = y * width;
+        for (let x = 0; x < width; x++) {
+          const p = rowOff + x;
+          const off = p << 2;
+          let r = data[off];
+          let g = data[off + 1];
+          let b = data[off + 2];
+          if (r + g + b > 24) {
+            const dth = bayer4[bRow | (x & 3)];
+            r = r + dth; r = r < 0 ? 0 : r > 255 ? 255 : r;
+            g = g + dth; g = g < 0 ? 0 : g > 255 ? 255 : g;
+            b = b + dth; b = b < 0 ? 0 : b > 255 ? 255 : b;
+          }
+          indexed[p] = mapPixel(r, g, b);
+        }
       }
       const dCs = Math.max(2, Math.min(65535, isDelayArray ? (frameDelaysCs[f] || defaultDelayCs) : defaultDelayCs));
-      // Graphic Control Extension
-      out.push(0x21, 0xf9, 0x04, 0x00, dCs & 0xff, (dCs >> 8) & 0xff, 0x00, 0x00);
-      // Image Descriptor
-      out.push(0x2c, 0x00, 0x00, 0x00, 0x00, width & 0xff, (width >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff, 0x00);
+      // Graphic Control Extension + Image Descriptor
+      writer.pushBytes([
+        0x21, 0xf9, 0x04, 0x00, dCs & 0xff, (dCs >> 8) & 0xff, 0x00, 0x00,
+        0x2c, 0x00, 0x00, 0x00, 0x00, width & 0xff, (width >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff, 0x00,
+      ]);
       // LZW Image Data
-      encodeLzwGif(indexed, out);
+      encodeLzwGif(indexed, writer);
     }
 
-    out.push(0x3b); // Trailer GIF
-    return new Blob([new Uint8Array(out)], { type: "image/gif" });
+    writer.pushByte(0x3b); // Trailer GIF
+    return writer.toBlob("image/gif");
   }
 
   function createDownloadControl() {
@@ -1308,8 +1419,8 @@
       closeMenu();
       const map = {
         png: { mime: "image/png", ext: "png", quality: undefined, label: "PNG" },
-        jpg: { mime: "image/jpeg", ext: "jpg", quality: 0.94, label: "JPG" },
-        webp: { mime: "image/webp", ext: "webp", quality: 0.94, label: "WebP" },
+        jpg: { mime: "image/jpeg", ext: "jpg", quality: 0.97, label: "JPG" },
+        webp: { mime: "image/webp", ext: "webp", quality: 0.96, label: "WebP" },
       };
       const cfg = map[format] || map.png;
       setBtnStatus(`Capturando ${cfg.label}…`, 0);
@@ -1338,7 +1449,8 @@
         return;
       }
 
-      const fmt = pickBestVideoFormat();
+      const supportedFormats = getSupportedVideoFormats();
+      const fmt = supportedFormats[0] || null;
       const src = findPrimaryCanvas();
       const hasCustom = Boolean(customExporter && typeof customExporter.drawVideoFrame === "function");
       if (!fmt || (!src && !hasCustom)) {
@@ -1360,24 +1472,35 @@
           targetW = src.width || Math.round(window.innerWidth * (window.devicePixelRatio || 1));
           targetH = src.height || Math.round(window.innerHeight * (window.devicePixelRatio || 1));
         } else {
-          targetW = 1280;
-          targetH = 720;
+          targetW = 1920;
+          targetH = 1080;
         }
 
-        // Presupuesto adaptativo: 960px / 2.8 Mbps en móvil para que MediaCodec Android no sature ni bote frames;
-        // 1280px / 4.5 Mbps en escritorio (dimensiones pares para H.264/MP4).
+        // Presupuesto HD calibrado por área de píxeles (evita aplastar pantallas portrait a ~440px):
+        // - Móvil: hasta 1440px lado largo / 1.15M px (~676x1440 o 810x1440) @ 6-9 Mbps
+        // - Escritorio: Full HD real hasta 1920px / 2.1M px (1920x1080 o 1080x1920) @ 10-16 Mbps
         const isCompactMobile =
           window.innerWidth <= 768 ||
           (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
-        const maxDim = isCompactMobile ? 960 : 1280;
-        const targetBitrate = isCompactMobile ? 2800000 : 4500000;
-        if (targetW > maxDim || targetH > maxDim) {
-          const ratio = Math.min(maxDim / targetW, maxDim / targetH);
+        const maxLongDim = isCompactMobile ? 1440 : 1920;
+        const maxArea = isCompactMobile ? 1150000 : 2100000;
+        if (targetW > maxLongDim || targetH > maxLongDim) {
+          const ratio = Math.min(maxLongDim / targetW, maxLongDim / targetH);
+          targetW = Math.round(targetW * ratio);
+          targetH = Math.round(targetH * ratio);
+        }
+        if (targetW * targetH > maxArea) {
+          const ratio = Math.sqrt(maxArea / (targetW * targetH));
           targetW = Math.round(targetW * ratio);
           targetH = Math.round(targetH * ratio);
         }
         targetW = Math.max(2, targetW - (targetW % 2));
         targetH = Math.max(2, targetH - (targetH % 2));
+
+        const targetArea = targetW * targetH;
+        const targetBitrate = isCompactMobile
+          ? Math.round(LoveMath.clamp(targetArea * 7.2, 6000000, 9500000))
+          : Math.round(LoveMath.clamp(targetArea * 7.8, 10000000, 16000000));
 
         // Montar recCanvas en el DOM (1x1 px a 0.4% opacidad por encima del canvas para evitar occlusion culling en GPU)
         // Evita el recorte de timestamps/duración que sufre captureStream() en canvas desconectados u ocluidos en Chromium
@@ -1390,6 +1513,8 @@
         document.body.appendChild(recCanvas);
 
         const recCtx = recCanvas.getContext("2d", { alpha: false });
+        recCtx.imageSmoothingEnabled = true;
+        recCtx.imageSmoothingQuality = "high";
         const bg = getSceneBgColor();
         const targetFps = 30;
         const frameIntervalMs = 1000 / targetFps;
@@ -1419,12 +1544,21 @@
         }
 
         const chunks = [];
-        let recorder;
-        try {
-          const options = { videoBitsPerSecond: targetBitrate };
-          if (fmt.mime) options.mimeType = fmt.mime;
-          recorder = new MediaRecorder(stream, options);
-        } catch {
+        let recorder = null;
+        let activeFmt = fmt;
+        for (let i = 0; i < supportedFormats.length; i++) {
+          const cand = supportedFormats[i];
+          try {
+            const options = { videoBitsPerSecond: targetBitrate };
+            if (cand.mime) options.mimeType = cand.mime;
+            recorder = new MediaRecorder(stream, options);
+            activeFmt = cand;
+            break;
+          } catch {
+            // Probar el siguiente perfil compatible
+          }
+        }
+        if (!recorder) {
           recorder = new MediaRecorder(stream);
         }
 
@@ -1578,7 +1712,7 @@
             setBtnStatus("Sin video", 1800);
             return;
           }
-          const actualMime = recorder.mimeType || fmt.mime || "video/webm";
+          const actualMime = recorder.mimeType || activeFmt.mime || "video/webm";
           const isMp4 = actualMime.toLowerCase().includes("mp4");
           const ext = isMp4 ? "mp4" : "webm";
           const expectedDurMs = targetMs > 0 ? Math.max(targetMs, finalDurMs) : finalDurMs;
@@ -1608,7 +1742,7 @@
       });
     }
 
-    function startGifRecording(durationSec = 6, fps = 12) {
+    function startGifRecording(durationSec = 6, fps = 15) {
       closeMenu();
       if (isRecordingBusy()) {
         stopActiveRecording();
@@ -1626,6 +1760,11 @@
       restartSceneFromBeginning({ recording: true, durationSec });
 
       requestAnimationFrame(() => {
+        const isCompactMobile =
+          window.innerWidth <= 768 ||
+          (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
+        const effFps = isCompactMobile ? Math.min(fps, 14) : fps;
+
         let baseW;
         let baseH;
         if (hasCustom && typeof customExporter.getVideoSize === "function") {
@@ -1636,12 +1775,17 @@
           baseW = src.width || window.innerWidth;
           baseH = src.height || window.innerHeight;
         } else {
-          baseW = 540;
-          baseH = 540;
+          baseW = 720;
+          baseH = 720;
         }
 
-        const maxGifDim = 540;
-        const ratio = Math.min(1, maxGifDim / Math.max(baseW, baseH));
+        // Presupuesto por área de píxeles: evita que escenas portrait queden en ~250px de ancho
+        const maxGifLong = isCompactMobile ? 760 : 960;
+        const maxGifPixels = isCompactMobile ? 270000 : 440000;
+        let ratio = Math.min(1, maxGifLong / Math.max(baseW, baseH));
+        if (baseW * ratio * baseH * ratio > maxGifPixels) {
+          ratio = Math.min(ratio, Math.sqrt(maxGifPixels / (baseW * baseH)));
+        }
         const gifW = Math.max(2, Math.round(baseW * ratio));
         const gifH = Math.max(2, Math.round(baseH * ratio));
 
@@ -1649,12 +1793,14 @@
         capCanvas.width = gifW;
         capCanvas.height = gifH;
         const capCtx = capCanvas.getContext("2d", { willReadFrequently: true });
+        capCtx.imageSmoothingEnabled = true;
+        capCtx.imageSmoothingQuality = "high";
         const bg = getSceneBgColor();
 
         const frames = [];
         const frameTimes = [];
         const targetMs = Math.max(1000, durationSec * 1000);
-        const intervalMs = 1000 / fps;
+        const intervalMs = 1000 / effFps;
         const startedAt = performance.now();
         let lastCaptureAt = -Infinity;
         let gifRafId = 0;
@@ -1808,7 +1954,7 @@
           if (withTopDivider) addMenuDivider();
           addMenuSection(hasVideo ? `Video y GIF (desde el inicio)` : "GIF animado (desde el inicio)");
           if (supportsGifExport()) {
-            addMenuItem("✨", "GIF animado · 6 s (.gif)", "Bucle infinito compatible con WhatsApp", () => startGifRecording(6, 12));
+            addMenuItem("✨", "GIF animado HD · 6 s (.gif)", "Bucle infinito nítido para WhatsApp", () => startGifRecording(6, 15));
           }
           if (hasVideo) {
             addMenuItem("🎬", `Video corto · 8 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 8 s exactos en 30 FPS", () => startVideoRecording(8));

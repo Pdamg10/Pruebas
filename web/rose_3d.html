@@ -257,39 +257,59 @@
 
       buildRose();
 
-      // Buffers offscreen: rasterizado directo con Z-buffer O(N) + pass de bloom a 1/4 res
-      const offCanvas = document.createElement('canvas');
-      const offCtx = offCanvas.getContext('2d', { alpha: false });
-      const bloomCanvas = document.createElement('canvas');
-      const bloomCtx = bloomCanvas.getContext('2d', { alpha: false });
+      // Buffers offscreen reutilizables: rasterizado directo con Z-buffer O(N) + pass de bloom
+      const isLittleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+      const BG_U32 = isLittleEndian
+        ? ((255 << 24) | (BG.b << 16) | (BG.g << 8) | BG.r) >>> 0
+        : ((BG.r << 24) | (BG.g << 16) | (BG.b << 8) | 255) >>> 0;
 
-      let rw = 480;
-      let rh = 800;
-      let imgData = null;
-      let pixels = null;
-      let zBuf = null;
+      function createRenderSurface(w, h, bloomDiv = 4) {
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = w;
+        offCanvas.height = h;
+        const offCtx = offCanvas.getContext('2d', { alpha: false });
+        const bloomCanvas = document.createElement('canvas');
+        bloomCanvas.width = Math.max(96, Math.round(w / bloomDiv));
+        bloomCanvas.height = Math.max(96, Math.round(h / bloomDiv));
+        const bloomCtx = bloomCanvas.getContext('2d', { alpha: false });
+        const imgData = offCtx.createImageData(w, h);
+        const pixels = imgData.data;
+        const pixels32 = new Uint32Array(pixels.buffer);
+        const zBuf = new Float32Array(w * h);
+        return { w, h, offCanvas, offCtx, bloomCanvas, bloomCtx, imgData, pixels, pixels32, zBuf };
+      }
+
+      let liveSurface = null;
       let dirty = true;
 
       function resize() {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        canvas.width = vw;
-        canvas.height = vh;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(2, Math.round(vw * dpr));
+        canvas.height = Math.max(2, Math.round(vh * dpr));
+        canvas.style.width = `${vw}px`;
+        canvas.style.height = `${vh}px`;
 
-        // Resolución interna ágil (hasta ~760px de alto) para mantener 60 FPS con bloom
-        const maxH = 760;
-        const scale = vh > maxH ? maxH / vh : 1;
-        rw = Math.max(240, Math.round(vw * scale));
-        rh = Math.max(240, Math.round(vh * scale));
+        // Resolución interna HD ágil (hasta 1080px / 1.1M px) para nitidez de pétalos a 60 FPS
+        const maxLong = 1080;
+        const maxArea = 1100000;
+        let rw = canvas.width;
+        let rh = canvas.height;
+        if (rw > maxLong || rh > maxLong) {
+          const s = Math.min(maxLong / rw, maxLong / rh);
+          rw = Math.round(rw * s);
+          rh = Math.round(rh * s);
+        }
+        if (rw * rh > maxArea) {
+          const s = Math.sqrt(maxArea / (rw * rh));
+          rw = Math.round(rw * s);
+          rh = Math.round(rh * s);
+        }
+        rw = Math.max(240, rw);
+        rh = Math.max(240, rh);
 
-        offCanvas.width = rw;
-        offCanvas.height = rh;
-        bloomCanvas.width = Math.max(64, rw >> 2);
-        bloomCanvas.height = Math.max(64, rh >> 2);
-
-        imgData = offCtx.createImageData(rw, rh);
-        pixels = imgData.data;
-        zBuf = new Float32Array(rw * rh);
+        liveSurface = createRenderSurface(rw, rh, 4);
         dirty = true;
       }
 
@@ -376,17 +396,15 @@
       canvas.addEventListener('pointerup', () => { dragging = false; });
       canvas.addEventListener('pointercancel', () => { dragging = false; });
 
-      function renderFrame(t) {
-        const len = rw * rh;
-        zBuf.fill(1e9);
+      function renderInto(targetCtx, targetW, targetH, t, surface) {
+        const rw = surface.w;
+        const rh = surface.h;
+        const pixels = surface.pixels;
+        const pixels32 = surface.pixels32;
+        const zBuf = surface.zBuf;
 
-        // Limpiar fondo
-        for (let p = 0; p < len * 4; p += 4) {
-          pixels[p] = BG.r;
-          pixels[p + 1] = BG.g;
-          pixels[p + 2] = BG.b;
-          pixels[p + 3] = 255;
-        }
+        zBuf.fill(1e9);
+        pixels32.fill(BG_U32);
 
         const yaw = t * SPEED.yaw + userYawOffset;
         const tilt = CAMERA.tilt + userTiltOffset;
@@ -411,6 +429,13 @@
         const midY = rh * 0.52;
         const camDist = CAMERA.distance;
         const yShift = CAMERA.yShift;
+
+        // Escalar el splat de cada partícula proporcionalmente a la focal para mantener
+        // pétalos aterciopelados y bordes definidos sin huecos al exportar en 1080p/2K.
+        const splatScale = clamp(f / 680.0, 1.0, 2.6);
+        const farRad = splatScale >= 1.65 ? 2 : 1;
+        const nearSize = splatScale >= 2.0 ? 3 : 2;
+        const margin = nearSize + 1;
 
         // 1) Rosa 3D con oclusión exacta por Z-buffer
         const zMin = 3.1;
@@ -442,49 +467,30 @@
           const sx = (rx * invZ + halfW) | 0;
           const syPx = (midY - (ry + yShift) * invZ) | 0;
 
-          if (sx < 0 || sx >= rw - 1 || syPx < 0 || syPx >= rh - 1) continue;
+          if (sx < 0 || sx >= rw - margin || syPx < 0 || syPx >= rh - margin) continue;
 
           const idx0 = syPx * rw + sx;
           if (rz >= zBuf[idx0]) continue;
 
           const zn = clamp((rz - zMin) / zSpan, 0.0, 1.0);
-          const light = (1.16 - 0.56 * zn) * 255.0;
+          const light = (1.18 - 0.54 * zn) * 255.0;
           const cr = clamp((col[o] * light) | 0, 0, 255);
           const cg = clamp((col[o + 1] * light) | 0, 0, 255);
           const cb = clamp((col[o + 2] * light) | 0, 0, 255);
+          const packed = isLittleEndian
+            ? ((255 << 24) | (cb << 16) | (cg << 8) | cr) >>> 0
+            : ((cr << 24) | (cg << 16) | (cb << 8) | 255) >>> 0;
 
-          // 1x2 para lejanas, 2x2 para cercanas (volumen aterciopelado igual a Python)
-          const p0 = idx0 * 4;
-          zBuf[idx0] = rz;
-          pixels[p0] = cr;
-          pixels[p0 + 1] = cg;
-          pixels[p0 + 2] = cb;
-
-          const idx1 = idx0 + 1;
-          if (rz < zBuf[idx1]) {
-            zBuf[idx1] = rz;
-            const p1 = idx1 * 4;
-            pixels[p1] = cr;
-            pixels[p1 + 1] = cg;
-            pixels[p1 + 2] = cb;
-          }
-
-          if (zn < 0.58) {
-            const idx2 = idx0 + rw;
-            if (rz < zBuf[idx2]) {
-              zBuf[idx2] = rz;
-              const p2 = idx2 * 4;
-              pixels[p2] = cr;
-              pixels[p2 + 1] = cg;
-              pixels[p2 + 2] = cb;
-            }
-            const idx3 = idx2 + 1;
-            if (rz < zBuf[idx3]) {
-              zBuf[idx3] = rz;
-              const p3 = idx3 * 4;
-              pixels[p3] = cr;
-              pixels[p3 + 1] = cg;
-              pixels[p3 + 2] = cb;
+          const spanX = zn < 0.62 ? nearSize : farRad + 1;
+          const spanY = zn < 0.62 ? nearSize : farRad;
+          for (let dy = 0; dy < spanY; dy++) {
+            const row = idx0 + dy * rw;
+            for (let dx = 0; dx < spanX; dx++) {
+              const id = row + dx;
+              if (rz < zBuf[id]) {
+                zBuf[id] = rz;
+                pixels32[id] = packed;
+              }
             }
           }
         }
@@ -501,6 +507,7 @@
 
           const m = N_PARTICLES.helix;
           const head = (t * SPEED.helixTravel) % 1.0;
+          const hSpan = splatScale >= 1.8 ? 3 : 2;
 
           for (let i = 0; i < m; i++) {
             const u = i / (m - 1);
@@ -525,14 +532,14 @@
             const invZ = f / rz;
             const sx = (rx * invZ + halfW) | 0;
             const syPx = (midY - (ry + yShift) * invZ) | 0;
-            if (sx < 1 || sx >= rw - 2 || syPx < 1 || syPx >= rh - 2) continue;
+            if (sx < 1 || sx >= rw - hSpan - 1 || syPx < 1 || syPx >= rh - hSpan - 1) continue;
 
             const ar = (fade * HELIX_TINT.r * 255.0) | 0;
             const ag = (fade * HELIX_TINT.g * 255.0) | 0;
             const ab = (fade * HELIX_TINT.b * 255.0) | 0;
 
-            for (let dy = 0; dy <= 1; dy++) {
-              for (let dx = 0; dx <= 1; dx++) {
+            for (let dy = 0; dy < hSpan; dy++) {
+              for (let dx = 0; dx < hSpan; dx++) {
                 const p = ((syPx + dy) * rw + (sx + dx)) * 4;
                 pixels[p] = Math.min(255, pixels[p] + ar);
                 pixels[p + 1] = Math.min(255, pixels[p + 1] + ag);
@@ -542,29 +549,67 @@
           }
         }
 
-        offCtx.putImageData(imgData, 0, 0);
+        surface.offCtx.putImageData(surface.imgData, 0, 0);
 
-        // Dibujar al canvas visible
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.globalAlpha = 1.0;
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
+        // Dibujar al canvas destino con filtrado de alta calidad
+        targetCtx.globalCompositeOperation = 'source-over';
+        targetCtx.globalAlpha = 1.0;
+        targetCtx.imageSmoothingEnabled = true;
+        targetCtx.imageSmoothingQuality = 'high';
+        targetCtx.drawImage(surface.offCanvas, 0, 0, targetW, targetH);
 
-        // 3) Resplandor óptico rápido a 1/4 de resolución
+        // 3) Resplandor óptico equilibrado (mantiene nítidos los contornos de pétalos y hojas)
         if (glowEnabled) {
-          const bw = bloomCanvas.width;
-          const bh = bloomCanvas.height;
-          bloomCtx.clearRect(0, 0, bw, bh);
-          bloomCtx.filter = `blur(${Math.max(2, (rh / 960) * 4.5).toFixed(1)}px)`;
-          bloomCtx.drawImage(offCanvas, 0, 0, bw, bh);
-          bloomCtx.filter = 'none';
+          const bw = surface.bloomCanvas.width;
+          const bh = surface.bloomCanvas.height;
+          surface.bloomCtx.clearRect(0, 0, bw, bh);
+          surface.bloomCtx.filter = `blur(${Math.max(2, (rh / 960) * 4.2).toFixed(1)}px)`;
+          surface.bloomCtx.drawImage(surface.offCanvas, 0, 0, bw, bh);
+          surface.bloomCtx.filter = 'none';
 
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.85;
-          ctx.drawImage(bloomCanvas, 0, 0, canvas.width, canvas.height);
-          ctx.restore();
+          targetCtx.save();
+          targetCtx.globalCompositeOperation = 'lighter';
+          targetCtx.globalAlpha = 0.68;
+          targetCtx.drawImage(surface.bloomCanvas, 0, 0, targetW, targetH);
+          targetCtx.restore();
         }
+      }
+
+      function renderFrame(t) {
+        if (!liveSurface) return;
+        renderInto(ctx, canvas.width, canvas.height, t, liveSurface);
+      }
+
+      // Exportador nativo 2K para fotos estáticas (Video/GIF leen el canvas en vivo a 30 FPS sin doble rasterizado)
+      if (window.LoveSceneUI && typeof window.LoveSceneUI.registerExporter === 'function') {
+        const computeTargetSize = (maxLong, maxArea) => {
+          const aspect = Math.max(0.35, Math.min(2.8, window.innerWidth / Math.max(1, window.innerHeight)));
+          let w = aspect >= 1 ? maxLong : Math.round(maxLong * aspect);
+          let h = aspect >= 1 ? Math.round(maxLong / aspect) : maxLong;
+          if (w * h > maxArea) {
+            const s = Math.sqrt(maxArea / (w * h));
+            w = Math.round(w * s);
+            h = Math.round(h * s);
+          }
+          w = Math.max(2, w - (w % 2));
+          h = Math.max(2, h - (h % 2));
+          return { width: w, height: h };
+        };
+
+        window.LoveSceneUI.registerExporter({
+          getBaseName: () => 'rosa-3d',
+          restart: () => restart(),
+          getImageCanvas: () => {
+            const sz = computeTargetSize(1920, 2600000);
+            const out = document.createElement('canvas');
+            out.width = sz.width;
+            out.height = sz.height;
+            const outCtx = out.getContext('2d', { alpha: false });
+            const hdSurf = createRenderSurface(sz.width, sz.height, 3);
+            renderInto(outCtx, sz.width, sz.height, elapsed, hdSurf);
+            return out;
+          },
+        });
       }
 
       function loop(now) {

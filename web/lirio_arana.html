@@ -634,7 +634,7 @@
       const view = { w: 0, h: 0, dpr: 1, scale: 1, cx: 0, cy: 0 };
 
       function resize() {
-        view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
         view.w = window.innerWidth;
         view.h = window.innerHeight;
         canvas.width = Math.max(2, Math.floor(view.w * view.dpr));
@@ -644,10 +644,10 @@
         view.cx = view.w * 0.5;
         view.cy = view.h * 0.55;
 
-        bloomMidCanvas.width = Math.max(2, Math.floor(canvas.width * 0.22));
-        bloomMidCanvas.height = Math.max(2, Math.floor(canvas.height * 0.22));
-        bloomWideCanvas.width = Math.max(2, Math.floor(canvas.width * 0.11));
-        bloomWideCanvas.height = Math.max(2, Math.floor(canvas.height * 0.11));
+        bloomMidCanvas.width = Math.max(2, Math.floor(canvas.width * 0.25));
+        bloomMidCanvas.height = Math.max(2, Math.floor(canvas.height * 0.25));
+        bloomWideCanvas.width = Math.max(2, Math.floor(canvas.width * 0.12));
+        bloomWideCanvas.height = Math.max(2, Math.floor(canvas.height * 0.12));
       }
       window.addEventListener("resize", resize);
       resize();
@@ -682,8 +682,8 @@
 
       const bursts = [];
 
-      // Cache de sprites de brillo (evita ~135 createRadialGradient() por frame)
-      const GLOW_SPRITE_SZ = 48;
+      // Cache de sprites HD de brillo (96×96, evita ~135 createRadialGradient() por frame)
+      const GLOW_SPRITE_SZ = 96;
       let glowSpriteKey = "";
       let antherSprite = null;
       let emberSprites = [];

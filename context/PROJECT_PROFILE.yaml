@@ -36,6 +36,7 @@ architecture:
       path: python
       files:
         - python/sunflower.py
+        - python/espiral_flor.py
         - python/lirio_arana.py
         - python/loto.py
         - python/neo_galaxia.py
@@ -62,6 +63,7 @@ architecture:
       entry: index.html
       shared_ui: [web/shared/scene-ui.css, web/shared/scene-ui.js]
       files:
+        - web/espiral_flor.html
         - web/lirio_arana.html
         - web/loto.html
         - web/neo_galaxia.html
@@ -80,13 +82,14 @@ architecture:
         - web/Para_Ti.html
         - web/aleatorio.html
       stack: [HTML5, Canvas 2D, Vanilla JS, CSS]
-      purpose: Root gallery (`index.html`) linking 17 standalone browser scenes (including editable 3D Red Spider Lily bouquet, 137.5° Procedural Lotus, Neo Galaxy, 3D Z-buffer Rose, and Cyber Page studio).
+      purpose: Root gallery (`index.html`) linking 18 standalone browser scenes (including Rainbow Spiral Flower, editable 3D Red Spider Lily bouquet, 137.5° Procedural Lotus, Neo Galaxy, 3D Z-buffer Rose, and Cyber Page studio).
     - name: cyber-page-app
       path: apps/cyber-page
       stack: [React 19, TypeScript 5.9, Vite 7, Tailwind CSS 3, Radix UI, Framer Motion]
       purpose: Interactive React/Vite mini-app (`BirthdayCard`, `CyberRain`) merged from `Pdamg10/Pruebas`.
 commands:
   run_sunflower: .venv/bin/python python/sunflower.py
+  run_espiral_flor: .venv/bin/python python/espiral_flor.py
   run_lirio_arana: .venv/bin/python python/lirio_arana.py
   run_loto: .venv/bin/python python/loto.py
   run_neo_galaxia: .venv/bin/python python/neo_galaxia.py

@@ -21,6 +21,8 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import shutil
+import subprocess
 import sys
 import time
 
@@ -292,8 +294,12 @@ class Bloom:
         P = self.rotate(self.assemble(t), t * SPEED["yaw"])
         sx, sy, z, valid = self.project(P, w, h)
 
+        # Escalar splat según resolución para mantener pétalos densos y sin huecos en 1080x1920+
+        hi_res = h >= 1400
+        margin = 3 if hi_res else 2
+
         # Filtrar partículas visibles ANTES de ordenar (más rápido y seguro)
-        in_view = valid & (sx >= 0) & (sx < w - 1) & (sy >= 0) & (sy < h - 1)
+        in_view = valid & (sx >= 0) & (sx < w - margin) & (sy >= 0) & (sy < h - margin)
         sx_v = sx[in_view]
         sy_v = sy[in_view]
         z_v = z[in_view]
@@ -308,15 +314,24 @@ class Bloom:
             sx_v = sx_v[order]
             sy_v = sy_v[order]
             rgb = rgb[order]
-            near = zn[order] < 0.55
+            near = zn[order] < 0.58
 
-            # Partículas lejanas: 1-2 px limpios; cercanas: 2x2 para volumen sólido
+            # Partículas lejanas: 1x2 (o 2x2 en HD); cercanas: 2x2 (o 3x3 en HD)
             frame[sy_v, sx_v] = rgb
             frame[sy_v, sx_v + 1] = rgb
+            if hi_res:
+                frame[sy_v + 1, sx_v] = rgb
+                frame[sy_v + 1, sx_v + 1] = rgb
             if np.any(near):
                 sx_n, sy_n, rgb_n = sx_v[near], sy_v[near], rgb[near]
                 frame[sy_n + 1, sx_n] = rgb_n
                 frame[sy_n + 1, sx_n + 1] = rgb_n
+                if hi_res:
+                    frame[sy_n, sx_n + 2] = rgb_n
+                    frame[sy_n + 1, sx_n + 2] = rgb_n
+                    frame[sy_n + 2, sx_n] = rgb_n
+                    frame[sy_n + 2, sx_n + 1] = rgb_n
+                    frame[sy_n + 2, sx_n + 2] = rgb_n
 
         # 2) Espiral verde de luz (aditiva sobre la rosa)
         hp, hi = self.helix(t)
@@ -349,6 +364,61 @@ class Bloom:
 # ---------------------------------------------------------------------------
 
 
+class _Mp4Writer:
+    """Escritor MP4 de alta calidad: H.264 High Profile (CRF 16 + faststart) vía ffmpeg con fallback OpenCV."""
+
+    def __init__(self, path: str, w: int, h: int, fps: int = FPS) -> None:
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._cv_writer: cv2.VideoWriter | None = None
+        ffmpeg_bin = shutil.which("ffmpeg")
+        if ffmpeg_bin:
+            cmd = [
+                ffmpeg_bin,
+                "-y",
+                "-loglevel", "error",
+                "-f", "rawvideo",
+                "-vcodec", "rawvideo",
+                "-pix_fmt", "bgr24",
+                "-s", f"{w}x{h}",
+                "-r", str(fps),
+                "-i", "-",
+                "-c:v", "libx264",
+                "-profile:v", "high",
+                "-crf", "18",
+                "-maxrate", "24M",
+                "-bufsize", "48M",
+                "-preset", "medium",
+                "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart",
+                path,
+            ]
+            try:
+                self._proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+                return
+            except OSError:
+                self._proc = None
+
+        self._cv_writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+        if not self._cv_writer.isOpened():
+            raise RuntimeError(f"No se pudo abrir VideoWriter para: {path}")
+
+    def write(self, frame_bgr: np.ndarray) -> None:
+        if self._proc is not None and self._proc.stdin is not None:
+            self._proc.stdin.write(np.ascontiguousarray(frame_bgr).tobytes())
+        elif self._cv_writer is not None:
+            self._cv_writer.write(frame_bgr)
+
+    def release(self) -> None:
+        if self._proc is not None:
+            if self._proc.stdin is not None:
+                self._proc.stdin.close()
+            self._proc.wait()
+            self._proc = None
+        if self._cv_writer is not None:
+            self._cv_writer.release()
+            self._cv_writer = None
+
+
 def run_window(bloom: Bloom, w: int, h: int, save_path: str | None, duration: float) -> None:
     from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtGui import QImage, QKeyEvent, QPainter
@@ -365,11 +435,9 @@ def run_window(bloom: Bloom, w: int, h: int, save_path: str | None, duration: fl
             # Tamaño cómodo en proporción exacta (w:h), centrado en el monitor
             center_window(self, w, h, max_h=780, ratio=0.82)
 
-            self._writer: cv2.VideoWriter | None = None
+            self._writer: _Mp4Writer | None = None
             if save_path:
-                self._writer = cv2.VideoWriter(save_path, cv2.VideoWriter_fourcc(*"mp4v"), FPS, (w, h))
-                if not self._writer.isOpened():
-                    raise RuntimeError(f"No se pudo abrir VideoWriter para: {save_path}")
+                self._writer = _Mp4Writer(save_path, w, h, FPS)
 
             self._paused = False
             self._elapsed = 0.0
@@ -447,9 +515,7 @@ def run_window(bloom: Bloom, w: int, h: int, save_path: str | None, duration: fl
 
 
 def run_video(bloom: Bloom, path: str, w: int, h: int, seconds: float) -> None:
-    writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), FPS, (w, h))
-    if not writer.isOpened():
-        raise RuntimeError(f"No se pudo abrir VideoWriter para: {path}")
+    writer = _Mp4Writer(path, w, h, FPS)
     total = int(round(seconds * FPS))
     for i in range(total):
         writer.write(bloom.render(i / FPS, w, h))

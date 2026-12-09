@@ -1422,7 +1422,7 @@
       }
 
       function resizeRain() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         rainCanvas.width = Math.floor(window.innerWidth * dpr);
         rainCanvas.height = Math.floor(window.innerHeight * dpr);
         rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1447,15 +1447,15 @@
         if (rainHeadSpriteCol === state.rainColor && rainHeadSprite) return rainHeadSprite;
         rainHeadSpriteCol = state.rainColor;
         const c = document.createElement("canvas");
-        c.width = 32;
-        c.height = 32;
+        c.width = 64;
+        c.height = 64;
         const g = c.getContext("2d");
-        const grad = g.createRadialGradient(16, 16, 1, 16, 16, 16);
+        const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
         grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.65)`);
         grad.addColorStop(0.45, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.22)`);
         grad.addColorStop(1, "rgba(0,0,0,0)");
         g.fillStyle = grad;
-        g.fillRect(0, 0, 32, 32);
+        g.fillRect(0, 0, 64, 64);
         rainHeadSprite = c;
         return c;
       }

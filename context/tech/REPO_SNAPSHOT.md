@@ -11,11 +11,11 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
   - `Pillow` (`PIL`) `13.0.0`
   - `opencv-python` (`cv2`) `5.1.0`
   - `matplotlib` `3.11.2`
-- **Web & Frontend:** Root `README.md`, zero-dependency gallery `index.html`, 17 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind source in `apps/cyber-page/`.
+- **Web & Frontend:** Root `README.md`, zero-dependency gallery `index.html`, 18 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind source in `apps/cyber-page/`.
 
 ## Organized Source Inventory
 
-### Python Modules (`python/`, 19 files — 2 shared libs + 17 scenes matching `web/` 1:1)
+### Python Modules (`python/`, 20 files — 2 shared libs + 18 scenes matching `web/` 1:1)
 | File | Lines | Primary Classes / Entry | Dependencies |
 |------|-------|-------------------------|--------------|
 | `python/love_core.py` | ~146 | Shared core: `clamp`, `lerp`, `ease_*`, `smoothstep`, `parametric_heart_xy`, `point_in_polygon`, `import_cv2_safe()`, `center_window()`, `run_scene_app()` | `PyQt6` (lazy), `cv2` (lazy) |
@@ -27,6 +27,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `python/carta.py` | 500 | `CartaAsciiWidget`, `main()` | `PyQt6`, `numpy` |
 | `python/rose_3d.py` | 499 | `Bloom`, `run_window()`, `run_video()`, `main()` | `numpy`, `cv2`, `PyQt6` |
 | `python/vela.py` | 492 | `VelaAsciiWidget`, `main()` | `PyQt6`, `numpy` |
+| `python/espiral_flor.py` | ~275 | `EspiralFlorWidget` (180-step luminous spiral flower, 8 presets `1-8`, radial palette backdrop, stars/bokeh/orbital/click sparks, multi-layer glow, gentle spin `S`, `LOVE_SNAPSHOT`) | `PyQt6` |
 | `python/lirio_arana.py` | ~535 | `LirioAranaWidget` (3-flower / 1-flower 3D bouquet on emerald fan stems converging at the bottom edge, 12 curled ribbon petals + 10 arching stamens per flower, float32 HDR bloom, 6 presets) | `PyQt6`, `numpy` |
 | `python/loto.py` | ~410 | `LotoWidget` (34 golden-angle 137.5° 3D lotus petals, `01 seed.place()` → `02 petals.open()` → `03 light.bloom()`, wireframe + Pillow bloom, 6 presets) | `PyQt6`, `numpy`, `Pillow` |
 | `python/corazon.py` | 397 | `WordItem`, `LoveHeartWidget`, `main()` | `PyQt6` |
@@ -38,10 +39,11 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `python/kokoro.py` | 98 | `FuncAnimation` parametric heart `"I Love You"` | `numpy`, `matplotlib` |
 | `python/sunflower.py` | 17 | Declarative script importing `scene`, `glow` from `bloom` | `numpy`, `bloom` |
 
-### Web Gallery & HTML5 Scenes (`index.html` + `web/`, 18 files)
+### Web Gallery & HTML5 Scenes (`index.html` + `web/`, 19 files)
 | File | Lines | Title | Notes |
 |------|-------|-------|-------|
-| `index.html` | ~760 | Love — Galería de Escenas Generativas | Root zero-dependency gallery with ambient bokeh/starlight canvas, gradient hero, per-scene `--card-accent` spotlight cards, filters & scroll persistence (17 scenes) |
+| `index.html` | ~785 | Love — Galería de Escenas Generativas | Root zero-dependency gallery with ambient bokeh/starlight canvas, gradient hero, per-scene `--card-accent` spotlight cards, filters & scroll persistence (18 scenes) |
+| `web/espiral_flor.html` | ~890 | Espiral de Flor — Geometría Luminosa Editable | 180-step Turtle spiral flower on 2× offscreen HD layer with 8 palettes (Rainbow, Ruby, Sapphire, Sakura, Amethyst, Sunset, Aurora, Cyber), Rainbow HSV / 3-tone gradient editor drawer, palette-matched radial backdrop, 96×96 star/bokeh/orbital/pen sparks & dual-scale optical bloom |
 | `web/lirio_arana.html` | ~1,495 | Lirio de Araña — Higanbana 3D | 3-flower / 1-flower 3D luminous Spider Lily bouquet on cylindrical emerald fan stems anchored to bottom edge (12 curled ribbon petals + 10 fountain stamens per flower, misty moon, full-viewport stars/embers, 1/4+1/8-res bloom, 3D drag orbit & color editor drawer) |
 | `web/loto.html` | ~595 | Loto Procedural — 137.5° en 3D | 34 golden-angle 3D lotus petals (`01 seed.place()` → `02 petals.open()` → `03 light.bloom()`), cyan orbital rings, wireframe + bloom, 3D drag orbit & full color/geometry editor drawer |
 | `web/neo_galaxia.html` | ~555 | Neo Galaxia — Espiral Cósmica | Tilted neon spiral galaxy (golden core → magenta → electric blue arms, dust, sparkles, bloom, drag tilt, click supernova & full color/arms/twist editor drawer) |
@@ -62,7 +64,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 
 ### Shared Web Dashboard (`web/shared/`)
 - `web/shared/scene-ui.css` — Unified top bar (`← Galería` + multi-format `Descargar ▾` popover menu + pulsing video recording indicator) and bottom-right `.controls` / `.btn` dashboard styles themed via `--love-ui-*` CSS variables, with responsive mobile/tablet/landscape rules (fixed full-width download menu on `< 640px`, compact non-colliding top bar & safe-area insets).
-- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, `LoveSceneUI.registerExporter()`, smart gallery back navigation, embedded portable viewer bridge (`data-embedded="true"` via `postMessage`), universal multi-format exporter (standalone `.html`, HD `.png`/`.jpg`/`.webp` via Canvas compositor or SVG `foreignObject` DOM fallback, looping `.gif` via zero-dep median-cut 256-color GIF89a/LZW encoder with per-frame real timestamps, and exact-duration 30 FPS `.mp4`/`.webm` video recording — `8 s`, `15 s`, custom `3–120 s`, and free recording — using a non-occluded DOM-mounted canvas, `onstart`-synced `captureStream(0)`/`requestFrame()`, `recorder.start()` without `timeslice`, pure-JS fMP4→flat faststart MP4 remuxer (`remuxFragmentedMp4ToFlat`), encoder tail flush, and pure-JS WebM EBML `Duration` patching), and `LoveMath` helpers shared across all 17 `web/*.html` scenes (all updated for edge-to-edge full-viewport responsive rendering).
+- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, `LoveSceneUI.registerExporter()`, smart gallery back navigation, embedded portable viewer bridge (`data-embedded="true"` via `postMessage`), universal multi-format HD exporter (standalone `.html`, HD `.png`/`.jpg` 97%/`.webp` 96% via Canvas compositor or custom 2K renderer, looping HD `.gif` at 14–15 FPS via perceptual-weighted Median-Cut + 6-6-6 Redmean LUT + Bayer 4×4 dithering + chunked LZW encoder with area-based resolution up to `440k px`, and exact-duration 30 FPS `.mp4`/`.webm` video recording prioritizing H.264 High Profile `avc1.6400xx` at 10–16 Mbps Full HD desktop / 6–9.5 Mbps mobile HD using a non-occluded DOM-mounted canvas, `onstart`-synced `captureStream(0)`/`requestFrame()`, `recorder.start()` without `timeslice`, pure-JS fMP4→flat faststart MP4 remuxer, encoder tail flush, and pure-JS WebM EBML `Duration` patching), and `LoveMath` helpers shared across all 18 `web/*.html` scenes.
 
 ### Frontend Sub-App (`apps/cyber-page/`)
 - `apps/cyber-page/package.json` — React 19 + TypeScript 5.9 + Vite 7 + Tailwind CSS 3 + Radix UI + Framer Motion (`src/pages/Home.tsx`, `src/sections/BirthdayCard.tsx`, `src/sections/CyberRain.tsx`, 53 UI primitives in `src/components/ui/`).

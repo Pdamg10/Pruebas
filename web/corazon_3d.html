@@ -149,22 +149,26 @@
       window.addEventListener("resize", resize);
       resize();
 
-      // ---- 1) Sprite pre-renderizado de corazón luminoso para partículas ----
+      // ---- 1) Sprite HD (96×96) pre-renderizado de corazón luminoso para partículas ----
       function makeHeartSprite(color) {
         const c = document.createElement("canvas");
-        c.width = 48;
-        c.height = 48;
+        c.width = 96;
+        c.height = 96;
         const g = c.getContext("2d");
-        g.translate(24, 17);
-        g.scale(0.32, 0.32);
+        g.translate(48, 34);
+        g.scale(0.64, 0.64);
 
-        const glow = g.createRadialGradient(0, 18, 2, 0, 18, 68);
+        const glow = g.createRadialGradient(0, 18, 4, 0, 18, 66);
         glow.addColorStop(0, color);
+        glow.addColorStop(0.52, color);
         glow.addColorStop(1, "rgba(0,0,0,0)");
+        g.save();
+        g.globalAlpha = 0.45;
         g.fillStyle = glow;
         g.beginPath();
-        g.arc(0, 18, 68, 0, Math.PI * 2);
+        g.arc(0, 18, 66, 0, Math.PI * 2);
         g.fill();
+        g.restore();
 
         g.beginPath();
         g.moveTo(0, 0);
@@ -442,9 +446,9 @@
           const g = clamp(Math.round(77 * (amb + 0.72 * f.diff) + 255 * f.spec * 0.85), 0, 255);
           const b = clamp(Math.round(109 * (amb + 0.75 * f.diff) + 255 * f.spec * 0.90), 0, 255);
 
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.82)`;
-          ctx.strokeStyle = `rgba(255, 200, 220, ${(0.12 + f.spec * 0.45).toFixed(2)})`;
-          ctx.lineWidth = 0.75;
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.86)`;
+          ctx.strokeStyle = `rgba(255, 215, 232, ${(0.22 + f.spec * 0.55).toFixed(2)})`;
+          ctx.lineWidth = 0.9;
           ctx.beginPath();
           ctx.moveTo(pa[0], pa[1]);
           ctx.lineTo(pb[0], pb[1]);

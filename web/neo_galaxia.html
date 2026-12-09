@@ -386,7 +386,7 @@
 
       const view = { w: 0, h: 0, dpr: 1, cx: 0, cy: 0, scale: 1 };
       function resize() {
-        view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
         view.w = window.innerWidth;
         view.h = window.innerHeight;
         canvas.width = Math.max(2, Math.floor(view.w * view.dpr));
@@ -395,10 +395,10 @@
         view.cy = view.h * 0.5;
         view.scale = Math.min(view.w / 620, view.h / 450) * 1.04;
 
-        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.22));
-        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.22));
-        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.11));
-        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.11));
+        bloomMid.width = Math.max(2, Math.floor(canvas.width * 0.25));
+        bloomMid.height = Math.max(2, Math.floor(canvas.height * 0.25));
+        bloomWide.width = Math.max(2, Math.floor(canvas.width * 0.12));
+        bloomWide.height = Math.max(2, Math.floor(canvas.height * 0.12));
       }
       window.addEventListener("resize", resize);
       resize();
@@ -411,12 +411,13 @@
       let sparkles = [];
       const bursts = [];
 
-      // Cache offscreen de la galaxia completa (pasa de ~4,340 arc()/frame a 1 drawImage una vez formada)
-      const GALAXY_SPRITE_SIZE = 720;
-      const GALAXY_HALF = GALAXY_SPRITE_SIZE * 0.5;
+      // Cache offscreen HD (1440×1440 internos = 4× píxeles) para nitidez de partículas al escalar/exportar
+      const GALAXY_SPRITE_LOGICAL = 720;
+      const GALAXY_SPRITE_SCALE = 2;
+      const GALAXY_HALF = GALAXY_SPRITE_LOGICAL * 0.5;
       const galaxySprite = document.createElement("canvas");
-      galaxySprite.width = GALAXY_SPRITE_SIZE;
-      galaxySprite.height = GALAXY_SPRITE_SIZE;
+      galaxySprite.width = GALAXY_SPRITE_LOGICAL * GALAXY_SPRITE_SCALE;
+      galaxySprite.height = GALAXY_SPRITE_LOGICAL * GALAXY_SPRITE_SCALE;
       const galaxySpriteCtx = galaxySprite.getContext("2d");
       let galaxySpriteKey = "";
 
@@ -425,8 +426,10 @@
         if (key === galaxySpriteKey) return;
         galaxySpriteKey = key;
         const g = galaxySpriteCtx;
-        g.clearRect(0, 0, GALAXY_SPRITE_SIZE, GALAXY_SPRITE_SIZE);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, galaxySprite.width, galaxySprite.height);
         g.save();
+        g.scale(GALAXY_SPRITE_SCALE, GALAXY_SPRITE_SCALE);
         g.translate(GALAXY_HALF, GALAXY_HALF);
         g.globalCompositeOperation = "lighter";
 
@@ -621,7 +624,7 @@
           ctx.rotate(state.tiltAngle);
           ctx.scale(view.scale, view.scale * state.squash);
           ctx.rotate(spin);
-          ctx.drawImage(galaxySprite, -GALAXY_HALF, -GALAXY_HALF);
+          ctx.drawImage(galaxySprite, -GALAXY_HALF, -GALAXY_HALF, GALAXY_SPRITE_LOGICAL, GALAXY_SPRITE_LOGICAL);
           ctx.restore();
 
           const haloR = 72 * view.scale;
