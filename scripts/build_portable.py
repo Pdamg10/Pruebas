@@ -264,7 +264,7 @@ def build_viewer_script(
                     document.body.appendChild(a);
                     a.click();
                     a.remove();
-                    setTimeout(() => URL.revokeObjectURL(url), 2500);
+                    setTimeout(() => URL.revokeObjectURL(url), 60000);
                 }}
 
                 window.addEventListener("message", (e) => {{

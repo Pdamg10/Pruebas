@@ -1,4 +1,4 @@
-"""Para Ti — Mensajes Románticos Interactivos (PyQt6).
+"""Burbujas de Amor — Pulsa para Ti (PyQt6).
 
 Escena romántica interactiva equivalente a `web/Para_Ti.html`:
 fondo rosa pastel `#ffd1dc` con corazones flotantes continuos, botón central
@@ -126,7 +126,7 @@ class _Bubble:
 class ParaTiWidget(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("Para Ti")
+        self.setWindowTitle("Burbujas de Amor — Pulsa para Ti")
         self.setMouseTracking(True)
         center_window(self, 960, 680, max_h=780)
 

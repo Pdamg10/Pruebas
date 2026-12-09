@@ -97,7 +97,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2500);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   function deliverDataUrl(dataUrl, filename) {
@@ -308,6 +308,483 @@
     return hasCustom || Boolean(findPrimaryCanvas());
   }
 
+  // ---- Remuxer puro en JS: convierte fMP4 fragmentado de MediaRecorder a MP4 estándar (faststart) ----
+  function parseMp4Boxes(bytes, start, end) {
+    const boxes = [];
+    let pos = start;
+    while (pos + 8 <= end) {
+      let size =
+        ((bytes[pos] << 24) | (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3]) >>> 0;
+      const type = String.fromCharCode(bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]);
+      let headerSize = 8;
+      if (size === 1) {
+        if (pos + 16 > end) break;
+        const hi =
+          ((bytes[pos + 8] << 24) | (bytes[pos + 9] << 16) | (bytes[pos + 10] << 8) | bytes[pos + 11]) >>> 0;
+        const lo =
+          ((bytes[pos + 12] << 24) | (bytes[pos + 13] << 16) | (bytes[pos + 14] << 8) | bytes[pos + 15]) >>> 0;
+        size = hi * 4294967296 + lo;
+        headerSize = 16;
+      } else if (size === 0) {
+        size = end - pos;
+      }
+      if (size < headerSize || pos + size > end) break;
+      boxes.push({ type, start: pos, size, headerSize, dataStart: pos + headerSize, end: pos + size });
+      pos += size;
+    }
+    return boxes;
+  }
+
+  function buildMp4Box(type, parts) {
+    let payloadLen = 0;
+    for (let i = 0; i < parts.length; i++) payloadLen += parts[i].length;
+    const total = 8 + payloadLen;
+    const out = new Uint8Array(total);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, total, false);
+    out[4] = type.charCodeAt(0);
+    out[5] = type.charCodeAt(1);
+    out[6] = type.charCodeAt(2);
+    out[7] = type.charCodeAt(3);
+    let offset = 8;
+    for (let i = 0; i < parts.length; i++) {
+      out.set(parts[i], offset);
+      offset += parts[i].length;
+    }
+    return out;
+  }
+
+  function writeUint64BE(dv, offset, value) {
+    const hi = Math.floor(value / 4294967296);
+    const lo = value >>> 0;
+    dv.setUint32(offset, hi >>> 0, false);
+    dv.setUint32(offset + 4, lo, false);
+  }
+
+  function readUint64BE(dv, offset) {
+    return dv.getUint32(offset, false) * 4294967296 + dv.getUint32(offset + 4, false);
+  }
+
+  async function remuxFragmentedMp4ToFlat(blob, expectedDurationMs = 0) {
+    if (!blob || blob.size < 64) return blob;
+    try {
+      const buf = await blob.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      const dv = new DataView(buf);
+      const topBoxes = parseMp4Boxes(bytes, 0, bytes.length);
+
+      const moovBox = topBoxes.find((b) => b.type === "moov");
+      const moofBoxes = topBoxes.filter((b) => b.type === "moof");
+      if (!moovBox || moofBoxes.length === 0) return blob;
+
+      const moovChildren = parseMp4Boxes(bytes, moovBox.dataStart, moovBox.end);
+      const mvhdBox = moovChildren.find((b) => b.type === "mvhd");
+      const trakBoxes = moovChildren.filter((b) => b.type === "trak");
+      const mvexBox = moovChildren.find((b) => b.type === "mvex");
+      if (!mvhdBox || trakBoxes.length !== 1) return blob;
+
+      const trakBox = trakBoxes[0];
+      const trakChildren = parseMp4Boxes(bytes, trakBox.dataStart, trakBox.end);
+      const tkhdBox = trakChildren.find((b) => b.type === "tkhd");
+      const mdiaBox = trakChildren.find((b) => b.type === "mdia");
+      if (!tkhdBox || !mdiaBox) return blob;
+
+      const mdiaChildren = parseMp4Boxes(bytes, mdiaBox.dataStart, mdiaBox.end);
+      const mdhdBox = mdiaChildren.find((b) => b.type === "mdhd");
+      const hdlrBox = mdiaChildren.find((b) => b.type === "hdlr");
+      const minfBox = mdiaChildren.find((b) => b.type === "minf");
+      if (!mdhdBox || !hdlrBox || !minfBox) return blob;
+
+      const minfChildren = parseMp4Boxes(bytes, minfBox.dataStart, minfBox.end);
+      const stblBox = minfChildren.find((b) => b.type === "stbl");
+      if (!stblBox) return blob;
+
+      const stblChildren = parseMp4Boxes(bytes, stblBox.dataStart, stblBox.end);
+      const stsdBox = stblChildren.find((b) => b.type === "stsd");
+      const origStsz = stblChildren.find((b) => b.type === "stsz");
+      if (!stsdBox) return blob;
+      if (origStsz && origStsz.size >= 20 && dv.getUint32(origStsz.dataStart + 8, false) > 0) {
+        return blob;
+      }
+
+      const mvhdVer = bytes[mvhdBox.dataStart];
+      const mvhdTimescale = dv.getUint32(mvhdBox.dataStart + (mvhdVer === 1 ? 20 : 12), false) || 1000;
+      const mdhdVer = bytes[mdhdBox.dataStart];
+      const mdhdTimescale = dv.getUint32(mdhdBox.dataStart + (mdhdVer === 1 ? 20 : 12), false) || 30000;
+
+      let trexDefDur = Math.max(1, Math.round(mdhdTimescale / 30));
+      let trexDefSize = 0;
+      let trexDefFlags = 0;
+      if (mvexBox) {
+        const mvexChildren = parseMp4Boxes(bytes, mvexBox.dataStart, mvexBox.end);
+        const trexBox = mvexChildren.find((b) => b.type === "trex");
+        if (trexBox && trexBox.size >= 32) {
+          trexDefDur = dv.getUint32(trexBox.dataStart + 12, false) || trexDefDur;
+          trexDefSize = dv.getUint32(trexBox.dataStart + 16, false);
+          trexDefFlags = dv.getUint32(trexBox.dataStart + 20, false);
+        }
+      }
+
+      const samples = [];
+      let totalSampleBytes = 0;
+      let accumulatedTicks = 0;
+      let hasCto = false;
+
+      for (let ti = 0; ti < topBoxes.length; ti++) {
+        const box = topBoxes[ti];
+        if (box.type !== "moof") continue;
+
+        let pairedMdat = null;
+        for (let k = ti + 1; k < topBoxes.length; k++) {
+          if (topBoxes[k].type === "mdat") {
+            pairedMdat = topBoxes[k];
+            break;
+          }
+          if (topBoxes[k].type === "moof") break;
+        }
+
+        const moofChildren = parseMp4Boxes(bytes, box.dataStart, box.end);
+        const trafBoxes = moofChildren.filter((b) => b.type === "traf");
+
+        for (let fi = 0; fi < trafBoxes.length; fi++) {
+          const traf = trafBoxes[fi];
+          const trafChildren = parseMp4Boxes(bytes, traf.dataStart, traf.end);
+          const tfhd = trafChildren.find((b) => b.type === "tfhd");
+          const tfdt = trafChildren.find((b) => b.type === "tfdt");
+          const truns = trafChildren.filter((b) => b.type === "trun");
+          if (!tfhd || truns.length === 0) continue;
+
+          const tfhdFlags = dv.getUint32(tfhd.dataStart, false) & 0xffffff;
+          let p = tfhd.dataStart + 8; // version+flags (4) + track_ID (4)
+          let baseDataOffset = box.start;
+          if (tfhdFlags & 0x000001) {
+            baseDataOffset = readUint64BE(dv, p);
+            p += 8;
+          }
+          if (tfhdFlags & 0x000002) p += 4; // sample_description_index
+          let defDur = trexDefDur;
+          if (tfhdFlags & 0x000008) {
+            defDur = dv.getUint32(p, false) || defDur;
+            p += 4;
+          }
+          let defSize = trexDefSize;
+          if (tfhdFlags & 0x000010) {
+            defSize = dv.getUint32(p, false);
+            p += 4;
+          }
+          let defFlags = trexDefFlags;
+          if (tfhdFlags & 0x000020) {
+            defFlags = dv.getUint32(p, false);
+            p += 4;
+          }
+
+          if (tfdt && samples.length > 0) {
+            const tfdtVer = bytes[tfdt.dataStart];
+            const decodeTime =
+              tfdtVer === 1 ? readUint64BE(dv, tfdt.dataStart + 4) : dv.getUint32(tfdt.dataStart + 4, false);
+            const gap = decodeTime - accumulatedTicks;
+            if (gap > 0 && gap <= mdhdTimescale * 5) {
+              samples[samples.length - 1].duration += gap;
+              accumulatedTicks += gap;
+            }
+          }
+
+          let fallbackCursor = pairedMdat ? pairedMdat.dataStart : -1;
+          for (let ri = 0; ri < truns.length; ri++) {
+            const trun = truns[ri];
+            const trunVer = bytes[trun.dataStart];
+            const trunFlags = dv.getUint32(trun.dataStart, false) & 0xffffff;
+            const sampleCount = dv.getUint32(trun.dataStart + 4, false);
+            let tp = trun.dataStart + 8;
+
+            let dataCursor = fallbackCursor;
+            if (trunFlags & 0x000001) {
+              const dataOffset = dv.getInt32(tp, false);
+              tp += 4;
+              dataCursor = baseDataOffset + dataOffset;
+            }
+            let firstSampleFlags = defFlags;
+            const hasFirstFlags = Boolean(trunFlags & 0x000004);
+            if (hasFirstFlags) {
+              firstSampleFlags = dv.getUint32(tp, false);
+              tp += 4;
+            }
+
+            if (dataCursor < 0 || dataCursor > bytes.length) return blob;
+
+            for (let si = 0; si < sampleCount; si++) {
+              let dur = defDur;
+              if (trunFlags & 0x000100) {
+                dur = dv.getUint32(tp, false);
+                tp += 4;
+              }
+              let sz = defSize;
+              if (trunFlags & 0x000200) {
+                sz = dv.getUint32(tp, false);
+                tp += 4;
+              }
+              let flags = si === 0 && hasFirstFlags ? firstSampleFlags : defFlags;
+              if (trunFlags & 0x000400) {
+                flags = dv.getUint32(tp, false);
+                tp += 4;
+              }
+              let cto = 0;
+              if (trunFlags & 0x000800) {
+                cto = trunVer === 0 ? dv.getUint32(tp, false) : dv.getInt32(tp, false);
+                tp += 4;
+                if (cto !== 0) hasCto = true;
+              }
+
+              if (dataCursor + sz > bytes.length) return blob;
+              const safeDur = Math.max(1, dur);
+              const isSync = samples.length === 0 || (flags & 0x00010000) === 0;
+              samples.push({
+                duration: safeDur,
+                size: sz,
+                cto,
+                isSync,
+                slice: bytes.subarray(dataCursor, dataCursor + sz),
+              });
+              dataCursor += sz;
+              totalSampleBytes += sz;
+              accumulatedTicks += safeDur;
+            }
+            fallbackCursor = dataCursor;
+          }
+        }
+      }
+
+      if (samples.length === 0 || totalSampleBytes === 0) return blob;
+
+      // Calibración móvil (Android MediaCodec): si el encoder estampó ticks a 30 FPS fijos sobre
+      // un stream que corrió a menos FPS (ej. 160 frames en 8s -> 5.3s acelerado), reescalar stts
+      // proporcionalmente a la duración real grabada para reproducir a velocidad 1.0x exacta.
+      let totalMediaTicks = accumulatedTicks;
+      if (expectedDurationMs > 0 && samples.length >= 10) {
+        const actualMediaMs = (totalMediaTicks / mdhdTimescale) * 1000;
+        if (actualMediaMs > 0 && (actualMediaMs < expectedDurationMs * 0.93 || actualMediaMs > expectedDurationMs * 1.15)) {
+          const targetTicks = Math.max(samples.length, Math.round((expectedDurationMs / 1000) * mdhdTimescale));
+          const ratio = LoveMath.clamp(targetTicks / totalMediaTicks, 0.5, 3.5);
+          let scaledSum = 0;
+          for (let i = 0; i < samples.length; i++) {
+            const d = Math.max(1, Math.round(samples[i].duration * ratio));
+            samples[i].duration = d;
+            scaledSum += d;
+          }
+          const delta = targetTicks - scaledSum;
+          if (delta !== 0 && samples[samples.length - 1].duration + delta >= 1) {
+            samples[samples.length - 1].duration += delta;
+            scaledSum += delta;
+          }
+          totalMediaTicks = scaledSum;
+        }
+      }
+
+      const totalMovieTicks = Math.max(1, Math.round((totalMediaTicks / mdhdTimescale) * mvhdTimescale));
+
+      // Parchear duraciones exactas en copias de mvhd, tkhd y mdhd
+      const mvhdCopy = bytes.slice(mvhdBox.start, mvhdBox.end);
+      const mvhdDv = new DataView(mvhdCopy.buffer);
+      if (mvhdVer === 1) writeUint64BE(mvhdDv, mvhdBox.headerSize + 24, totalMovieTicks);
+      else mvhdDv.setUint32(mvhdBox.headerSize + 16, Math.min(0xffffffff, totalMovieTicks), false);
+
+      const tkhdCopy = bytes.slice(tkhdBox.start, tkhdBox.end);
+      const tkhdDv = new DataView(tkhdCopy.buffer);
+      const tkhdVer = tkhdCopy[tkhdBox.headerSize];
+      if (tkhdVer === 1) writeUint64BE(tkhdDv, tkhdBox.headerSize + 28, totalMovieTicks);
+      else tkhdDv.setUint32(tkhdBox.headerSize + 20, Math.min(0xffffffff, totalMovieTicks), false);
+
+      const mdhdCopy = bytes.slice(mdhdBox.start, mdhdBox.end);
+      const mdhdDv = new DataView(mdhdCopy.buffer);
+      if (mdhdVer === 1) writeUint64BE(mdhdDv, mdhdBox.headerSize + 24, totalMediaTicks);
+      else mdhdDv.setUint32(mdhdBox.headerSize + 16, Math.min(0xffffffff, totalMediaTicks), false);
+
+      // stts (run-length encoded sample durations)
+      const sttsEntries = [];
+      for (let i = 0; i < samples.length; i++) {
+        const d = samples[i].duration;
+        if (sttsEntries.length > 0 && sttsEntries[sttsEntries.length - 1].delta === d) {
+          sttsEntries[sttsEntries.length - 1].count++;
+        } else {
+          sttsEntries.push({ count: 1, delta: d });
+        }
+      }
+      const sttsPayload = new Uint8Array(8 + sttsEntries.length * 8);
+      const sttsDv = new DataView(sttsPayload.buffer);
+      sttsDv.setUint32(4, sttsEntries.length, false);
+      for (let i = 0; i < sttsEntries.length; i++) {
+        sttsDv.setUint32(8 + i * 8, sttsEntries[i].count, false);
+        sttsDv.setUint32(12 + i * 8, sttsEntries[i].delta, false);
+      }
+      const sttsBox = buildMp4Box("stts", [sttsPayload]);
+
+      // ctts (solo si hay composition offsets distintos de 0)
+      let cttsBox = null;
+      if (hasCto) {
+        const cttsEntries = [];
+        let hasNegative = false;
+        for (let i = 0; i < samples.length; i++) {
+          const o = samples[i].cto;
+          if (o < 0) hasNegative = true;
+          if (cttsEntries.length > 0 && cttsEntries[cttsEntries.length - 1].offset === o) {
+            cttsEntries[cttsEntries.length - 1].count++;
+          } else {
+            cttsEntries.push({ count: 1, offset: o });
+          }
+        }
+        const cttsPayload = new Uint8Array(8 + cttsEntries.length * 8);
+        const cttsDv = new DataView(cttsPayload.buffer);
+        cttsPayload[0] = hasNegative ? 1 : 0;
+        cttsDv.setUint32(4, cttsEntries.length, false);
+        for (let i = 0; i < cttsEntries.length; i++) {
+          cttsDv.setUint32(8 + i * 8, cttsEntries[i].count, false);
+          if (hasNegative) cttsDv.setInt32(12 + i * 8, cttsEntries[i].offset, false);
+          else cttsDv.setUint32(12 + i * 8, cttsEntries[i].offset >>> 0, false);
+        }
+        cttsBox = buildMp4Box("ctts", [cttsPayload]);
+      }
+
+      // stss (keyframes 1-based)
+      const syncIndices = [];
+      for (let i = 0; i < samples.length; i++) {
+        if (samples[i].isSync) syncIndices.push(i + 1);
+      }
+      let stssBox = null;
+      if (syncIndices.length > 0 && syncIndices.length < samples.length) {
+        const stssPayload = new Uint8Array(8 + syncIndices.length * 4);
+        const stssDv = new DataView(stssPayload.buffer);
+        stssDv.setUint32(4, syncIndices.length, false);
+        for (let i = 0; i < syncIndices.length; i++) {
+          stssDv.setUint32(8 + i * 4, syncIndices[i], false);
+        }
+        stssBox = buildMp4Box("stss", [stssPayload]);
+      }
+
+      // stsc (1 chunk con todas las muestras contiguas)
+      const stscPayload = new Uint8Array(20);
+      const stscDv = new DataView(stscPayload.buffer);
+      stscDv.setUint32(4, 1, false);
+      stscDv.setUint32(8, 1, false);
+      stscDv.setUint32(12, samples.length, false);
+      stscDv.setUint32(16, 1, false);
+      const stscBox = buildMp4Box("stsc", [stscPayload]);
+
+      // stsz (tamaño exacto de cada muestra)
+      const stszPayload = new Uint8Array(12 + samples.length * 4);
+      const stszDv = new DataView(stszPayload.buffer);
+      stszDv.setUint32(4, 0, false);
+      stszDv.setUint32(8, samples.length, false);
+      for (let i = 0; i < samples.length; i++) {
+        stszDv.setUint32(12 + i * 4, samples[i].size, false);
+      }
+      const stszBox = buildMp4Box("stsz", [stszPayload]);
+
+      // stco placeholder (se rellena tras conocer el tamaño exacto de ftyp + moov)
+      const stcoPayload = new Uint8Array(12);
+      new DataView(stcoPayload.buffer).setUint32(4, 1, false);
+      const stcoBox = buildMp4Box("stco", [stcoPayload]);
+
+      const stblParts = [bytes.subarray(stsdBox.start, stsdBox.end), sttsBox];
+      if (cttsBox) stblParts.push(cttsBox);
+      if (stssBox) stblParts.push(stssBox);
+      stblParts.push(stscBox, stszBox, stcoBox);
+      const newStbl = buildMp4Box("stbl", stblParts);
+
+      const minfParts = [];
+      for (let i = 0; i < minfChildren.length; i++) {
+        const c = minfChildren[i];
+        if (c.type === "stbl") minfParts.push(newStbl);
+        else minfParts.push(bytes.subarray(c.start, c.end));
+      }
+      const newMinf = buildMp4Box("minf", minfParts);
+
+      const mdiaParts = [];
+      for (let i = 0; i < mdiaChildren.length; i++) {
+        const c = mdiaChildren[i];
+        if (c.type === "mdhd") mdiaParts.push(mdhdCopy);
+        else if (c.type === "minf") mdiaParts.push(newMinf);
+        else mdiaParts.push(bytes.subarray(c.start, c.end));
+      }
+      const newMdia = buildMp4Box("mdia", mdiaParts);
+
+      const trakParts = [];
+      for (let i = 0; i < trakChildren.length; i++) {
+        const c = trakChildren[i];
+        if (c.type === "tkhd") trakParts.push(tkhdCopy);
+        else if (c.type === "mdia") trakParts.push(newMdia);
+        else if (c.type !== "edts") trakParts.push(bytes.subarray(c.start, c.end));
+      }
+      const newTrak = buildMp4Box("trak", trakParts);
+
+      const moovParts = [mvhdCopy, newTrak];
+      for (let i = 0; i < moovChildren.length; i++) {
+        const c = moovChildren[i];
+        if (c.type !== "mvhd" && c.type !== "trak" && c.type !== "mvex") {
+          moovParts.push(bytes.subarray(c.start, c.end));
+        }
+      }
+      const newMoov = buildMp4Box("moov", moovParts);
+
+      // ftyp estándar compatible con Android, iOS, WhatsApp, KDE, VLC, navegadores
+      const ftypPayload = new Uint8Array([
+        0x69, 0x73, 0x6f, 0x6d, // isom
+        0x00, 0x00, 0x02, 0x00, // minor_version 512
+        0x69, 0x73, 0x6f, 0x6d, // isom
+        0x69, 0x73, 0x6f, 0x32, // iso2
+        0x61, 0x76, 0x63, 0x31, // avc1
+        0x6d, 0x70, 0x34, 0x31, // mp41
+      ]);
+      const newFtyp = buildMp4Box("ftyp", [ftypPayload]);
+
+      // Actualizar el offset de chunk dentro de stco (últimos 4 bytes de newStbl dentro de newMoov)
+      const mdatHeaderSize = 8;
+      const mdatDataOffset = newFtyp.length + newMoov.length + mdatHeaderSize;
+      if (mdatDataOffset > 0xffffffff) return blob;
+
+      // Localizar el único stco recién creado al final de newMoov->trak->mdia->minf->stbl
+      const patchStco = (bufArr, s, e) => {
+        const list = parseMp4Boxes(bufArr, s, e);
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          if (b.type === "stco") {
+            new DataView(bufArr.buffer, bufArr.byteOffset).setUint32(b.dataStart + 8, mdatDataOffset, false);
+            return true;
+          }
+          if (b.type === "trak" || b.type === "mdia" || b.type === "minf" || b.type === "stbl") {
+            if (patchStco(bufArr, b.dataStart, b.end)) return true;
+          }
+        }
+        return false;
+      };
+      if (!patchStco(newMoov, 8, newMoov.length)) return blob;
+
+      const mdatTotal = mdatHeaderSize + totalSampleBytes;
+      if (mdatTotal > 0xffffffff) return blob;
+
+      const out = new Uint8Array(newFtyp.length + newMoov.length + mdatTotal);
+      let outPos = 0;
+      out.set(newFtyp, outPos);
+      outPos += newFtyp.length;
+      out.set(newMoov, outPos);
+      outPos += newMoov.length;
+      const outDv = new DataView(out.buffer);
+      outDv.setUint32(outPos, mdatTotal, false);
+      out[outPos + 4] = 0x6d; // m
+      out[outPos + 5] = 0x64; // d
+      out[outPos + 6] = 0x61; // a
+      out[outPos + 7] = 0x74; // t
+      outPos += 8;
+      for (let i = 0; i < samples.length; i++) {
+        out.set(samples[i].slice, outPos);
+        outPos += samples[i].slice.length;
+      }
+
+      return new Blob([out], { type: "video/mp4" });
+    } catch {
+      return blob;
+    }
+  }
+
   // ---- Parche EBML puro en JS para inyectar Duration real en blobs WebM ----
   function readEbmlVint(bytes, offset) {
     if (offset >= bytes.length) return null;
@@ -478,9 +955,9 @@
     }
   }
 
-  function restartSceneFromBeginning() {
+  function restartSceneFromBeginning(opts = null) {
     if (customExporter && typeof customExporter.restart === "function") {
-      customExporter.restart();
+      customExporter.restart(opts || { recording: false, durationSec: 0 });
       return;
     }
     const replayBtn = document.getElementById("btn-replay") || document.getElementById("btnRestart");
@@ -870,7 +1347,7 @@
       }
 
       // Reiniciar la escena ANTES de iniciar el stream para que Frame 0 ya sea t=0 limpio (sin cuadro negro inicial)
-      restartSceneFromBeginning();
+      restartSceneFromBeginning({ recording: true, durationSec });
 
       requestAnimationFrame(() => {
         let targetW;
@@ -887,8 +1364,13 @@
           targetH = 720;
         }
 
-        // 720p HD máximo (dimensiones pares para H.264/MP4) para sostener 30 FPS reales sin saturar el encoder
-        const maxDim = 1280;
+        // Presupuesto adaptativo: 960px / 2.8 Mbps en móvil para que MediaCodec Android no sature ni bote frames;
+        // 1280px / 4.5 Mbps en escritorio (dimensiones pares para H.264/MP4).
+        const isCompactMobile =
+          window.innerWidth <= 768 ||
+          (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
+        const maxDim = isCompactMobile ? 960 : 1280;
+        const targetBitrate = isCompactMobile ? 2800000 : 4500000;
         if (targetW > maxDim || targetH > maxDim) {
           const ratio = Math.min(maxDim / targetW, maxDim / targetH);
           targetW = Math.round(targetW * ratio);
@@ -897,14 +1379,14 @@
         targetW = Math.max(2, targetW - (targetW % 2));
         targetH = Math.max(2, targetH - (targetH % 2));
 
-        // Montar recCanvas en el DOM (invisible para el usuario, activo para el compositor)
-        // Evita el recorte de timestamps/duración que sufre captureStream() en canvas desconectados en Chromium
+        // Montar recCanvas en el DOM (1x1 px a 0.4% opacidad por encima del canvas para evitar occlusion culling en GPU)
+        // Evita el recorte de timestamps/duración que sufre captureStream() en canvas desconectados u ocluidos en Chromium
         const recCanvas = document.createElement("canvas");
         recCanvas.width = targetW;
         recCanvas.height = targetH;
         recCanvas.setAttribute("aria-hidden", "true");
         recCanvas.style.cssText =
-          "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.004;pointer-events:none;z-index:-1;contain:strict;";
+          "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.004;pointer-events:none;z-index:2147483000;";
         document.body.appendChild(recCanvas);
 
         const recCtx = recCanvas.getContext("2d", { alpha: false });
@@ -939,7 +1421,7 @@
         const chunks = [];
         let recorder;
         try {
-          const options = { videoBitsPerSecond: 4500000 };
+          const options = { videoBitsPerSecond: targetBitrate };
           if (fmt.mime) options.mimeType = fmt.mime;
           recorder = new MediaRecorder(stream, options);
         } catch {
@@ -995,8 +1477,9 @@
           }
 
           btn.innerHTML = "<span>⚙ Guardando…</span>";
-          // Breve flush final para vaciar el pipeline del encoder sin recortar los últimos cuadros
-          const tailMs = isManual ? 120 : 150;
+          // Flush final para vaciar el pipeline del encoder (en Android MediaCodec necesita margen extra)
+          const tailMs = isManual ? 140 : isCompactMobile ? 220 : 160;
+          const stopDelayMs = isCompactMobile ? 160 : 100;
           const flushEndAt = performance.now() + tailMs;
 
           function pumpTail() {
@@ -1015,14 +1498,9 @@
             pushFrame();
             recordedDurationMs = Math.max(recordedDurationMs, performance.now() - recordingStartedAt);
             if (recorder.state === "recording") {
-              try {
-                if (typeof recorder.requestData === "function") recorder.requestData();
-              } catch {
-                // ignorar
-              }
               finishTimerId = setTimeout(() => {
                 if (recorder.state === "recording") recorder.stop();
-              }, 50);
+              }, stopDelayMs);
             }
           }
           pumpTail();
@@ -1032,7 +1510,11 @@
         btn.classList.add("recording");
 
         function updateRecLabel() {
-          if (finishing || recordingStartedAt <= 0) return;
+          if (finishing) return;
+          if (recordingStartedAt <= 0) {
+            btn.innerHTML = "<span>● Iniciando…</span>";
+            return;
+          }
           const elapsedMs = performance.now() - recordingStartedAt;
           if (durationSec > 0) {
             const left = Math.max(0, Math.ceil((targetMs - elapsedMs) / 1000));
@@ -1051,11 +1533,15 @@
 
         recorder.onstart = () => {
           if (cleaned || finishing) return;
+          // Sincronizar el reloj al instante exacto en que el encoder abre la sesión (sin descontar warmup)
+          recordingStartedAt = performance.now();
           pushFrame();
-          lastPushAt = performance.now();
+          lastPushAt = recordingStartedAt;
+          updateRecLabel();
 
-          function step(now) {
+          function step() {
             if (cleaned || finishing) return;
+            const now = performance.now();
             const elapsed = now - recordingStartedAt;
             if (now - lastPushAt >= frameIntervalMs * 0.9) {
               pushFrame();
@@ -1095,12 +1581,16 @@
           const actualMime = recorder.mimeType || fmt.mime || "video/webm";
           const isMp4 = actualMime.toLowerCase().includes("mp4");
           const ext = isMp4 ? "mp4" : "webm";
+          const expectedDurMs = targetMs > 0 ? Math.max(targetMs, finalDurMs) : finalDurMs;
           let blob = new Blob(chunks, { type: actualMime });
-          if (!isMp4 && finalDurMs > 0) {
-            blob = await patchWebmDuration(blob, finalDurMs);
+          if (isMp4) {
+            blob = await remuxFragmentedMp4ToFlat(blob, expectedDurMs);
+          } else if (expectedDurMs > 0) {
+            blob = await patchWebmDuration(blob, expectedDurMs);
           }
           deliverBlob(blob, `${getSceneBaseName()}.${ext}`);
-          setBtnStatus(`✓ ${ext.toUpperCase()} guardado`, 2200);
+          const durLabel = expectedDurMs > 0 ? ` · ${(expectedDurMs / 1000).toFixed(1)}s` : "";
+          setBtnStatus(`✓ ${ext.toUpperCase()}${durLabel}`, 2400);
         };
 
         recorder.onerror = () => {
@@ -1108,11 +1598,10 @@
           setBtnStatus("Error video", 2000);
         };
 
-        // PTS=0 queda fijado cuando recorder.start() captura el primer frame; sincronizamos el reloj aquí
-        recordingStartedAt = performance.now();
         updateRecLabel();
         recTickId = setInterval(updateRecLabel, 200);
-        recorder.start(250);
+        // Sin timeslice: evita que Chromium emita un moov prematuro con mvhd=0 y tkhd truncado al primer fragmento (~4s)
+        recorder.start();
         if (useManualFrame && videoTrack && typeof videoTrack.requestFrame === "function") {
           videoTrack.requestFrame();
         }
@@ -1134,7 +1623,7 @@
       }
 
       // Reiniciar la animación desde el principio automáticamente
-      restartSceneFromBeginning();
+      restartSceneFromBeginning({ recording: true, durationSec });
 
       requestAnimationFrame(() => {
         let baseW;
@@ -1247,8 +1736,9 @@
         updateGifLabel();
         gifTickId = setInterval(updateGifLabel, 200);
 
-        function stepGif(now) {
+        function stepGif() {
           if (finished) return;
+          const now = performance.now();
           if (now - startedAt >= targetMs) {
             finishGif();
             return;
@@ -1308,6 +1798,68 @@
 
     function rebuildMenuItems() {
       menu.innerHTML = "";
+      const allowImages = !(customExporter && customExporter.allowImages === false);
+
+      function appendVideoAndGifSection(withTopDivider) {
+        if (supportsVideoExport() || supportsGifExport()) {
+          const hasVideo = supportsVideoExport();
+          const fmt = hasVideo ? pickBestVideoFormat() : null;
+          const fmtLabel = fmt ? fmt.label : "WebM";
+          if (withTopDivider) addMenuDivider();
+          addMenuSection(hasVideo ? `Video y GIF (desde el inicio)` : "GIF animado (desde el inicio)");
+          if (supportsGifExport()) {
+            addMenuItem("✨", "GIF animado · 6 s (.gif)", "Bucle infinito compatible con WhatsApp", () => startGifRecording(6, 12));
+          }
+          if (hasVideo) {
+            addMenuItem("🎬", `Video corto · 8 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 8 s exactos en 30 FPS", () => startVideoRecording(8));
+            addMenuItem("🎞", `Video completo · 15 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 15 s completos", () => startVideoRecording(15));
+            addMenuItem("⏺", `Grabar libre (.${fmtLabel.toLowerCase()})`, "Reinicia ahora y detén cuando quieras", () => startVideoRecording(0));
+
+            const customRow = document.createElement("div");
+            customRow.className = "love-export-custom";
+            customRow.innerHTML =
+              `<span class="love-export-icon" aria-hidden="true">⏱</span>` +
+              `<span class="love-export-title">Personalizado</span>` +
+              `<input class="love-export-custom-input" type="number" min="3" max="120" step="1" value="${customDurationSec}" aria-label="Duración personalizada en segundos" />` +
+              `<span class="love-export-sub">s</span>` +
+              `<button class="love-export-custom-go" type="button">Grabar</button>`;
+            const secInput = customRow.querySelector("input");
+            const goBtn = customRow.querySelector("button");
+            const stopEvt = (e) => e.stopPropagation();
+            customRow.addEventListener("pointerdown", stopEvt);
+            customRow.addEventListener("click", stopEvt);
+            secInput.addEventListener("keydown", (e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") {
+                e.preventDefault();
+                goBtn.click();
+              }
+            });
+            goBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              const parsed = Math.round(Number(secInput.value));
+              const clamped = Number.isFinite(parsed) ? LoveMath.clamp(parsed, 3, 120) : 20;
+              customDurationSec = clamped;
+              startVideoRecording(clamped);
+            });
+            menu.appendChild(customRow);
+          }
+        } else {
+          if (withTopDivider) addMenuDivider();
+          const note = document.createElement("div");
+          note.className = "love-export-note";
+          note.textContent = "Esta escena usa animación HTML/CSS (disponible en HTML, PNG, JPG y WebP).";
+          menu.appendChild(note);
+        }
+      }
+
+      if (!allowImages) {
+        appendVideoAndGifSection(false);
+        addMenuDivider();
+        addMenuSection("Archivo interactivo");
+        addMenuItem("🌐", "Página HTML (.html)", "Animación completa 100% sin internet", exportHtml);
+        return;
+      }
 
       addMenuSection("Archivo interactivo");
       addMenuItem("🌐", "Página HTML (.html)", "Animación completa 100% sin internet", exportHtml);
@@ -1318,56 +1870,7 @@
       addMenuItem("📷", "Foto JPG (HD)", "Ligera, ideal para WhatsApp / redes", () => exportImage("jpg"));
       addMenuItem("⚡", "Foto WebP (HD)", "Alta calidad y peso mínimo", () => exportImage("webp"));
 
-      if (supportsVideoExport() || supportsGifExport()) {
-        const hasVideo = supportsVideoExport();
-        const fmt = hasVideo ? pickBestVideoFormat() : null;
-        const fmtLabel = fmt ? fmt.label : "WebM";
-        addMenuDivider();
-        addMenuSection(hasVideo ? `Video y GIF (desde el inicio)` : "GIF animado (desde el inicio)");
-        if (supportsGifExport()) {
-          addMenuItem("✨", "GIF animado · 6 s (.gif)", "Bucle infinito compatible con WhatsApp", () => startGifRecording(6, 12));
-        }
-        if (hasVideo) {
-          addMenuItem("🎬", `Video corto · 8 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 8 s exactos en 30 FPS", () => startVideoRecording(8));
-          addMenuItem("🎞", `Video completo · 15 s (.${fmtLabel.toLowerCase()})`, "Reinicia y graba 15 s completos", () => startVideoRecording(15));
-          addMenuItem("⏺", `Grabar libre (.${fmtLabel.toLowerCase()})`, "Reinicia ahora y detén cuando quieras", () => startVideoRecording(0));
-
-          const customRow = document.createElement("div");
-          customRow.className = "love-export-custom";
-          customRow.innerHTML =
-            `<span class="love-export-icon" aria-hidden="true">⏱</span>` +
-            `<span class="love-export-title">Personalizado</span>` +
-            `<input class="love-export-custom-input" type="number" min="3" max="120" step="1" value="${customDurationSec}" aria-label="Duración personalizada en segundos" />` +
-            `<span class="love-export-sub">s</span>` +
-            `<button class="love-export-custom-go" type="button">Grabar</button>`;
-          const secInput = customRow.querySelector("input");
-          const goBtn = customRow.querySelector("button");
-          const stopEvt = (e) => e.stopPropagation();
-          customRow.addEventListener("pointerdown", stopEvt);
-          customRow.addEventListener("click", stopEvt);
-          secInput.addEventListener("keydown", (e) => {
-            e.stopPropagation();
-            if (e.key === "Enter") {
-              e.preventDefault();
-              goBtn.click();
-            }
-          });
-          goBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const parsed = Math.round(Number(secInput.value));
-            const clamped = Number.isFinite(parsed) ? LoveMath.clamp(parsed, 3, 120) : 20;
-            customDurationSec = clamped;
-            startVideoRecording(clamped);
-          });
-          menu.appendChild(customRow);
-        }
-      } else {
-        addMenuDivider();
-        const note = document.createElement("div");
-        note.className = "love-export-note";
-        note.textContent = "Esta escena usa animación HTML/CSS (disponible en HTML, PNG, JPG y WebP).";
-        menu.appendChild(note);
-      }
+      appendVideoAndGifSection(true);
     }
 
     btn.addEventListener("pointerdown", (e) => e.stopPropagation());

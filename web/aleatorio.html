@@ -1,278 +1,593 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Animación de Amor</title>
-    <link rel="stylesheet" href="shared/scene-ui.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            background: radial-gradient(circle at center, #ffebf0 0%, #ffc3d1 100%);
-            height: 100vh;
-            font-family: 'Dancing Script', cursive;
-            position: relative;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Cielo de Mensajes — Nubes &amp; Corazones</title>
+  <link rel="stylesheet" href="shared/scene-ui.css" />
+  <style>
+    :root {
+      --love-ui-bg: rgba(112, 20, 62, 0.72);
+      --love-ui-bg-hover: rgba(146, 26, 80, 0.9);
+      --love-ui-border: rgba(255, 224, 238, 0.44);
+      --love-ui-border-hover: rgba(255, 114, 166, 0.95);
+      --love-ui-text: #fff5f9;
+    }
 
-        /* Nubes (Clouds) */
-        .cloud {
-            position: absolute;
-            background: rgba(255, 255, 255, 0.9);
-            border-radius: 50px;
-            animation: moveClouds linear infinite;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-            z-index: 1;
-        }
-        .cloud::before, .cloud::after {
-            content: '';
-            position: absolute;
-            background: rgba(255, 255, 255, 0.9);
-            border-radius: 50%;
-        }
-        
-        .cloud1 {
-            width: 140px; height: 50px;
-            top: 15%; left: -200px;
-            animation-duration: 40s;
-        }
-        .cloud1::before { width: 70px; height: 70px; top: -35px; left: 20px; }
-        .cloud1::after { width: 50px; height: 50px; top: -20px; left: 75px; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-        .cloud2 {
-            width: 180px; height: 60px;
-            top: 45%; left: -250px;
-            animation-duration: 55s;
-            transform: scale(0.8);
-        }
-        .cloud2::before { width: 85px; height: 85px; top: -45px; left: 25px; }
-        .cloud2::after { width: 60px; height: 60px; top: -25px; left: 95px; }
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #ffc3d1;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-        .cloud3 {
-            width: 120px; height: 40px;
-            top: 75%; left: -150px;
-            animation-duration: 30s;
-            transform: scale(1.2);
-        }
-        .cloud3::before { width: 60px; height: 60px; top: -30px; left: 15px; }
-        .cloud3::after { width: 40px; height: 40px; top: -15px; left: 65px; }
-
-        @keyframes moveClouds {
-            0% { transform: translateX(-250px) scale(var(--s, 1)); }
-            100% { transform: translateX(calc(100vw + 250px)) scale(var(--s, 1)); }
-        }
-
-        /* Corazones Flotantes */
-        .hearts-container {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            top: 0; left: 0;
-            pointer-events: none;
-            z-index: 2;
-        }
-
-        .floating-heart {
-            position: absolute;
-            width: var(--size);
-            height: var(--size);
-            background: var(--color, #ff4b72);
-            transform: rotate(-45deg);
-            animation: floatUp linear infinite;
-            bottom: -10vh;
-            opacity: 0.6;
-            box-shadow: 0 0 10px rgba(255, 75, 114, 0.4);
-        }
-        .floating-heart::before, .floating-heart::after {
-            content: '';
-            position: absolute;
-            width: var(--size);
-            height: var(--size);
-            background: var(--color, #ff4b72);
-            border-radius: 50%;
-        }
-        .floating-heart::before { top: calc(var(--size) / -2); left: 0; }
-        .floating-heart::after { left: calc(var(--size) / 2); top: 0; }
-
-        @keyframes floatUp {
-            0% {
-                transform: translateY(0) rotate(-45deg) scale(1);
-                opacity: 0.8;
-            }
-            100% {
-                transform: translateY(-120vh) rotate(-45deg) scale(1.5);
-                opacity: 0;
-            }
-        }
-
-        /* Mensajes de amor (Burbuja de Chat) */
-        .love-message {
-            position: absolute;
-            color: #d1005a;
-            font-size: 24px;
-            background-color: rgba(255, 255, 255, 0.95);
-            padding: 12px 24px;
-            border-radius: 25px;
-            box-shadow: 0 4px 15px rgba(209, 0, 90, 0.15);
-            pointer-events: none;
-            opacity: 0;
-            animation: popInAndFadeOut 4.5s ease-in-out forwards;
-            white-space: normal;
-            max-width: 80vw;
-            text-align: center;
-            z-index: 3;
-        }
-
-        /* Cola de la burbuja */
-        .love-message::after {
-            content: '';
-            position: absolute;
-            bottom: -10px;
-            left: 24px;
-            border-width: 12px 12px 0 0;
-            border-style: solid;
-            border-color: rgba(255, 255, 255, 0.95) transparent transparent transparent;
-        }
-
-        @keyframes popInAndFadeOut {
-            0% { opacity: 0; transform: scale(0.3) translateY(30px) rotate(-5deg); }
-            15% { opacity: 1; transform: scale(1.1) translateY(0) rotate(3deg); }
-            25% { transform: scale(1) translateY(0) rotate(0deg); }
-            75% { opacity: 1; transform: scale(1) translateY(-15px); }
-            100% { opacity: 0; transform: scale(0.8) translateY(-40px) blur(2px); }
-        }
-
-    </style>
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+  </style>
 </head>
 <body>
+  <canvas id="stage" aria-label="Cielo de Mensajes — Nubes en paralaje, corazones flotantes y burbujas románticas"></canvas>
 
-    <!-- Nubes -->
-    <div class="cloud cloud1" style="--s: 1"></div>
-    <div class="cloud cloud2" style="--s: 0.8"></div>
-    <div class="cloud cloud3" style="--s: 1.2"></div>
+  <script src="shared/scene-ui.js"></script>
+  <script>
+    (() => {
+      "use strict";
 
-    <!-- Contenedor de corazones -->
-    <div class="hearts-container" id="hearts-container"></div>
+      const { clamp, lerp, easeOutCubic, easeOutBack } = window.LoveMath;
 
-    <script>
-        // Generar corazones flotantes
-        const heartsContainer = document.getElementById('hearts-container');
-        const numHearts = 30; // Más corazones para mejor efecto
+      const MESSAGES = [
+        "Te amo ❤️",
+        "Eres mi todo ✨",
+        "Mi razón de sonreír 😊",
+        "Siempre juntos 💑",
+        "Me haces muy feliz 🥰",
+        "Mi sol ☀️",
+        "Mi vida 💖",
+        "Te quiero muchísimo 💝",
+        "Eres mi luz 🌟",
+        "Mi persona favorita 💕",
+        "Contigo todo es mejor 🌸",
+        "Magia pura ✨",
+        "Mi dulce amor 🍬",
+        "Para siempre ♾️",
+        "Me encantas 😍",
+        "Solo tú 💘",
+        "Contigo todo compila ✨",
+        "Eres mi mejor versión 🚀",
+        "Mi mundo funciona contigo 🌍💖",
+        "Eres mi constante 🔒",
+        "Mi corazón late por ti 💓",
+        "Eres mi lugar seguro 🏡💞",
+        "Mi felicidad eres tú 😊💘",
+        "Siempre tú, sin bugs 💕🐞",
+        "Eres mi destino ✨💫",
+        "Mi paz eres tú 🌙💖",
+        "Tú haces todo mejor 🌸💞",
+        "Eres mi razón diaria ☀️❤️",
+        "Mi amor crece contigo 🌱💘",
+        "Eres mi casualidad favorita 🎯💕",
+      ];
 
-        for (let i = 0; i < numHearts; i++) {
-            createFloatingHeart();
+      const HEART_COLORS = ["#ff4b72", "#ff1a4b", "#ff7a98", "#fc2865", "#ff8da1", "#f43f5e"];
+
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      let W = 0;
+      let H = 0;
+      let DPR = 1;
+      let skyGrad = null;
+
+      let paused = false;
+      let simTime = 0;
+      let lastFrameMs = performance.now();
+      let nextMsgAt = 0.25;
+      let msgCadenceSec = 1.65;
+
+      let deck = [];
+      let laneCursor = 0;
+
+      const clouds = [];
+      const hearts = [];
+      const sparkles = [];
+      const bubbles = [];
+
+      function refillDeck() {
+        deck = MESSAGES.slice();
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = deck[i];
+          deck[i] = deck[j];
+          deck[j] = tmp;
         }
+      }
 
-        function createFloatingHeart() {
-            const heart = document.createElement('div');
-            heart.classList.add('floating-heart');
-            
-            const left = Math.random() * 100;
-            const size = Math.random() * 15 + 10;
-            const duration = Math.random() * 12 + 10;
-            const delay = Math.random() * 20;
+      function nextMessage() {
+        if (deck.length === 0) refillDeck();
+        return deck.pop();
+      }
 
-            const colors = ['#ff4b72', '#ff1a4b', '#ff7a98', '#fc2865', '#ff8da1'];
-            const color = colors[Math.floor(Math.random() * colors.length)];
+      function drawRoundedRect(c, x, y, w, h, r) {
+        const rad = Math.min(r, w * 0.5, h * 0.5);
+        c.beginPath();
+        c.moveTo(x + rad, y);
+        c.arcTo(x + w, y, x + w, y + h, rad);
+        c.arcTo(x + w, y + h, x, y + h, rad);
+        c.arcTo(x, y + h, x, y, rad);
+        c.arcTo(x, y, x + w, y, rad);
+        c.closePath();
+      }
 
-            heart.style.left = `${left}vw`;
-            heart.style.setProperty('--size', `${size}px`);
-            heart.style.setProperty('--color', color);
-            heart.style.animationDuration = `${duration}s`;
-            heart.style.animationDelay = `-${delay}s`; 
+      function drawHeart(c, cx, cy, size, rotRad, color, alpha) {
+        if (alpha <= 0.01) return;
+        c.save();
+        c.globalAlpha = clamp(alpha, 0, 1);
+        c.translate(cx, cy);
+        c.rotate(rotRad);
+        const s = size * 0.5;
+        c.beginPath();
+        c.moveTo(0, s * 0.35);
+        c.bezierCurveTo(-s * 0.1, -s * 0.35, -s, -s * 0.35, -s, s * 0.15);
+        c.bezierCurveTo(-s, s * 0.65, -s * 0.25, s * 0.95, 0, s * 1.15);
+        c.bezierCurveTo(s * 0.25, s * 0.95, s, s * 0.65, s, s * 0.15);
+        c.bezierCurveTo(s, -s * 0.35, s * 0.1, -s * 0.35, 0, s * 0.35);
+        c.closePath();
+        c.fillStyle = color;
+        c.fill();
+        c.restore();
+      }
 
-            heartsContainer.appendChild(heart);
+      function drawCloud(c, x, y, baseW, baseH, alpha) {
+        c.save();
+        c.globalAlpha = alpha;
+        c.fillStyle = "rgba(255, 255, 255, 0.92)";
+        c.shadowColor = "rgba(209, 0, 90, 0.08)";
+        c.shadowBlur = 16;
+        c.shadowOffsetY = 5;
 
-            heart.addEventListener('animationiteration', () => {
-                heart.style.left = `${Math.random() * 100}vw`;
-            });
-        }
+        c.beginPath();
+        c.roundRect
+          ? c.roundRect(x, y, baseW, baseH, baseH * 0.5)
+          : drawRoundedRect(c, x, y, baseW, baseH, baseH * 0.5);
+        c.fill();
 
-        // Mensajes de amor
-        const messages = [
-            "Te amo ❤️",
-            "Eres mi todo ✨",
-            "Mi razón de sonreír 😊",
-            "Siempre juntos 💑",
-            "Me haces muy feliz 🥰",
-            "Mi sol ☀️",
-            "Mi vida 💖",
-            "Te quiero muchísimo 💝",
-            "Eres mi luz 🌟",
-            "Mi persona favorita 💕",
-            "Contigo todo es mejor 🌸",
-            "Magia pura ✨",
-            "Mi dulce amor 🍬",
-            "Para siempre ♾️",
-            "Me encantas 😍",
-            "Solo tú 💘",
-            "Contigo todo compila ✨",
-            "Eres mi mejor versión 🚀",
-            "Mi mundo funciona contigo 🌍💖",
-            "Eres mi constante 🔒",
-            "Mi corazón late por ti 💓",
-            "Eres mi lugar seguro 🏡💞",
-            "Mi felicidad eres tú 😊💘",
-            "Siempre tú, sin bugs 💕🐞",
-            "Eres mi destino ✨💫",
-            "Mi paz eres tú 🌙💖",
-            "Tú haces todo mejor 🌸💞",
-            "Eres mi razón diaria ☀️❤️",
-            "Mi amor crece contigo 🌱💘",
-            "Eres mi casualidad favorita 🎯💕"
+        // Dos copos superiores para la silueta mullida clásica
+        c.beginPath();
+        c.arc(x + baseW * 0.33, y + baseH * 0.06, baseH * 0.68, 0, Math.PI * 2);
+        c.arc(x + baseW * 0.64, y + baseH * 0.18, baseH * 0.5, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+
+      function seedClouds() {
+        clouds.length = 0;
+        const specs = [
+          { ux: 0.14, uy: 0.15, w: 148, h: 50, speed: 0.026, alpha: 0.88 },
+          { ux: 0.68, uy: 0.26, w: 122, h: 42, speed: 0.019, alpha: 0.72 },
+          { ux: 0.36, uy: 0.48, w: 176, h: 56, speed: 0.021, alpha: 0.82 },
+          { ux: 0.82, uy: 0.66, w: 132, h: 44, speed: 0.031, alpha: 0.78 },
+          { ux: 0.18, uy: 0.81, w: 162, h: 52, speed: 0.034, alpha: 0.86 },
         ];
+        for (let i = 0; i < specs.length; i++) {
+          clouds.push(Object.assign({}, specs[i]));
+        }
+      }
 
-        function showRandomMessage() {
-            const msgElement = document.createElement('div');
-            msgElement.classList.add('love-message');
-            
-            msgElement.innerText = messages[Math.floor(Math.random() * messages.length)];
-            
-            // Tamaño de fuente responsivo
-            const isMobile = window.innerWidth < 768;
-            const fontSize = isMobile ? (Math.random() * 4 + 16) : (Math.random() * 8 + 20);
-            msgElement.style.fontSize = `${fontSize}px`;
-            
-            // Deshabilitamos la animación temporalmente para calcular el tamaño real
-            msgElement.style.animation = 'none';
-            document.body.appendChild(msgElement);
-            
-            // Leer offsetWidth/offsetHeight fuerza el reflow y nos da el tamaño real
-            const msgWidth = msgElement.offsetWidth;
-            const msgHeight = msgElement.offsetHeight;
-            
-            // Restaurar animación
-            msgElement.style.animation = '';
-            
-            // Calcular límites seguros para que la burbuja no se salga de la pantalla
-            const padding = 20;
-            const maxX = Math.max(0, window.innerWidth - msgWidth - padding * 2);
-            const maxY = Math.max(0, window.innerHeight - msgHeight - padding * 2);
-            
-            const x = (Math.random() * maxX) + padding;
-            const y = (Math.random() * maxY) + padding;
-            
-            msgElement.style.left = `${x}px`;
-            msgElement.style.top = `${y}px`;
+      function createFloatingHeart(prewarm = false) {
+        return {
+          ux: Math.random(),
+          uy: prewarm ? Math.random() : 1.04 + Math.random() * 0.14,
+          size: 12 + Math.random() * 18,
+          speed: 0.055 + Math.random() * 0.065,
+          swayAmp: 0.008 + Math.random() * 0.014,
+          swayFreq: 1.1 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2,
+          color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+        };
+      }
 
-            setTimeout(() => {
-                msgElement.remove();
-            }, 4500); 
+      function seedHearts() {
+        hearts.length = 0;
+        for (let i = 0; i < 32; i++) {
+          hearts.push(createFloatingHeart(true));
+        }
+      }
+
+      function wrapLines(text, maxWidth, fontSpec) {
+        ctx.font = fontSpec;
+        const words = text.split(/\s+/);
+        const lines = [];
+        let line = "";
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? `${line} ${words[i]}` : words[i];
+          if (ctx.measureText(test).width <= maxWidth || !line) {
+            line = test;
+          } else {
+            lines.push(line);
+            line = words[i];
+          }
+        }
+        if (line) lines.push(line);
+        return lines;
+      }
+
+      function pickBubblePos(bw, bh, customX = null, customY = null) {
+        const padX = Math.max(16, W * 0.045);
+        const topSafe = Math.max(70, H * 0.11);
+        const botSafe = Math.max(74, H * 0.12);
+        const minX = padX + bw * 0.5;
+        const maxX = Math.max(minX, W - padX - bw * 0.5);
+        const minY = topSafe + bh * 0.5;
+        const maxY = Math.max(minY, H - botSafe - bh * 0.5);
+
+        if (customX !== null && customY !== null) {
+          return {
+            x: clamp(customX, minX, maxX),
+            y: clamp(customY, minY, maxY),
+          };
         }
 
-        function scheduleNextMessage() {
-            showRandomMessage();
-            const nextDelay = Math.random() * 1000 + 2000; // 2s a 3s
-            setTimeout(scheduleNextMessage, nextDelay);
+        const isPortrait = H > W * 1.05;
+        const slots = isPortrait
+          ? [
+              { x: 0.5, y: 0.25 },
+              { x: 0.5, y: 0.52 },
+              { x: 0.5, y: 0.76 },
+              { x: 0.44, y: 0.38 },
+              { x: 0.56, y: 0.64 },
+            ]
+          : [
+              { x: 0.28, y: 0.27 },
+              { x: 0.72, y: 0.34 },
+              { x: 0.34, y: 0.68 },
+              { x: 0.70, y: 0.70 },
+              { x: 0.50, y: 0.48 },
+            ];
+
+        const slot = slots[laneCursor % slots.length];
+        laneCursor++;
+        const jx = (Math.random() - 0.5) * (isPortrait ? 0.14 : 0.16);
+        const jy = (Math.random() - 0.5) * 0.08;
+        return {
+          x: clamp((slot.x + jx) * W, minX, maxX),
+          y: clamp((slot.y + jy) * H, minY, maxY),
+        };
+      }
+
+      function spawnBubble(customX = null, customY = null) {
+        const text = nextMessage();
+        const isSmall = W < 540;
+        const fontSize = clamp(Math.round(Math.min(W * 0.056, 28)), isSmall ? 18 : 22, 28);
+        const fontSpec = `italic 700 ${fontSize}px "Segoe Script", "Brush Script MT", "Apple Chancery", Georgia, serif`;
+        const maxTextW = clamp(W - (isSmall ? 66 : 120), 170, isSmall ? 300 : 400);
+        const lines = wrapLines(text, maxTextW, fontSpec);
+
+        ctx.font = fontSpec;
+        let maxLineW = 0;
+        for (let i = 0; i < lines.length; i++) {
+          maxLineW = Math.max(maxLineW, ctx.measureText(lines[i]).width);
         }
 
-        setTimeout(scheduleNextMessage, 500);
+        const padX = isSmall ? 18 : 24;
+        const padY = isSmall ? 12 : 14;
+        const lineH = Math.round(fontSize * 1.28);
+        const bw = Math.min(W - 28, Math.ceil(maxLineW + padX * 2));
+        const bh = Math.ceil(lines.length * lineH + padY * 2);
 
-    </script>
-    <script src="shared/scene-ui.js"></script>
+        const pos = pickBubblePos(bw, bh, customX, customY);
+        while (bubbles.length >= (isSmall ? 3 : 5)) {
+          bubbles.shift();
+        }
+
+        bubbles.push({
+          lines,
+          fontSpec,
+          lineH,
+          bw,
+          bh,
+          x: pos.x,
+          y: pos.y,
+          age: 0,
+          life: 4.4,
+          tilt: (Math.random() - 0.5) * 0.05,
+        });
+
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.5;
+          const spd = 48 + Math.random() * 75;
+          sparkles.push({
+            x: pos.x,
+            y: pos.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 18,
+            size: 9 + Math.random() * 8,
+            age: 0,
+            life: 0.75 + Math.random() * 0.35,
+            color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+          });
+        }
+      }
+
+      function rebuildSky() {
+        skyGrad = ctx.createRadialGradient(
+          W * 0.5,
+          H * 0.45,
+          Math.min(W, H) * 0.05,
+          W * 0.5,
+          H * 0.5,
+          Math.hypot(W, H) * 0.68
+        );
+        skyGrad.addColorStop(0, "#fff0f4");
+        skyGrad.addColorStop(0.52, "#ffd9e3");
+        skyGrad.addColorStop(1, "#ffb9cb");
+      }
+
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = Math.max(320, window.innerWidth);
+        H = Math.max(320, window.innerHeight);
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        canvas.style.width = `${W}px`;
+        canvas.style.height = `${H}px`;
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        rebuildSky();
+      }
+
+      function restart(opts = { recording: false, durationSec: 0 }) {
+        paused = false;
+        const dur = opts && opts.recording ? Number(opts.durationSec) || 0 : 0;
+        if (dur > 0 && dur <= 7) msgCadenceSec = 1.45;
+        else if (dur > 0 && dur <= 10) msgCadenceSec = 1.55;
+        else msgCadenceSec = 1.7;
+
+        simTime = 0;
+        nextMsgAt = 0.25;
+        laneCursor = 0;
+        bubbles.length = 0;
+        sparkles.length = 0;
+        refillDeck();
+        seedClouds();
+        seedHearts();
+        syncControlsUI();
+
+        if (opts && opts.recording) {
+          spawnBubble();
+          nextMsgAt = msgCadenceSec;
+        }
+      }
+
+      function update(dt) {
+        simTime += dt;
+        if (simTime >= nextMsgAt) {
+          spawnBubble();
+          nextMsgAt = simTime + msgCadenceSec;
+        }
+
+        for (let i = 0; i < clouds.length; i++) {
+          const cl = clouds[i];
+          cl.ux += cl.speed * dt;
+          if (cl.ux > 1.24) cl.ux = -0.24;
+        }
+
+        for (let i = 0; i < hearts.length; i++) {
+          const h = hearts[i];
+          h.uy -= h.speed * dt;
+          if (h.uy < -0.1) {
+            hearts[i] = createFloatingHeart(false);
+          }
+        }
+
+        for (let i = sparkles.length - 1; i >= 0; i--) {
+          const sp = sparkles[i];
+          sp.age += dt;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.vx *= Math.pow(0.3, dt);
+          sp.vy *= Math.pow(0.3, dt);
+          if (sp.age >= sp.life) sparkles.splice(i, 1);
+        }
+
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+          bubbles[i].age += dt;
+          if (bubbles[i].age >= bubbles[i].life) bubbles.splice(i, 1);
+        }
+      }
+
+      function render() {
+        ctx.fillStyle = skyGrad || "#ffc3d1";
+        ctx.fillRect(0, 0, W, H);
+
+        // 1. Nubes en paralaje escaladas al tamaño real del viewport
+        const cloudScale = clamp(Math.min(W, H) / 680, 0.65, 1.25);
+        for (let i = 0; i < clouds.length; i++) {
+          const cl = clouds[i];
+          const cw = cl.w * cloudScale;
+          const ch = cl.h * cloudScale;
+          drawCloud(ctx, cl.ux * W - cw * 0.5, cl.uy * H - ch * 0.5, cw, ch, cl.alpha);
+        }
+
+        // 2. Corazones elevándose suavemente
+        for (let i = 0; i < hearts.length; i++) {
+          const h = hearts[i];
+          const progress = clamp(1 - h.uy, 0, 1);
+          const alpha = progress < 0.12 ? (progress / 0.12) * 0.72 : (1 - progress) * 0.75;
+          const sc = lerp(0.85, 1.38, progress);
+          const sway = Math.sin(simTime * h.swayFreq + h.phase) * h.swayAmp * W;
+          const rot = Math.sin(simTime * h.swayFreq + h.phase) * 0.22;
+          drawHeart(ctx, h.ux * W + sway, h.uy * H, h.size * sc, rot, h.color, alpha);
+        }
+
+        // 3. Destellos pequeños al aparecer burbujas
+        for (let i = 0; i < sparkles.length; i++) {
+          const sp = sparkles[i];
+          const t = clamp(sp.age / sp.life, 0, 1);
+          drawHeart(ctx, sp.x, sp.y, sp.size * (1 - t * 0.4), t * 1.4, sp.color, (1 - t) * 0.85);
+        }
+
+        // 4. Burbujas románticas flotantes con cola de chat
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i];
+          const t = clamp(b.age / b.life, 0, 1);
+          let alpha = 1;
+          let sc = 1;
+          let dy = 0;
+          let rot = b.tilt;
+
+          if (t < 0.15) {
+            const u = t / 0.15;
+            alpha = u;
+            sc = lerp(0.42, 1.0, easeOutBack(u, 1.4));
+            dy = lerp(28, 0, easeOutCubic(u));
+            rot = lerp(-0.09, b.tilt, u);
+          } else if (t < 0.76) {
+            const u = (t - 0.15) / 0.61;
+            dy = -22 * u;
+          } else {
+            const u = (t - 0.76) / 0.24;
+            alpha = 1 - u;
+            sc = lerp(1, 0.86, u);
+            dy = -22 - 26 * u;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = clamp(alpha, 0, 1);
+          ctx.translate(b.x, b.y + dy);
+          ctx.rotate(rot);
+          ctx.scale(sc, sc);
+
+          const x0 = -b.bw * 0.5;
+          const y0 = -b.bh * 0.5;
+
+          ctx.save();
+          ctx.shadowColor = "rgba(209, 0, 90, 0.16)";
+          ctx.shadowBlur = 18;
+          ctx.shadowOffsetY = 6;
+          drawRoundedRect(ctx, x0, y0, b.bw, b.bh, 24);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+          ctx.fill();
+          ctx.restore();
+
+          drawRoundedRect(ctx, x0, y0, b.bw, b.bh, 24);
+          ctx.strokeStyle = "rgba(255, 160, 190, 0.42)";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          // Cola de burbuja inferior izquierda
+          ctx.beginPath();
+          ctx.moveTo(x0 + 22, b.bh * 0.5 - 1);
+          ctx.lineTo(x0 + 36, b.bh * 0.5 - 1);
+          ctx.lineTo(x0 + 20, b.bh * 0.5 + 10);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+          ctx.fill();
+
+          ctx.font = b.fontSpec;
+          ctx.fillStyle = "#c80058";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const startY = -((b.lines.length - 1) * b.lineH) * 0.5;
+          for (let li = 0; li < b.lines.length; li++) {
+            ctx.fillText(b.lines[li], 0, startY + li * b.lineH);
+          }
+
+          ctx.restore();
+        }
+      }
+
+      const controls = window.LoveSceneUI.mount({
+        hint: "Toca para lanzar mensaje · Espacio · R",
+        buttons: [
+          {
+            id: "btn-pause",
+            label: "⏸ Pausar",
+            title: "Pausar o reanudar (Espacio)",
+            onClick: () => {
+              paused = !paused;
+              syncControlsUI();
+            },
+          },
+          {
+            id: "btn-replay",
+            label: "↻ Reiniciar",
+            title: "Reiniciar cielo (R)",
+            onClick: () => restart({ recording: false }),
+          },
+        ],
+      });
+
+      function syncControlsUI() {
+        if (controls["btn-pause"]) {
+          controls["btn-pause"].textContent = paused ? "▶ Reanudar" : "⏸ Pausar";
+        }
+      }
+
+      // Exportador: prioriza Video, GIF y Página HTML (sin imágenes estáticas)
+      window.LoveSceneUI.registerExporter({
+        allowImages: false,
+        getBaseName: () => "cielo-de-mensajes",
+        restart: (opts) => restart(opts),
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (paused) {
+          paused = false;
+          syncControlsUI();
+        }
+        spawnBubble(e.clientX, e.clientY);
+        nextMsgAt = simTime + msgCadenceSec;
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          paused = !paused;
+          syncControlsUI();
+        } else if (e.key === "r" || e.key === "R") {
+          restart({ recording: false });
+        }
+      });
+
+      window.addEventListener("resize", resize);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) lastFrameMs = performance.now();
+      });
+
+      resize();
+      restart({ recording: false });
+
+      function tick(now) {
+        requestAnimationFrame(tick);
+        if (document.hidden) return;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000));
+        lastFrameMs = now;
+        if (!paused) {
+          update(dt);
+        }
+        render();
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
 </body>
 </html>

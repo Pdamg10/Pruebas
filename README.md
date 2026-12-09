@@ -34,8 +34,8 @@ python3 -m http.server 8000
 | **Kokoro — Para ti** | `web/kokoro.html` | `python/kokoro.py` | Animación paramétrica continua (`Canvas 2D` / `Matplotlib`) |
 | **Corazón 3D** | `web/corazon_3d.html` | `python/corazon_3d.py` | Corazón diamante 3D facetado + partículas · Arrastrar · `Espacio` pausa · `R` centrar |
 | **Flor Animada** | `web/Flor.html` | `python/flor.py` | Crecimiento botánico paso a paso · `Click` polen · `Espacio` pausa · `R` plantar |
-| **Para Ti** | `web/Para_Ti.html` | `python/para_ti.py` | Botón central `PULSAR` · `Click` / `Enter` burbujas de amor + corazones · `R` reiniciar |
-| **Animación de Amor** | `web/aleatorio.html` | `python/aleatorio.py` | Nubes, corazones flotantes y burbujas aleatorias · `Click` nueva burbuja · `Espacio` pausa · `R` reiniciar |
+| **Burbujas de Amor — Pulsa para Ti** | `web/Para_Ti.html` | `python/para_ti.py` | Canvas 2D · Botón `PULSAR` + auto-cadencia · `Click` / `Enter` burbujas + explosión de corazones · Video/GIF/HTML · `Espacio` · `R` |
+| **Cielo de Mensajes — Nubes & Corazones** | `web/aleatorio.html` | `python/aleatorio.py` | Canvas 2D · Nubes en paralaje, corazones flotantes y burbujas románticas · `Click` nueva burbuja · Video/GIF/HTML · `Espacio` · `R` |
 
 ---
 

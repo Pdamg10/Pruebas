@@ -61,17 +61,15 @@
       position: fixed;
       top: max(16px, env(safe-area-inset-top, 16px));
       right: max(16px, env(safe-area-inset-right, 16px));
-      z-index: 9999;
+      z-index: 10015;
       appearance: none;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 7px 14px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.68);
+      background: rgba(10, 8, 16, 0.86);
       border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.45);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
       color: var(--accent-mid);
       font-family: inherit;
       font-size: 0.8rem;
@@ -110,7 +108,7 @@
       position: fixed;
       top: calc(max(16px, env(safe-area-inset-top, 16px)) + 44px);
       right: max(16px, env(safe-area-inset-right, 16px));
-      z-index: 10020;
+      z-index: 10025;
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -297,8 +295,8 @@
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 9990;
-      background: rgba(0, 0, 0, 0.42);
+      z-index: 10008;
+      background: rgba(0, 0, 0, 0.48);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
@@ -314,15 +312,16 @@
       top: 0;
       right: 0;
       bottom: 0;
-      z-index: 9995;
+      height: 100dvh;
+      max-height: 100dvh;
+      z-index: 10010;
       width: min(400px, 100vw);
-      background: rgba(8, 7, 14, 0.95);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background: rgba(8, 7, 14, 0.97);
       border-left: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.34);
       box-shadow: -12px 0 42px rgba(0, 0, 0, 0.68);
       display: flex;
       flex-direction: column;
+      overflow: hidden;
       transform: translateX(100%);
       transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -330,7 +329,8 @@
     .editor-drawer.open { transform: translateX(0); }
 
     .drawer-header {
-      padding: calc(max(16px, env(safe-area-inset-top, 16px)) + 4px) 108px 14px 18px;
+      flex-shrink: 0;
+      padding: calc(max(16px, env(safe-area-inset-top, 16px)) + 4px) 104px 14px 18px;
       border-bottom: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.18);
       display: flex;
       flex-direction: column;
@@ -352,8 +352,9 @@
 
     /* Pestañas limpias del estudio */
     .studio-tabs {
+      flex-shrink: 0;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 6px;
       padding: 10px 14px;
       border-bottom: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.16);
@@ -362,6 +363,7 @@
 
     .tab-btn {
       appearance: none;
+      min-width: 0;
       border: 1px solid rgba(255, 255, 255, 0.1);
       background: rgba(255, 255, 255, 0.03);
       color: rgba(255, 234, 245, 0.72);
@@ -370,6 +372,9 @@
       font-family: inherit;
       font-size: 0.74rem;
       font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       cursor: pointer;
       transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
     }
@@ -387,8 +392,12 @@
 
     .drawer-scroll {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 16px calc(32px + env(safe-area-inset-bottom, 0px));
     }
 
     .tab-panel {
@@ -646,7 +655,7 @@
     .share-modal {
       position: fixed;
       inset: 0;
-      z-index: 10010;
+      z-index: 10025;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -729,9 +738,72 @@
     .hidden { display: none !important; }
 
     @media (max-width: 840px) {
-      body.editor-open .stage { padding-right: 20px; }
-      .card { padding: 32px 24px; }
-      .editor-drawer { width: 100vw; }
+      body.editor-open .stage { padding-right: 16px; }
+      .card { padding: 30px 22px; }
+      .editor-drawer { width: min(390px, 92vw); }
+    }
+
+    @media (max-width: 640px) {
+      .edit-trigger {
+        top: max(10px, env(safe-area-inset-top, 10px));
+        right: max(10px, env(safe-area-inset-right, 10px));
+        padding: 6px 11px;
+        font-size: 0.74rem;
+        gap: 5px;
+      }
+      .stage {
+        padding: calc(64px + env(safe-area-inset-top, 0px)) 14px calc(58px + env(safe-area-inset-bottom, 0px));
+      }
+      .card {
+        padding: 24px 18px;
+      }
+      .editor-drawer {
+        width: 100vw;
+        border-left: 0;
+      }
+      .drawer-header {
+        padding: calc(max(10px, env(safe-area-inset-top, 10px)) + 4px) 96px 12px 14px;
+      }
+      .studio-tabs {
+        padding: 8px 12px;
+        gap: 5px;
+      }
+      .tab-btn {
+        font-size: 0.72rem;
+        padding: 7px 3px;
+      }
+      .drawer-scroll {
+        padding: 12px 12px calc(36px + env(safe-area-inset-bottom, 0px));
+      }
+      .editor-section {
+        padding: 11px;
+      }
+      .chip-grid-5 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .color-controls {
+        flex-wrap: wrap;
+      }
+      .share-modal {
+        padding: 12px;
+      }
+      .share-dialog {
+        padding: 16px;
+        border-radius: 18px;
+      }
+    }
+
+    @media (max-height: 480px) {
+      .drawer-header {
+        padding-top: 10px;
+        padding-bottom: 8px;
+      }
+      .drawer-sub {
+        display: none;
+      }
+      .studio-tabs {
+        padding: 6px 12px;
+      }
     }
   </style>
 </head>

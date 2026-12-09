@@ -1,4 +1,4 @@
-"""Animación de Amor — Nubes, Corazones y Mensajes Aleatorios (PyQt6).
+"""Cielo de Mensajes — Nubes & Corazones (PyQt6).
 
 Escena generativa romántica equivalente a `web/aleatorio.html`:
 cielo radial rosa pastel (`#ffebf0 → #ffc3d1`), 3 nubes blancas en paralaje,
@@ -106,7 +106,7 @@ class _LoveBubble:
 class AleatorioWidget(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("Animación de Amor")
+        self.setWindowTitle("Cielo de Mensajes — Nubes & Corazones")
         center_window(self, 960, 680, max_h=780)
 
         self._rng = random.Random(2026)
