@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Corazón de Estrellas — Constelación Luminosa</title>
+    <link rel="stylesheet" href="shared/scene-ui.css" />
+    <style>
+      :root {
+        --accent: #ffd166;
+        --accent-r: 255;
+        --accent-g: 209;
+        --accent-b: 102;
+        --accent-mid: #fff1c2;
+        --love-ui-bg: rgba(12, 10, 28, 0.74);
+        --love-ui-bg-hover: rgba(26, 20, 56, 0.9);
+        --love-ui-border: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36);
+        --love-ui-border-hover: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.74);
+        --love-ui-text: #fff9ec;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: #070614;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: #fff9ec;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .edit-trigger {
+        position: fixed;
+        top: max(16px, env(safe-area-inset-top, 16px));
+        right: max(16px, env(safe-area-inset-right, 16px));
+        z-index: 10015;
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 15px;
+        border-radius: 999px;
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #fff9ec;
+        background: rgba(12, 10, 28, 0.86);
+        border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.46);
+        cursor: pointer;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+        transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+      }
+      .edit-trigger:hover,
+      .edit-trigger.active {
+        background: rgba(28, 22, 58, 0.92);
+        border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.86);
+      }
+      .edit-trigger:active {
+        transform: scale(0.96);
+      }
+      .edit-trigger svg {
+        width: 14px;
+        height: 14px;
+        stroke: var(--accent-mid);
+      }
+
+      .drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 10008;
+        background: rgba(3, 2, 10, 0.45);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.24s ease;
+      }
+      .drawer-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .editor-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        height: 100dvh;
+        max-height: 100dvh;
+        z-index: 10010;
+        width: min(370px, 92vw);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: rgba(9, 8, 24, 0.97);
+        border-left: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.34);
+        box-shadow: -16px 0 46px rgba(0, 0, 0, 0.68);
+        transform: translateX(104%);
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .editor-drawer.open {
+        transform: translateX(0);
+      }
+
+      .drawer-header {
+        flex-shrink: 0;
+        padding: calc(max(16px, env(safe-area-inset-top, 16px)) + 4px) 104px 12px 16px;
+        border-bottom: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.2);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .drawer-title {
+        font-size: 0.9rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #ffffff;
+      }
+      .drawer-sub {
+        font-size: 0.72rem;
+        color: rgba(255, 249, 236, 0.65);
+      }
+
+      .drawer-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 14px 16px calc(34px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+      .drawer-body::-webkit-scrollbar {
+        width: 5px;
+      }
+      .drawer-body::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.16);
+        border-radius: 999px;
+      }
+
+      .editor-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .editor-section:last-child {
+        border-bottom: 0;
+        padding-bottom: 4px;
+      }
+      .section-label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.11em;
+        color: var(--accent-mid);
+      }
+
+      .preset-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .preset-btn {
+        appearance: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        background: rgba(255, 255, 255, 0.04);
+        color: #fff9ec;
+        font-family: inherit;
+        font-size: 0.76rem;
+        font-weight: 500;
+        cursor: pointer;
+        text-align: left;
+        transition: border-color 0.16s ease, background 0.16s ease;
+      }
+      .preset-btn:hover {
+        background: rgba(255, 255, 255, 0.09);
+        border-color: rgba(255, 255, 255, 0.24);
+      }
+      .preset-btn.active {
+        border-color: var(--accent);
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.2);
+      }
+      .preset-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+      }
+
+      .mode-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 3px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+      }
+      .mode-tab {
+        appearance: none;
+        padding: 7px 8px;
+        border-radius: 8px;
+        border: 0;
+        background: transparent;
+        color: rgba(255, 249, 236, 0.72);
+        font-family: inherit;
+        font-size: 0.74rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.16s ease, color 0.16s ease;
+      }
+      .mode-tab.active {
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.28);
+        color: #ffffff;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .field-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.75rem;
+        color: rgba(255, 249, 236, 0.86);
+      }
+      .field-val {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.72rem;
+        color: var(--accent-mid);
+      }
+
+      .color-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      input[type="color"] {
+        width: 34px;
+        height: 28px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 8px;
+        background: transparent;
+        cursor: pointer;
+        padding: 2px;
+      }
+      .swatches {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .swatch {
+        width: 21px;
+        height: 21px;
+        border-radius: 999px;
+        border: 2px solid rgba(255, 255, 255, 0.22);
+        cursor: pointer;
+        padding: 0;
+        transition: transform 0.14s ease, border-color 0.14s ease;
+      }
+      .swatch:hover {
+        transform: scale(1.14);
+      }
+      .swatch.active {
+        border-color: #ffffff;
+        transform: scale(1.14);
+      }
+
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+        cursor: pointer;
+        height: 5px;
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 0.77rem;
+        color: rgba(255, 249, 236, 0.88);
+      }
+      .toggle-pill {
+        appearance: none;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+        color: rgba(255, 249, 236, 0.78);
+        font-family: inherit;
+        font-size: 0.72rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .toggle-pill.active {
+        border-color: var(--accent);
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.28);
+        color: #ffffff;
+      }
+
+      .action-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 2px;
+      }
+      .ui-btn {
+        appearance: none;
+        padding: 9px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.56);
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22);
+        color: #fff9ec;
+        font-family: inherit;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.16s ease, border-color 0.16s ease;
+      }
+      .ui-btn:hover {
+        background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36);
+        border-color: var(--accent);
+      }
+      .ui-btn.ghost {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.14);
+      }
+      .ui-btn.ghost:hover {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      @media (max-width: 640px) {
+        .edit-trigger {
+          top: max(10px, env(safe-area-inset-top, 10px));
+          right: max(10px, env(safe-area-inset-right, 10px));
+          padding: 6px 11px;
+          font-size: 0.74rem;
+          gap: 5px;
+        }
+        .editor-drawer {
+          width: 100vw;
+          border-left: 0;
+        }
+        .drawer-header {
+          padding: calc(max(10px, env(safe-area-inset-top, 10px)) + 4px) 96px 12px 14px;
+        }
+        .drawer-body {
+          padding: 12px 14px calc(36px + env(safe-area-inset-bottom, 0px));
+        }
+      }
+      @media (max-height: 480px) {
+        .drawer-header {
+          padding-top: 10px;
+          padding-bottom: 8px;
+        }
+        .drawer-sub {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Corazón de Estrellas luminoso en formato constelación editable"></canvas>
+
+    <button
+      class="edit-trigger"
+      id="editTrigger"
+      type="button"
+      aria-expanded="false"
+      aria-controls="editorDrawer"
+      title="Personalizar colores, constelación, brillo y estrellas"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+      </svg>
+      <span id="editTriggerLabel">Editar</span>
+    </button>
+
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+    <aside class="editor-drawer" id="editorDrawer" aria-label="Editor de Corazón de Estrellas">
+      <div class="drawer-header">
+        <div class="drawer-title">Corazón de Estrellas</div>
+        <div class="drawer-sub">Constelación 6×7, paletas cósmicas, fugaces y bloom</div>
+      </div>
+
+      <div class="drawer-body">
+        <section class="editor-section">
+          <div class="section-label">Paletas Cósmicas</div>
+          <div class="preset-grid" id="presetGrid">
+            <button class="preset-btn active" type="button" data-preset="gold">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#fff3b0,#ffd166,#ff9124)"></span>
+              Oro Estelar
+            </button>
+            <button class="preset-btn" type="button" data-preset="ruby">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#ffe4ee,#ff4d7d,#e11d48)"></span>
+              Rubí Cósmico
+            </button>
+            <button class="preset-btn" type="button" data-preset="sapphire">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#e0f9ff,#38bdf8,#00b4ff)"></span>
+              Zafiro Celestial
+            </button>
+            <button class="preset-btn" type="button" data-preset="amethyst">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#fae8ff,#c084fc,#f472b6)"></span>
+              Amatista Nebulosa
+            </button>
+            <button class="preset-btn" type="button" data-preset="aurora">
+              <span class="preset-dot" style="background:linear-gradient(135deg,#dbfff4,#10f5a8,#38e8ff)"></span>
+              Aurora Esmeralda
+            </button>
+            <button class="preset-btn" type="button" data-preset="rainbow">
+              <span class="preset-dot" style="background:conic-gradient(#ff4d7d,#ffd166,#10f5a8,#38bdf8,#c084fc,#ff4d7d)"></span>
+              Arcoíris Estelar
+            </button>
+          </div>
+        </section>
+
+        <section class="editor-section">
+          <div class="section-label">Geometría &amp; Colores</div>
+          <div class="mode-tabs" role="tablist">
+            <button class="mode-tab active" id="modeClassicBtn" type="button" data-density="classic">Clásico 6×7 (14 ⭐)</button>
+            <button class="mode-tab" id="modeDenseBtn" type="button" data-density="dense">Estelar (28 ⭐)</button>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="starColorInput">Color de estrellas</label>
+              <span class="field-val" id="starColorVal">#ffd166</span>
+            </div>
+            <div class="color-row">
+              <input id="starColorInput" type="color" value="#ffd166" />
+              <div class="swatches" data-target="starColor">
+                <button class="swatch" type="button" data-color="#ffd166" style="background:#ffd166"></button>
+                <button class="swatch" type="button" data-color="#ff4d7d" style="background:#ff4d7d"></button>
+                <button class="swatch" type="button" data-color="#38bdf8" style="background:#38bdf8"></button>
+                <button class="swatch" type="button" data-color="#c084fc" style="background:#c084fc"></button>
+                <button class="swatch" type="button" data-color="#10f5a8" style="background:#10f5a8"></button>
+                <button class="swatch" type="button" data-color="#ffffff" style="background:#ffffff"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="auraColorInput">Aura y reflejos</label>
+              <span class="field-val" id="auraColorVal">#ff9124</span>
+            </div>
+            <div class="color-row">
+              <input id="auraColorInput" type="color" value="#ff9124" />
+              <div class="swatches" data-target="auraColor">
+                <button class="swatch" type="button" data-color="#ff9124" style="background:#ff9124"></button>
+                <button class="swatch" type="button" data-color="#e11d48" style="background:#e11d48"></button>
+                <button class="swatch" type="button" data-color="#00d4ff" style="background:#00d4ff"></button>
+                <button class="swatch" type="button" data-color="#f472b6" style="background:#f472b6"></button>
+                <button class="swatch" type="button" data-color="#38e8ff" style="background:#38e8ff"></button>
+                <button class="swatch" type="button" data-color="#fde047" style="background:#fde047"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="bgInput">Cielo nocturno</label>
+              <span class="field-val" id="bgVal">#100e2a</span>
+            </div>
+            <div class="color-row">
+              <input id="bgInput" type="color" value="#100e2a" />
+              <div class="swatches" data-target="bgAura">
+                <button class="swatch" type="button" data-color="#100e2a" style="background:#100e2a"></button>
+                <button class="swatch" type="button" data-color="#260616" style="background:#260616"></button>
+                <button class="swatch" type="button" data-color="#051630" style="background:#051630"></button>
+                <button class="swatch" type="button" data-color="#1c0830" style="background:#1c0830"></button>
+                <button class="swatch" type="button" data-color="#051d1a" style="background:#051d1a"></button>
+                <button class="swatch" type="button" data-color="#05050b" style="background:#05050b"></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="editor-section">
+          <div class="section-label">Brillo, Partículas &amp; Movimiento</div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="bloomInput">Intensidad de brillo (Bloom)</label>
+              <span class="field-val" id="bloomVal">115%</span>
+            </div>
+            <input id="bloomInput" type="range" min="0" max="1.8" step="0.05" value="1.15" />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="starSizeInput">Tamaño de estrellas</label>
+              <span class="field-val" id="starSizeVal">100%</span>
+            </div>
+            <input id="starSizeInput" type="range" min="0.65" max="1.45" step="0.05" value="1.0" />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="particlesInput">Cielo y partículas</label>
+              <span class="field-val" id="particlesVal">110%</span>
+            </div>
+            <input id="particlesInput" type="range" min="0" max="1.5" step="0.05" value="1.1" />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="speedInput">Velocidad de encendido</label>
+              <span class="field-val" id="speedVal">1.00×</span>
+            </div>
+            <input id="speedInput" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+          </div>
+
+          <div class="toggle-row">
+            <span>Líneas de constelación (C)</span>
+            <button class="toggle-pill active" id="linesToggleBtn" type="button">Activas</button>
+          </div>
+
+          <div class="toggle-row">
+            <span>Estrellas fugaces</span>
+            <button class="toggle-pill active" id="meteorsToggleBtn" type="button">Activas</button>
+          </div>
+
+          <div class="toggle-row">
+            <span>Latido cósmico suave</span>
+            <button class="toggle-pill active" id="pulseToggleBtn" type="button">Activo</button>
+          </div>
+
+          <div class="action-row">
+            <button class="ui-btn" id="btnReplayDrawer" type="button">↻ Encender de nuevo</button>
+            <button class="ui-btn ghost" id="btnResetDrawer" type="button">↺ Restablecer</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <script src="shared/scene-ui.js" data-auto-back="false"></script>
+    <script>
+      (() => {
+        "use strict";
+
+        const { clamp, lerp, easeOutCubic, easeOutBack, smoothstep } = window.LoveMath;
+        const canvas = document.getElementById("stage");
+        const ctx = canvas.getContext("2d", { alpha: false });
+
+        const IGNITE_DURATION_SEC = 5.4;
+
+        // Contorno ordenado (sentido horario desde la hendidura superior) de las 14
+        // estrellas exactas de la matriz 6×7 clásica:
+        //   (row == 0 && col % 3 !== 0) || (row == 1 && col % 3 === 0)
+        //   || (row - col === 2) || (row + col === 8)
+        const CLASSIC_HEART_CELLS = [
+          [1, 3],
+          [0, 4],
+          [0, 5],
+          [1, 6],
+          [2, 6],
+          [3, 5],
+          [4, 4],
+          [5, 3],
+          [4, 2],
+          [3, 1],
+          [2, 0],
+          [1, 0],
+          [0, 1],
+          [0, 2],
+        ];
+
+        const PRESETS = {
+          gold: {
+            rainbow: false,
+            coreColor: "#fff5c8",
+            starColor: "#ffd166",
+            auraColor: "#ff9124",
+            lineColor: "#ffd680",
+            bgAura: "#100e2a",
+            accent: "#ffd166",
+          },
+          ruby: {
+            rainbow: false,
+            coreColor: "#ffe4ee",
+            starColor: "#ff4d7d",
+            auraColor: "#e11d48",
+            lineColor: "#ff91b4",
+            bgAura: "#260616",
+            accent: "#ff4d7d",
+          },
+          sapphire: {
+            rainbow: false,
+            coreColor: "#e0f9ff",
+            starColor: "#38bdf8",
+            auraColor: "#00d4ff",
+            lineColor: "#93e5ff",
+            bgAura: "#051630",
+            accent: "#38bdf8",
+          },
+          amethyst: {
+            rainbow: false,
+            coreColor: "#fae8ff",
+            starColor: "#c084fc",
+            auraColor: "#f472b6",
+            lineColor: "#e2b2ff",
+            bgAura: "#1c0830",
+            accent: "#c084fc",
+          },
+          aurora: {
+            rainbow: false,
+            coreColor: "#dbfff4",
+            starColor: "#10f5a8",
+            auraColor: "#38e8ff",
+            lineColor: "#7efcda",
+            bgAura: "#051d1a",
+            accent: "#10f5a8",
+          },
+          rainbow: {
+            rainbow: true,
+            coreColor: "#ffffff",
+            starColor: "#ffd666",
+            auraColor: "#c084fc",
+            lineColor: "#e0d6ff",
+            bgAura: "#140928",
+            accent: "#e879f9",
+          },
+        };
+
+        const state = {
+          preset: "gold",
+          rainbow: false,
+          density: "classic", // "classic" (14) | "dense" (28)
+          coreColor: "#fff5c8",
+          starColor: "#ffd166",
+          auraColor: "#ff9124",
+          lineColor: "#ffd680",
+          bgAura: "#100e2a",
+          bloomIntensity: 1.15,
+          starScale: 1.0,
+          particleDensity: 1.1,
+          speed: 1.0,
+          showLines: true,
+          showMeteors: true,
+          pulseEnabled: true,
+          glowEnabled: true,
+        };
+
+        function hexToRgb(hex) {
+          const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "#ffffff");
+          if (!m) return { r: 255, g: 255, b: 255 };
+          return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+        }
+
+        function mixRgb(a, b, t) {
+          const u = clamp(t, 0, 1);
+          return {
+            r: Math.round(a.r + (b.r - a.r) * u),
+            g: Math.round(a.g + (b.g - a.g) * u),
+            b: Math.round(a.b + (b.b - a.b) * u),
+          };
+        }
+
+        function rgbaStr(c, a) {
+          return `rgba(${c.r}, ${c.g}, ${c.b}, ${clamp(a, 0, 1).toFixed(3)})`;
+        }
+
+        function rgbStr(c) {
+          return `rgb(${c.r}, ${c.g}, ${c.b})`;
+        }
+
+        function hsvToRgb(h, s, v) {
+          const hn = ((h % 1) + 1) % 1;
+          const i = Math.floor(hn * 6);
+          const f = hn * 6 - i;
+          const p = v * (1 - s);
+          const q = v * (1 - f * s);
+          const t = v * (1 - (1 - f) * s);
+          let r, g, b;
+          switch (i % 6) {
+            case 0: r = v; g = t; b = p; break;
+            case 1: r = q; g = v; b = p; break;
+            case 2: r = p; g = v; b = t; break;
+            case 3: r = p; g = q; b = v; break;
+            case 4: r = t; g = p; b = v; break;
+            default: r = v; g = p; b = q; break;
+          }
+          return { r: Math.round(r * 255), g: Math.round(g * 255), b: Math.round(b * 255) };
+        }
+
+        function createRng(seed) {
+          let a = seed >>> 0;
+          return () => {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            let r = Math.imul(a ^ (a >>> 15), 1 | a);
+            r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+            return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        function buildStarNodes(dense) {
+          const base = CLASSIC_HEART_CELLS.map(([row, col]) => ({
+            x: (col - 3.0) / 3.0,
+            y: (row - 2.35) / 2.65,
+          }));
+          const nodes = [];
+          const n = base.length;
+          for (let i = 0; i < n; i++) {
+            const p0 = base[i];
+            nodes.push({ x: p0.x, y: p0.y, primary: true, idx: nodes.length });
+            if (dense) {
+              const p1 = base[(i + 1) % n];
+              nodes.push({ x: (p0.x + p1.x) * 0.5, y: (p0.y + p1.y) * 0.5, primary: false, idx: nodes.length });
+            }
+          }
+          return nodes;
+        }
+
+        let heartNodes = buildStarNodes(false);
+
+        // Buffers de bloom óptico multi-escala (1/4 y 1/8 de resolución)
+        const bloomMid = document.createElement("canvas");
+        const bloomMidCtx = bloomMid.getContext("2d", { alpha: false });
+        const bloomWide = document.createElement("canvas");
+        const bloomWideCtx = bloomWide.getContext("2d", { alpha: false });
+
+        // Sprites HD (96×96) pre-renderizados (0 createRadialGradient por partícula por frame)
+        const SPRITE_SZ = 96;
+        let spriteKey = "";
+        let glowSprites = [];
+        let flareSprites = [];
+        let starShapeSprites = [];
+
+        function makeGlowSprite(col) {
+          const c = document.createElement("canvas");
+          c.width = SPRITE_SZ;
+          c.height = SPRITE_SZ;
+          const g = c.getContext("2d");
+          const h = SPRITE_SZ * 0.5;
+          const grad = g.createRadialGradient(h, h, 1, h, h, h);
+          grad.addColorStop(0.0, "rgba(255, 255, 255, 0.96)");
+          grad.addColorStop(0.26, rgbaStr(col, 0.82));
+          grad.addColorStop(0.6, rgbaStr(col, 0.25));
+          grad.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          g.fillStyle = grad;
+          g.fillRect(0, 0, SPRITE_SZ, SPRITE_SZ);
+          return c;
+        }
+
+        function makeFlareSprite(col) {
+          const c = document.createElement("canvas");
+          c.width = SPRITE_SZ;
+          c.height = SPRITE_SZ;
+          const g = c.getContext("2d");
+          const h = SPRITE_SZ * 0.5;
+          const grad = g.createRadialGradient(h, h, 1, h, h, h * 0.95);
+          grad.addColorStop(0.0, "rgba(255, 255, 255, 1)");
+          grad.addColorStop(0.28, rgbaStr(col, 0.72));
+          grad.addColorStop(0.65, rgbaStr(col, 0.16));
+          grad.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          g.fillStyle = grad;
+          g.fillRect(0, 0, SPRITE_SZ, SPRITE_SZ);
+
+          g.save();
+          g.translate(h, h);
+          g.fillStyle = "rgba(255, 255, 255, 0.92)";
+          for (let a = 0; a < 2; a++) {
+            g.beginPath();
+            g.ellipse(0, 0, h * 0.9, h * 0.05, (a * Math.PI) / 2, 0, Math.PI * 2);
+            g.fill();
+          }
+          g.restore();
+          return c;
+        }
+
+        function makeStarShapeSprite(coreCol, starCol, auraCol) {
+          const c = document.createElement("canvas");
+          c.width = SPRITE_SZ;
+          c.height = SPRITE_SZ;
+          const g = c.getContext("2d");
+          const h = SPRITE_SZ * 0.5;
+          const outerR = h * 0.78;
+          const innerR = outerR * 0.44;
+
+          g.save();
+          g.translate(h, h);
+          g.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const ang = -Math.PI * 0.5 + (i * Math.PI) / 5;
+            const r = i % 2 === 0 ? outerR : innerR;
+            const px = Math.cos(ang) * r;
+            const py = Math.sin(ang) * r;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.closePath();
+
+          const fillGrad = g.createRadialGradient(0, 0, 1, 0, 0, outerR);
+          fillGrad.addColorStop(0.0, "#ffffff");
+          fillGrad.addColorStop(0.38, rgbStr(coreCol));
+          fillGrad.addColorStop(0.8, rgbStr(starCol));
+          fillGrad.addColorStop(1.0, rgbStr(auraCol));
+          g.fillStyle = fillGrad;
+          g.fill();
+
+          g.lineWidth = 2.0;
+          g.strokeStyle = "rgba(255, 255, 255, 0.86)";
+          g.stroke();
+
+          // Núcleo brillante central
+          g.beginPath();
+          g.arc(0, 0, outerR * 0.22, 0, Math.PI * 2);
+          g.fillStyle = "rgba(255, 255, 255, 0.94)";
+          g.fill();
+          g.restore();
+          return c;
+        }
+
+        function getPaletteSampleColors() {
+          if (state.rainbow) {
+            return [0.0, 0.17, 0.34, 0.52, 0.7, 0.86].map((f) => hsvToRgb(f, 0.86, 1.0));
+          }
+          const starRgb = hexToRgb(state.starColor);
+          const auraRgb = hexToRgb(state.auraColor);
+          const coreRgb = hexToRgb(state.coreColor);
+          return [
+            starRgb,
+            mixRgb(starRgb, auraRgb, 0.35),
+            mixRgb(starRgb, coreRgb, 0.45),
+            auraRgb,
+            mixRgb(auraRgb, coreRgb, 0.4),
+            coreRgb,
+          ];
+        }
+
+        function ensureSprites() {
+          const key = `${state.rainbow}|${state.coreColor}|${state.starColor}|${state.auraColor}`;
+          if (key === spriteKey) return;
+          spriteKey = key;
+          const cols = getPaletteSampleColors();
+          const coreRgb = hexToRgb(state.coreColor);
+          const auraRgb = hexToRgb(state.auraColor);
+          glowSprites = cols.map((c) => makeGlowSprite(c));
+          flareSprites = cols.map((c) => makeFlareSprite(c));
+          starShapeSprites = cols.map((c) =>
+            makeStarShapeSprite(
+              state.rainbow ? mixRgb(c, { r: 255, g: 255, b: 255 }, 0.65) : coreRgb,
+              c,
+              state.rainbow ? mixRgb(c, { r: 180, g: 120, b: 255 }, 0.3) : auraRgb
+            )
+          );
+        }
+
+        // Poblaciones de cielo y partículas (coordenadas normalizadas [0..1] para 100% viewport)
+        const rng = createRng(202604);
+        const bgStars = Array.from({ length: 185 }, () => ({
+          u: rng(),
+          v: rng(),
+          r: 0.65 + rng() * 1.65,
+          phase: rng() * Math.PI * 2,
+          spd: 1.0 + rng() * 2.3,
+          colorIdx: Math.floor(rng() * 6),
+        }));
+
+        const floatMotes = Array.from({ length: 76 }, () => ({
+          u: rng(),
+          v: rng(),
+          r: 3.0 + rng() * 8.2,
+          spdY: 0.01 + rng() * 0.028,
+          driftX: 12 + rng() * 32,
+          phase: rng() * Math.PI * 2,
+          twSpd: 1.0 + rng() * 2.0,
+          colorIdx: Math.floor(rng() * 6),
+          alpha: 0.34 + rng() * 0.54,
+          isFlare: rng() > 0.72,
+        }));
+
+        const auraDust = Array.from({ length: 76 }, () => ({
+          cellIdx: Math.floor(rng() * CLASSIC_HEART_CELLS.length),
+          ox: (rng() - 0.5) * 0.3,
+          oy: (rng() - 0.5) * 0.3,
+          r: 2.2 + rng() * 4.8,
+          phase: rng() * Math.PI * 2,
+          spd: 0.6 + rng() * 1.6,
+          colorIdx: Math.floor(rng() * 6),
+        }));
+
+        const meteors = Array.from({ length: 5 }, () => ({
+          sx0: 0.1 + rng() * 0.74,
+          sy0: 0.05 + rng() * 0.35,
+          vx: 0.38 + rng() * 0.36,
+          vy: 0.22 + rng() * 0.22,
+          phase: rng() * 9.0,
+          period: 5.2 + rng() * 4.8,
+          dur: 0.72 + rng() * 0.42,
+          colorIdx: Math.floor(rng() * 6),
+        }));
+
+        const liveSparks = [];
+        let lastIgnitedIndex = -1;
+
+        function spawnSpark(x, y, colIdx, burst = false) {
+          if (liveSparks.length > 260) return;
+          const ang = Math.random() * Math.PI * 2;
+          const spd = burst ? 44 + Math.random() * 175 : 18 + Math.random() * 68;
+          liveSparks.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - (burst ? 16 : 8),
+            r: burst ? 5.5 + Math.random() * 9.5 : 3.5 + Math.random() * 6.5,
+            life: burst ? 0.72 + Math.random() * 0.78 : 0.62 + Math.random() * 0.65,
+            age: 0,
+            colorIdx: ((colIdx % 6) + 6) % 6,
+            kind: Math.random() > 0.66 ? "star" : Math.random() > 0.5 ? "flare" : "glow",
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 4.2,
+          });
+        }
+
+        function spawnClickBurst(x, y) {
+          const count = Math.max(14, Math.round(28 * Math.max(0.55, state.particleDensity)));
+          for (let i = 0; i < count; i++) {
+            spawnSpark(x, y, i % 6, true);
+          }
+        }
+
+        const view = { w: 960, h: 640, dpr: 1, cx: 480, cy: 320, minDim: 640 };
+        let elapsed = 0;
+        let animTime = 0;
+        let lastTs = performance.now();
+        let paused = false;
+
+        function resize() {
+          view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+          view.w = window.innerWidth;
+          view.h = window.innerHeight;
+          canvas.width = Math.max(2, Math.round(view.w * view.dpr));
+          canvas.height = Math.max(2, Math.round(view.h * view.dpr));
+          canvas.style.width = `${view.w}px`;
+          canvas.style.height = `${view.h}px`;
+
+          view.cx = view.w * 0.5;
+          view.cy = view.h * 0.5;
+          view.minDim = Math.min(view.w, view.h);
+
+          bloomMid.width = Math.max(96, Math.round(canvas.width * 0.25));
+          bloomMid.height = Math.max(96, Math.round(canvas.height * 0.25));
+          bloomWide.width = Math.max(64, Math.round(canvas.width * 0.12));
+          bloomWide.height = Math.max(64, Math.round(canvas.height * 0.12));
+        }
+
+        window.addEventListener("resize", resize);
+        resize();
+
+        function applyAccentTheme() {
+          const accentHex = state.rainbow ? "#e879f9" : state.starColor;
+          const rgb = hexToRgb(accentHex);
+          const mid = mixRgb(rgb, { r: 255, g: 255, b: 255 }, 0.48);
+          const root = document.documentElement.style;
+          root.setProperty("--accent", accentHex);
+          root.setProperty("--accent-r", String(rgb.r));
+          root.setProperty("--accent-g", String(rgb.g));
+          root.setProperty("--accent-b", String(rgb.b));
+          root.setProperty("--accent-mid", rgbStr(mid));
+          document.body.style.background = state.bgAura;
+          if (window.LoveSceneUI && typeof window.LoveSceneUI.applyTheme === "function") {
+            window.LoveSceneUI.applyTheme({
+              border: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.38)`,
+              borderHover: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.78)`,
+            });
+          }
+        }
+
+        const ui = window.LoveSceneUI.mount({
+          hint: "Click: supernova · Espacio · R · C · G",
+          buttons: [
+            { id: "btnLines", label: "Constelación: ON", title: "Mostrar / ocultar líneas (C)", onClick: toggleLines },
+            { id: "btnGlow", label: "Glow: ON", title: "Activar / desactivar brillo (G)", onClick: toggleGlow },
+            { id: "btnPause", label: "Pausar", title: "Pausar o reanudar (Espacio)", onClick: togglePause },
+            { id: "btnRestart", label: "↻ Repetir", title: "Reiniciar encendido (R)", onClick: restart },
+          ],
+        });
+
+        function syncHud() {
+          ui.btnLines.textContent = state.showLines ? "Constelación: ON" : "Constelación: OFF";
+          ui.btnGlow.textContent = state.glowEnabled ? "Glow: ON" : "Glow: OFF";
+          ui.btnPause.textContent = paused ? "Reanudar" : "Pausar";
+        }
+
+        function togglePause() {
+          paused = !paused;
+          syncHud();
+        }
+
+        function toggleGlow() {
+          state.glowEnabled = !state.glowEnabled;
+          syncHud();
+        }
+
+        function toggleLines() {
+          state.showLines = !state.showLines;
+          syncHud();
+          syncEditorUI();
+        }
+
+        function restart() {
+          elapsed = 0;
+          animTime = 0;
+          lastIgnitedIndex = -1;
+          paused = false;
+          liveSparks.length = 0;
+          syncHud();
+        }
+
+        // ---- Controles del drawer Editar ----
+        const editTrigger = document.getElementById("editTrigger");
+        const editTriggerLabel = document.getElementById("editTriggerLabel");
+        const editorDrawer = document.getElementById("editorDrawer");
+        const drawerBackdrop = document.getElementById("drawerBackdrop");
+        const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
+        const modeClassicBtn = document.getElementById("modeClassicBtn");
+        const modeDenseBtn = document.getElementById("modeDenseBtn");
+
+        const starColorInput = document.getElementById("starColorInput");
+        const starColorVal = document.getElementById("starColorVal");
+        const auraColorInput = document.getElementById("auraColorInput");
+        const auraColorVal = document.getElementById("auraColorVal");
+        const bgInput = document.getElementById("bgInput");
+        const bgVal = document.getElementById("bgVal");
+
+        const bloomInput = document.getElementById("bloomInput");
+        const bloomVal = document.getElementById("bloomVal");
+        const starSizeInput = document.getElementById("starSizeInput");
+        const starSizeVal = document.getElementById("starSizeVal");
+        const particlesInput = document.getElementById("particlesInput");
+        const particlesVal = document.getElementById("particlesVal");
+        const speedInput = document.getElementById("speedInput");
+        const speedVal = document.getElementById("speedVal");
+
+        const linesToggleBtn = document.getElementById("linesToggleBtn");
+        const meteorsToggleBtn = document.getElementById("meteorsToggleBtn");
+        const pulseToggleBtn = document.getElementById("pulseToggleBtn");
+
+        let drawerOpen = false;
+        function setDrawerOpen(open) {
+          drawerOpen = Boolean(open);
+          editorDrawer.classList.toggle("open", drawerOpen);
+          drawerBackdrop.classList.toggle("open", drawerOpen);
+          editTrigger.classList.toggle("active", drawerOpen);
+          editTrigger.setAttribute("aria-expanded", drawerOpen ? "true" : "false");
+          editTriggerLabel.textContent = drawerOpen ? "Cerrar" : "Editar";
+        }
+
+        editTrigger.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setDrawerOpen(!drawerOpen);
+        });
+        drawerBackdrop.addEventListener("click", () => setDrawerOpen(false));
+        editorDrawer.addEventListener("pointerdown", (e) => e.stopPropagation());
+
+        function syncEditorUI() {
+          presetBtns.forEach((b) => b.classList.toggle("active", b.dataset.preset === state.preset));
+          modeClassicBtn.classList.toggle("active", state.density === "classic");
+          modeDenseBtn.classList.toggle("active", state.density === "dense");
+
+          starColorInput.value = state.starColor;
+          starColorVal.textContent = state.starColor;
+          auraColorInput.value = state.auraColor;
+          auraColorVal.textContent = state.auraColor;
+          bgInput.value = state.bgAura;
+          bgVal.textContent = state.bgAura;
+
+          document.querySelectorAll(".swatches").forEach((grp) => {
+            const target = grp.dataset.target;
+            const curVal = String(state[target] || "").toLowerCase();
+            grp.querySelectorAll(".swatch").forEach((sw) => {
+              sw.classList.toggle("active", (sw.dataset.color || "").toLowerCase() === curVal);
+            });
+          });
+
+          bloomInput.value = String(state.bloomIntensity);
+          bloomVal.textContent = `${Math.round(state.bloomIntensity * 100)}%`;
+          starSizeInput.value = String(state.starScale);
+          starSizeVal.textContent = `${Math.round(state.starScale * 100)}%`;
+          particlesInput.value = String(state.particleDensity);
+          particlesVal.textContent = `${Math.round(state.particleDensity * 100)}%`;
+          speedInput.value = String(state.speed);
+          speedVal.textContent = `${state.speed.toFixed(2)}×`;
+
+          linesToggleBtn.classList.toggle("active", state.showLines);
+          linesToggleBtn.textContent = state.showLines ? "Activas" : "Ocultas";
+          meteorsToggleBtn.classList.toggle("active", state.showMeteors);
+          meteorsToggleBtn.textContent = state.showMeteors ? "Activas" : "Apagadas";
+          pulseToggleBtn.classList.toggle("active", state.pulseEnabled);
+          pulseToggleBtn.textContent = state.pulseEnabled ? "Activo" : "Quieto";
+        }
+
+        function onVisualChange() {
+          applyAccentTheme();
+          ensureSprites();
+          syncEditorUI();
+        }
+
+        function applyPreset(name) {
+          const p = PRESETS[name];
+          if (!p) return;
+          state.preset = name;
+          state.rainbow = p.rainbow;
+          state.coreColor = p.coreColor;
+          state.starColor = p.starColor;
+          state.auraColor = p.auraColor;
+          state.lineColor = p.lineColor;
+          state.bgAura = p.bgAura;
+          onVisualChange();
+        }
+
+        presetBtns.forEach((btn) => {
+          btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+        });
+
+        modeClassicBtn.addEventListener("click", () => {
+          if (state.density === "classic") return;
+          state.density = "classic";
+          heartNodes = buildStarNodes(false);
+          restart();
+          syncEditorUI();
+        });
+        modeDenseBtn.addEventListener("click", () => {
+          if (state.density === "dense") return;
+          state.density = "dense";
+          heartNodes = buildStarNodes(true);
+          restart();
+          syncEditorUI();
+        });
+
+        [
+          [starColorInput, "starColor"],
+          [auraColorInput, "auraColor"],
+          [bgInput, "bgAura"],
+        ].forEach(([el, key]) => {
+          el.addEventListener("input", () => {
+            state[key] = el.value;
+            if (key !== "bgAura") {
+              state.rainbow = false;
+              state.preset = "custom";
+              if (key === "starColor") state.lineColor = el.value;
+            }
+            onVisualChange();
+          });
+        });
+
+        document.querySelectorAll(".swatches").forEach((grp) => {
+          const target = grp.dataset.target;
+          grp.querySelectorAll(".swatch").forEach((sw) => {
+            sw.addEventListener("click", () => {
+              state[target] = sw.dataset.color;
+              if (target !== "bgAura") {
+                state.rainbow = false;
+                state.preset = "custom";
+                if (target === "starColor") state.lineColor = sw.dataset.color;
+              }
+              onVisualChange();
+            });
+          });
+        });
+
+        bloomInput.addEventListener("input", () => {
+          state.bloomIntensity = Number(bloomInput.value);
+          syncEditorUI();
+        });
+        starSizeInput.addEventListener("input", () => {
+          state.starScale = Number(starSizeInput.value);
+          syncEditorUI();
+        });
+        particlesInput.addEventListener("input", () => {
+          state.particleDensity = Number(particlesInput.value);
+          syncEditorUI();
+        });
+        speedInput.addEventListener("input", () => {
+          state.speed = Number(speedInput.value);
+          syncEditorUI();
+        });
+
+        linesToggleBtn.addEventListener("click", toggleLines);
+        meteorsToggleBtn.addEventListener("click", () => {
+          state.showMeteors = !state.showMeteors;
+          syncEditorUI();
+        });
+        pulseToggleBtn.addEventListener("click", () => {
+          state.pulseEnabled = !state.pulseEnabled;
+          syncEditorUI();
+        });
+
+        document.getElementById("btnReplayDrawer").addEventListener("click", restart);
+        document.getElementById("btnResetDrawer").addEventListener("click", () => {
+          state.density = "classic";
+          heartNodes = buildStarNodes(false);
+          state.bloomIntensity = 1.15;
+          state.starScale = 1.0;
+          state.particleDensity = 1.1;
+          state.speed = 1.0;
+          state.showLines = true;
+          state.showMeteors = true;
+          state.pulseEnabled = true;
+          state.glowEnabled = true;
+          applyPreset("gold");
+          restart();
+          syncHud();
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && drawerOpen) {
+            e.preventDefault();
+            setDrawerOpen(false);
+            return;
+          }
+          if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+          if (e.code === "Space") {
+            e.preventDefault();
+            togglePause();
+          } else if (e.key === "r" || e.key === "R") {
+            restart();
+          } else if (e.key === "g" || e.key === "G") {
+            toggleGlow();
+          } else if (e.key === "c" || e.key === "C") {
+            toggleLines();
+          } else if (e.key === "m" || e.key === "M") {
+            state.density = state.density === "classic" ? "dense" : "classic";
+            heartNodes = buildStarNodes(state.density === "dense");
+            restart();
+            syncEditorUI();
+          } else if (e.key >= "1" && e.key <= "6") {
+            const keys = Object.keys(PRESETS);
+            applyPreset(keys[Number(e.key) - 1]);
+          }
+        });
+
+        canvas.addEventListener("pointerdown", (e) => {
+          if (drawerOpen) return;
+          spawnClickBurst(e.clientX, e.clientY);
+        });
+
+        if (window.LoveSceneUI && typeof window.LoveSceneUI.registerExporter === "function") {
+          window.LoveSceneUI.registerExporter({
+            getBaseName: () => `corazon-estrellas-${state.preset}`,
+            restart: () => restart(),
+          });
+        }
+
+        function renderFrame(dt) {
+          ensureSprites();
+          const progress = clamp(elapsed / IGNITE_DURATION_SEC, 0, 1);
+          const sampleCols = getPaletteSampleColors();
+          const starRgb = hexToRgb(state.starColor);
+          const auraRgb = hexToRgb(state.auraColor);
+          const lineRgb = hexToRgb(state.lineColor);
+
+          ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+
+          // 1) Cielo nocturno radial acorde a la paleta
+          const bgRgb = hexToRgb(state.bgAura);
+          const midBg = {
+            r: Math.round(bgRgb.r * 0.42),
+            g: Math.round(bgRgb.g * 0.42),
+            b: Math.round(bgRgb.b * 0.46),
+          };
+          const edgeBg = {
+            r: Math.round(bgRgb.r * 0.14),
+            g: Math.round(bgRgb.g * 0.14),
+            b: Math.round(bgRgb.b * 0.2),
+          };
+          const maxR = Math.hypot(view.w * 0.5, view.h * 0.5) * 1.1;
+          const bgGrad = ctx.createRadialGradient(view.cx, view.cy * 0.96, 6, view.cx, view.cy, maxR);
+          bgGrad.addColorStop(0.0, rgbStr(bgRgb));
+          bgGrad.addColorStop(0.55, rgbStr(midBg));
+          bgGrad.addColorStop(1.0, rgbStr(edgeBg));
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, view.w, view.h);
+
+          // Latido cósmico suave
+          let beat = 0;
+          if (state.pulseEnabled) {
+            const beatPhase = (animTime * 0.85) % 1;
+            beat =
+              (Math.exp(-(((beatPhase - 0.14) / 0.07) ** 2)) * 1.0 +
+                Math.exp(-(((beatPhase - 0.3) / 0.09) ** 2)) * 0.55) *
+              smoothstep(0.65, 1.0, progress);
+          }
+          const pulseScale = 1 + 0.022 * beat;
+
+          // Nebulosa central detrás del corazón
+          const haloR = view.minDim * (0.34 + 0.16 * easeOutCubic(progress)) * (1 + 0.08 * beat);
+          const centerHalo = ctx.createRadialGradient(view.cx, view.cy, 2, view.cx, view.cy, haloR);
+          centerHalo.addColorStop(0.0, rgbaStr(auraRgb, 0.22 + 0.1 * beat));
+          centerHalo.addColorStop(0.46, rgbaStr(starRgb, 0.09 + 0.05 * beat));
+          centerHalo.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = centerHalo;
+          ctx.fillRect(0, 0, view.w, view.h);
+
+          // 2) Estrellas de fondo + motas bokeh flotantes (100% viewport)
+          const pDens = state.particleDensity;
+          if (pDens > 0.02) {
+            const nStars = Math.min(bgStars.length, Math.round(bgStars.length * clamp(pDens, 0, 1.2)));
+            for (let i = 0; i < nStars; i++) {
+              const s = bgStars[i];
+              const tw = 0.26 + 0.74 * (0.5 + 0.5 * Math.sin(animTime * s.spd + s.phase));
+              const tint = mixRgb({ r: 255, g: 255, b: 255 }, sampleCols[s.colorIdx % sampleCols.length], 0.36);
+              ctx.fillStyle = rgbaStr(tint, tw * 0.82);
+              ctx.beginPath();
+              ctx.arc(s.u * view.w, s.v * view.h, s.r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            const nMotes = Math.min(floatMotes.length, Math.round(floatMotes.length * clamp(pDens / 1.1, 0, 1.3)));
+            for (let i = 0; i < nMotes; i++) {
+              const m = floatMotes[i];
+              const vNorm = (((m.v - animTime * m.spdY) % 1) + 1) % 1;
+              const edgeFade = Math.sin(vNorm * Math.PI);
+              const tw = 0.45 + 0.55 * Math.sin(animTime * m.twSpd + m.phase);
+              const a = m.alpha * edgeFade * tw * clamp(pDens, 0, 1.3) * 0.68;
+              if (a <= 0.02) continue;
+              const mx = m.u * view.w + Math.sin(animTime * 0.65 + m.phase) * m.driftX;
+              const my = vNorm * view.h;
+              const sz = m.r * 2.2;
+              ctx.globalAlpha = clamp(a, 0, 1);
+              const spr = m.isFlare
+                ? flareSprites[m.colorIdx % flareSprites.length]
+                : glowSprites[m.colorIdx % glowSprites.length];
+              ctx.drawImage(spr, mx - sz * 0.5, my - sz * 0.5, sz, sz);
+            }
+            ctx.restore();
+          }
+
+          // 3) Estrellas fugaces
+          if (state.showMeteors && pDens > 0.05) {
+            for (let i = 0; i < meteors.length; i++) {
+              const met = meteors[i];
+              const localT = (animTime + met.phase) % met.period;
+              if (localT < met.dur) {
+                const k = localT / met.dur;
+                const env = Math.sin(k * Math.PI);
+                const hx = (met.sx0 + met.vx * k) * view.w;
+                const hy = (met.sy0 + met.vy * k) * view.h;
+                const tailK = Math.max(0, k - 0.16);
+                const tx = (met.sx0 + met.vx * tailK) * view.w;
+                const ty = (met.sy0 + met.vy * tailK) * view.h;
+                const mcol = sampleCols[met.colorIdx % sampleCols.length];
+                const grad = ctx.createLinearGradient(tx, ty, hx, hy);
+                grad.addColorStop(0.0, rgbaStr(mcol, 0));
+                grad.addColorStop(0.7, rgbaStr(mcol, 0.68 * env));
+                grad.addColorStop(1.0, `rgba(255, 255, 255, ${(0.96 * env).toFixed(3)})`);
+                ctx.save();
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2.2;
+                ctx.lineCap = "round";
+                ctx.beginPath();
+                ctx.moveTo(tx, ty);
+                ctx.lineTo(hx, hy);
+                ctx.stroke();
+                ctx.globalCompositeOperation = "lighter";
+                ctx.globalAlpha = env * 0.9;
+                ctx.drawImage(flareSprites[met.colorIdx % flareSprites.length], hx - 12, hy - 12, 24, 24);
+                ctx.restore();
+              }
+            }
+          }
+
+          // 4) Coordenadas en pantalla del Corazón de Estrellas (proporción adaptativa)
+          const padFactor = view.minDim < 520 ? 0.39 : 0.36;
+          const rx = view.minDim * padFactor * pulseScale;
+          const ry = view.minDim * (padFactor * 0.86) * pulseScale;
+          const yOff = view.minDim * 0.015;
+          const nNodes = heartNodes.length;
+
+          const screenPts = heartNodes.map((nd, idx) => {
+            const appearStart = (idx / Math.max(1, nNodes)) * (IGNITE_DURATION_SEC * 0.78);
+            const u = clamp((elapsed - appearStart) / (IGNITE_DURATION_SEC * 0.24), 0, 1);
+            const px = view.cx + nd.x * rx;
+            const py = view.cy + yOff + nd.y * ry;
+            // Al encenderse cada estrella por primera vez, soltamos un destello de chispas
+            if (!paused && u > 0.25 && idx > lastIgnitedIndex) {
+              lastIgnitedIndex = idx;
+              if (pDens > 0.08) {
+                const nBurst = nd.primary ? 7 : 4;
+                for (let k = 0; k < nBurst; k++) {
+                  spawnSpark(px, py, idx % 6, false);
+                }
+              }
+            }
+            return { px, py, u, primary: nd.primary, idx };
+          });
+
+          // Polvo estelar alrededor del contorno del corazón
+          if (pDens > 0.05) {
+            const dustVis = smoothstep(0.14, 0.94, progress);
+            if (dustVis > 0.01) {
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              const nDust = Math.min(auraDust.length, Math.round(auraDust.length * clamp(pDens, 0, 1.3)));
+              for (let i = 0; i < nDust; i++) {
+                const d = auraDust[i];
+                const cell = CLASSIC_HEART_CELLS[d.cellIdx];
+                const nx = (cell[1] - 3.0) / 3.0 + d.ox + Math.cos(animTime * d.spd * 0.5 + d.phase) * 0.045;
+                const ny = (cell[0] - 2.35) / 2.65 + d.oy + Math.sin(animTime * d.spd * 0.6 + d.phase) * 0.045;
+                const dx = view.cx + nx * rx;
+                const dy = view.cy + yOff + ny * ry;
+                const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(animTime * d.spd + d.phase));
+                const sz = d.r * 3.2;
+                ctx.globalAlpha = clamp(dustVis * tw * 0.72, 0, 1);
+                ctx.drawImage(glowSprites[d.colorIdx % glowSprites.length], dx - sz * 0.5, dy - sz * 0.5, sz, sz);
+              }
+              ctx.restore();
+            }
+          }
+
+          // 5) Filamentos de constelación conectando las estrellas del corazón
+          if (state.showLines) {
+            ctx.save();
+            ctx.lineCap = "round";
+            for (let i = 0; i < nNodes; i++) {
+              const p0 = screenPts[i];
+              const p1 = screenPts[(i + 1) % nNodes];
+              const segU = Math.min(p0.u, p1.u);
+              if (segU <= 0.02) continue;
+              const lcol = state.rainbow ? sampleCols[i % sampleCols.length] : lineRgb;
+              const ex = lerp(p0.px, p1.px, easeOutCubic(segU));
+              const ey = lerp(p0.py, p1.py, easeOutCubic(segU));
+
+              if (state.glowEnabled) {
+                ctx.strokeStyle = rgbaStr(lcol, 0.22 * segU);
+                ctx.lineWidth = 5.0;
+                ctx.beginPath();
+                ctx.moveTo(p0.px, p0.py);
+                ctx.lineTo(ex, ey);
+                ctx.stroke();
+              }
+
+              ctx.strokeStyle = rgbaStr(lcol, 0.68 * segU);
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(p0.px, p0.py);
+              ctx.lineTo(ex, ey);
+              ctx.stroke();
+            }
+
+            // Pulso luminoso recorriendo la constelación una vez completa
+            if (progress >= 0.92) {
+              const travel = (animTime * 0.28) % 1;
+              const fIdx = travel * nNodes;
+              const i0 = Math.floor(fIdx) % nNodes;
+              const i1 = (i0 + 1) % nNodes;
+              const fracS = fIdx - Math.floor(fIdx);
+              const px = lerp(screenPts[i0].px, screenPts[i1].px, fracS);
+              const py = lerp(screenPts[i0].py, screenPts[i1].py, fracS);
+              ctx.globalCompositeOperation = "lighter";
+              ctx.globalAlpha = 0.92;
+              ctx.drawImage(flareSprites[i0 % flareSprites.length], px - 18, py - 18, 36, 36);
+            }
+            ctx.restore();
+          }
+
+          // 6) Estrellas del corazón (sprites HD 96×96: halo + destello de 4 puntas + estrella facetada 5 puntas)
+          const baseStarR = view.minDim * (state.density === "classic" ? 0.048 : 0.041) * state.starScale;
+          for (let i = 0; i < nNodes; i++) {
+            const pt = screenPts[i];
+            if (pt.u <= 0.005) continue;
+            const pop = easeOutBack(pt.u, 1.8);
+            const twinkle = 0.88 + 0.12 * Math.sin(animTime * 2.6 + i * 0.85);
+            const rOut = baseStarR * (pt.primary ? 1.0 : 0.62) * pop * twinkle * (1 + 0.07 * beat);
+            const rot = Math.sin(animTime * 0.9 + i * 0.7) * 0.1;
+            const cIdx = state.rainbow ? i % sampleCols.length : i % 3;
+
+            // Halo + cruz de difracción en modo aditivo
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            if (state.glowEnabled) {
+              const haloSz = rOut * (pt.primary ? 4.8 : 3.8);
+              ctx.globalAlpha = clamp(0.68 * pt.u * twinkle, 0, 1);
+              ctx.drawImage(glowSprites[cIdx % glowSprites.length], pt.px - haloSz * 0.5, pt.py - haloSz * 0.5, haloSz, haloSz);
+            }
+            const flareSz = rOut * (3.5 + 0.65 * Math.sin(animTime * 3.1 + i));
+            ctx.globalAlpha = clamp(0.86 * pt.u * twinkle, 0, 1);
+            ctx.drawImage(flareSprites[cIdx % flareSprites.length], pt.px - flareSz * 0.5, pt.py - flareSz * 0.5, flareSz, flareSz);
+            ctx.restore();
+
+            // Estrella de 5 puntas HD con rotación sutil
+            const starSz = rOut * 2.48;
+            ctx.save();
+            ctx.translate(pt.px, pt.py);
+            ctx.rotate(rot);
+            ctx.globalAlpha = clamp(pt.u * 1.25, 0, 1);
+            ctx.drawImage(starShapeSprites[cIdx % starShapeSprites.length], -starSz * 0.5, -starSz * 0.5, starSz, starSz);
+            ctx.restore();
+          }
+
+          // 7) Chispas y mini-estrellas de supernovas interactivas
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = liveSparks.length - 1; i >= 0; i--) {
+            const sp = liveSparks[i];
+            if (!paused) {
+              sp.age += dt;
+              sp.x += sp.vx * dt;
+              sp.y += sp.vy * dt;
+              sp.vx *= 0.962;
+              sp.vy = sp.vy * 0.962 - 8 * dt;
+              sp.rot += sp.vrot * dt;
+            }
+            if (sp.age >= sp.life) {
+              liveSparks.splice(i, 1);
+              continue;
+            }
+            const k = 1 - sp.age / sp.life;
+            const sz = sp.r * (0.65 + 0.9 * k) * 2.3;
+            ctx.globalAlpha = clamp(k * 0.95, 0, 1);
+            if (sp.kind === "star") {
+              ctx.save();
+              ctx.translate(sp.x, sp.y);
+              ctx.rotate(sp.rot);
+              ctx.drawImage(starShapeSprites[sp.colorIdx % starShapeSprites.length], -sz * 0.5, -sz * 0.5, sz, sz);
+              ctx.restore();
+            } else {
+              const spr =
+                sp.kind === "flare"
+                  ? flareSprites[sp.colorIdx % flareSprites.length]
+                  : glowSprites[sp.colorIdx % glowSprites.length];
+              ctx.drawImage(spr, sp.x - sz * 0.5, sp.y - sz * 0.5, sz, sz);
+            }
+          }
+          ctx.restore();
+
+          // 8) Bloom óptico multi-escala (1/4 res + 1/8 res)
+          if (state.glowEnabled && state.bloomIntensity > 0.01) {
+            const bw1 = bloomMid.width;
+            const bh1 = bloomMid.height;
+            bloomMidCtx.setTransform(1, 0, 0, 1, 0, 0);
+            bloomMidCtx.fillStyle = "#000000";
+            bloomMidCtx.fillRect(0, 0, bw1, bh1);
+            bloomMidCtx.filter = "blur(4.5px)";
+            bloomMidCtx.drawImage(canvas, 0, 0, bw1, bh1);
+            bloomMidCtx.filter = "none";
+
+            const bw2 = bloomWide.width;
+            const bh2 = bloomWide.height;
+            bloomWideCtx.setTransform(1, 0, 0, 1, 0, 0);
+            bloomWideCtx.fillStyle = "#000000";
+            bloomWideCtx.fillRect(0, 0, bw2, bh2);
+            bloomWideCtx.filter = "blur(9px)";
+            bloomWideCtx.drawImage(bloomMid, 0, 0, bw2, bh2);
+            bloomWideCtx.filter = "none";
+
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = clamp(0.48 * state.bloomIntensity, 0, 0.92);
+            ctx.drawImage(bloomMid, 0, 0, canvas.width, canvas.height);
+            ctx.globalAlpha = clamp(0.32 * state.bloomIntensity, 0, 0.8);
+            ctx.drawImage(bloomWide, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+          }
+        }
+
+        function loop(now) {
+          if (document.hidden) {
+            lastTs = now;
+            requestAnimationFrame(loop);
+            return;
+          }
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+          lastTs = now;
+          if (!paused) {
+            if (elapsed < IGNITE_DURATION_SEC) {
+              elapsed = Math.min(IGNITE_DURATION_SEC, elapsed + dt * state.speed);
+            }
+            animTime += dt;
+          }
+          if (!paused || liveSparks.length > 0) {
+            renderFrame(dt);
+          }
+          requestAnimationFrame(loop);
+        }
+
+        applyAccentTheme();
+        ensureSprites();
+        syncEditorUI();
+        syncHud();
+        renderFrame(0.016);
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>

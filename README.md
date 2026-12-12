@@ -6,7 +6,7 @@ Colección unificada de animaciones procedurales, arte ASCII luminoso, partícul
 
 ## Vista rápida de la galería web
 
-Abre `index.html` desde un servidor local (o activa **GitHub Pages** desde la rama `main`, carpeta `/`) para navegar las **17 escenas interactivas** sin pasos de compilación:
+Abre `index.html` desde un servidor local (o activa **GitHub Pages** desde la rama `main`, carpeta `/`) para navegar las **19 escenas interactivas** sin pasos de compilación:
 
 ```bash
 python3 -m http.server 8000
@@ -19,6 +19,8 @@ python3 -m http.server 8000
 
 | Escena | Web (`web/`) | Escritorio (`python/`) | Controles principales |
 | --- | --- | --- | --- |
+| **Corazón de Estrellas — Constelación** | `web/heart_star.html` | `python/heart_star.py` | Constelación 6×7 de 14/28 estrellas con 6 paletas cósmicas, fugaces y bloom · `Editar` / `1-6` paletas · `Click` supernova · `C` líneas · `M` 14/28 ⭐ · `G` glow · `R` repetir |
+| **Espiral de Flor — Geometría Luminosa** | `web/espiral_flor.html` | `python/espiral_flor.py` | Flor espiral de 180 trazos con 8 paletas y degradados editables · `Editar` / `1-8` paletas · `Click` chispas · `S` giro · `G` glow · `R` repetir |
 | **Lirio de Araña — Higanbana 3D** | `web/lirio_arana.html` | `python/lirio_arana.py` | Ramo de 3 flores 3D en un solo tallo (12 pétalos-cinta + 10 estambres c/u) + bloom · `Arrastrar` 3D · `Editar` / `1-6` paletas · `N` 3/1 flores · `G` glow · `R` repetir |
 | **Loto Procedural — 137.5°** | `web/loto.html` | `python/loto.py` | 34 pétalos 3D en ángulo áureo (`01 seed.place()` → `02 petals.open()` → `03 light.bloom()`) · `Arrastrar` 3D · `Editar` / `1-6` paletas · `W` wireframe · `H` HUD · `G` glow |
 | **Neo Galaxia — Espiral Cósmica** | `web/neo_galaxia.html` | `python/neo_galaxia.py` | Galaxia espiral neón inclinada (4 brazos, núcleo dorado, polvo cósmico) · `Arrastrar` · `Click` supernova · `Editar` / `1-6` paletas · `B` brazos · `G` glow |
@@ -43,10 +45,10 @@ python3 -m http.server 8000
 
 ```text
 Love/
-├── index.html          # Galería web principal (17 escenas con filtros, cero dependencias)
-├── love_offline.html   # Bundle portátil de un solo archivo con las 17 escenas 100% offline
-├── python/             # 17 escenas de escritorio PyQt6 / OpenCV / Matplotlib + love_core.py + bloom.py
-├── web/                # 17 escenas web + dashboard/exportador multi-formato en web/shared/
+├── index.html          # Galería web principal (19 escenas con filtros, cero dependencias)
+├── love_offline.html   # Bundle portátil de un solo archivo con las 19 escenas 100% offline
+├── python/             # 19 escenas de escritorio PyQt6 / OpenCV / Matplotlib + love_core.py + bloom.py
+├── web/                # 19 escenas web + dashboard/exportador multi-formato en web/shared/
 ├── apps/
 │   └── cyber-page/     # Código fuente React 19 + TypeScript + Vite 7 + Tailwind + Radix UI
 ├── scripts/aief.py     # Validador AIEF L3 nativo en Python (cero dependencias)

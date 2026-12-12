@@ -11,11 +11,11 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
   - `Pillow` (`PIL`) `13.0.0`
   - `opencv-python` (`cv2`) `5.1.0`
   - `matplotlib` `3.11.2`
-- **Web & Frontend:** Root `README.md`, zero-dependency gallery `index.html`, 18 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind source in `apps/cyber-page/`.
+- **Web & Frontend:** Root `README.md`, zero-dependency gallery `index.html`, 19 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind source in `apps/cyber-page/`.
 
 ## Organized Source Inventory
 
-### Python Modules (`python/`, 20 files — 2 shared libs + 18 scenes matching `web/` 1:1)
+### Python Modules (`python/`, 21 files — 2 shared libs + 19 scenes matching `web/` 1:1)
 | File | Lines | Primary Classes / Entry | Dependencies |
 |------|-------|-------------------------|--------------|
 | `python/love_core.py` | ~146 | Shared core: `clamp`, `lerp`, `ease_*`, `smoothstep`, `parametric_heart_xy`, `point_in_polygon`, `import_cv2_safe()`, `center_window()`, `run_scene_app()` | `PyQt6` (lazy), `cv2` (lazy) |
@@ -27,7 +27,8 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `python/carta.py` | 500 | `CartaAsciiWidget`, `main()` | `PyQt6`, `numpy` |
 | `python/rose_3d.py` | 499 | `Bloom`, `run_window()`, `run_video()`, `main()` | `numpy`, `cv2`, `PyQt6` |
 | `python/vela.py` | 492 | `VelaAsciiWidget`, `main()` | `PyQt6`, `numpy` |
-| `python/espiral_flor.py` | ~275 | `EspiralFlorWidget` (180-step luminous spiral flower, 8 presets `1-8`, radial palette backdrop, stars/bokeh/orbital/click sparks, multi-layer glow, gentle spin `S`, `LOVE_SNAPSHOT`) | `PyQt6` |
+| `python/heart_star.py` | ~510 | `HeartStarWidget` (6×7 classic star-heart constellation, 14/28 stars `M`, 6 cosmic presets `1-6`, constellation filaments `C`, shooting stars, supernova click burst, `LOVE_SNAPSHOT`) | `PyQt6` |
+| `python/espiral_flor.py` | ~386 | `EspiralFlorWidget` (180-step luminous spiral flower, 8 presets `1-8`, radial palette backdrop, stars/bokeh/orbital/click sparks, multi-layer glow, gentle spin `S`, `LOVE_SNAPSHOT`) | `PyQt6` |
 | `python/lirio_arana.py` | ~535 | `LirioAranaWidget` (3-flower / 1-flower 3D bouquet on emerald fan stems converging at the bottom edge, 12 curled ribbon petals + 10 arching stamens per flower, float32 HDR bloom, 6 presets) | `PyQt6`, `numpy` |
 | `python/loto.py` | ~410 | `LotoWidget` (34 golden-angle 137.5° 3D lotus petals, `01 seed.place()` → `02 petals.open()` → `03 light.bloom()`, wireframe + Pillow bloom, 6 presets) | `PyQt6`, `numpy`, `Pillow` |
 | `python/corazon.py` | 397 | `WordItem`, `LoveHeartWidget`, `main()` | `PyQt6` |
@@ -39,10 +40,11 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `python/kokoro.py` | 98 | `FuncAnimation` parametric heart `"I Love You"` | `numpy`, `matplotlib` |
 | `python/sunflower.py` | 17 | Declarative script importing `scene`, `glow` from `bloom` | `numpy`, `bloom` |
 
-### Web Gallery & HTML5 Scenes (`index.html` + `web/`, 19 files)
+### Web Gallery & HTML5 Scenes (`index.html` + `web/`, 20 files)
 | File | Lines | Title | Notes |
 |------|-------|-------|-------|
-| `index.html` | ~785 | Love — Galería de Escenas Generativas | Root zero-dependency gallery with ambient bokeh/starlight canvas, gradient hero, per-scene `--card-accent` spotlight cards, filters & scroll persistence (18 scenes) |
+| `index.html` | ~1,110 | Love — Galería de Escenas Generativas | Root zero-dependency gallery with ambient bokeh/starlight canvas, gradient hero, per-scene `--card-accent` spotlight cards, filters & scroll persistence (19 scenes) |
+| `web/heart_star.html` | ~935 | Corazón de Estrellas — Constelación Luminosa | Classic 6×7 star-heart constellation (14/28 stars) with 6 cosmic palettes, `96×96` HD faceted star/flare/glow sprites, shooting stars, dual-scale optical bloom & responsive `Editar` drawer |
 | `web/espiral_flor.html` | ~890 | Espiral de Flor — Geometría Luminosa Editable | 180-step Turtle spiral flower on 2× offscreen HD layer with 8 palettes (Rainbow, Ruby, Sapphire, Sakura, Amethyst, Sunset, Aurora, Cyber), Rainbow HSV / 3-tone gradient editor drawer, palette-matched radial backdrop, 96×96 star/bokeh/orbital/pen sparks & dual-scale optical bloom |
 | `web/lirio_arana.html` | ~1,495 | Lirio de Araña — Higanbana 3D | 3-flower / 1-flower 3D luminous Spider Lily bouquet on cylindrical emerald fan stems anchored to bottom edge (12 curled ribbon petals + 10 fountain stamens per flower, misty moon, full-viewport stars/embers, 1/4+1/8-res bloom, 3D drag orbit & color editor drawer) |
 | `web/loto.html` | ~595 | Loto Procedural — 137.5° en 3D | 34 golden-angle 3D lotus petals (`01 seed.place()` → `02 petals.open()` → `03 light.bloom()`), cyan orbital rings, wireframe + bloom, 3D drag orbit & full color/geometry editor drawer |
@@ -76,7 +78,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 - `rosa.mp4` (`~158.7 MB`, gitignored) — Local MP4 render from `python/rose_3d.py`.
 - `.venv/` (gitignored) — Local Python 3.14 virtual environment.
 - `scripts/aief.py` — Zero-dependency AIEF L3 validator (`doctor` & `validate refs`).
-- `scripts/build_portable.py` — Zero-dependency Python builder that packages `index.html`, all 17 `web/*.html` scenes, and deduplicated `web/shared/scene-ui.{css,js}` into a single portable `love_offline.html` for mobile/offline use (with `postMessage` bridge for scene downloads, binary `Blob` `.mp4`/`.webm`/`.gif` downloads, HD image exports, and dedicated HTML shares).
+- `scripts/build_portable.py` — Zero-dependency Python builder that packages `index.html`, all 19 `web/*.html` scenes, and deduplicated `web/shared/scene-ui.{css,js}` into a single portable `love_offline.html` for mobile/offline use (with `postMessage` bridge for scene downloads, binary `Blob` `.mp4`/`.webm`/`.gif` downloads, HD image exports, and dedicated HTML shares).
 - `love_offline.html` — Generated single-file offline gallery ready to copy directly onto Android/iOS phones without a server.
 - `AGENTS.md`, `context/`, `workflow/`, `docs/standards/`, `.ai-adapters/`, `.cursor/`, `.github/` — AIEF L3 engineering memory & workflow scaffolding.
 
