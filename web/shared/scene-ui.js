@@ -10,6 +10,34 @@
   const IS_EMBEDDED = Boolean(currentScriptEl && currentScriptEl.dataset.embedded === "true");
   const SCENE_FILE_HINT = (currentScriptEl && currentScriptEl.dataset.sceneFile) || "";
 
+  const LOVE_FAVICON_SVG =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">' +
+        '<defs>' +
+        '<radialGradient id="b" cx="50%" cy="42%" r="64%"><stop offset="0%" stop-color="#2e091e"/><stop offset="56%" stop-color="#15040e"/><stop offset="100%" stop-color="#090106"/></radialGradient>' +
+        '<linearGradient id="r" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff99cc" stop-opacity=".65"/><stop offset="50%" stop-color="#c084fc" stop-opacity=".35"/><stop offset="100%" stop-color="#ffd166" stop-opacity=".6"/></linearGradient>' +
+        '<linearGradient id="h" x1="20%" y1="12%" x2="82%" y2="92%"><stop offset="0%" stop-color="#ffa3d4"/><stop offset="32%" stop-color="#ff3b8d"/><stop offset="72%" stop-color="#e11d5a"/><stop offset="100%" stop-color="#9f1239"/></linearGradient>' +
+        '<radialGradient id="s" cx="50%" cy="50%" r="54%"><stop offset="0%" stop-color="#fff"/><stop offset="55%" stop-color="#fff0b8"/><stop offset="100%" stop-color="#ffd166"/></radialGradient>' +
+        '</defs>' +
+        '<rect x="16" y="16" width="480" height="480" rx="116" fill="url(#b)" stroke="url(#r)" stroke-width="6"/>' +
+        '<g transform="rotate(-22 256 266)"><ellipse cx="256" cy="266" rx="198" ry="74" fill="none" stroke="#f472b6" stroke-width="7" opacity=".5"/></g>' +
+        '<path d="M256 412C240 394 208 370 168 336 108 284 88 206 128 154 168 102 256 120 256 178 256 120 344 102 384 154 424 206 404 284 344 336 304 370 272 394 256 412Z" fill="url(#h)" stroke="#ffd4ea" stroke-opacity=".5" stroke-width="4"/>' +
+        '<path d="M256 210Q262 258 310 264Q262 270 256 318Q250 270 202 264Q250 258 256 210Z" fill="url(#s)"/>' +
+        '<path d="M388 100Q391 124 415 127Q391 130 388 154Q385 130 361 127Q385 124 388 100Z" fill="#ffd166"/>' +
+        '<path d="M122 346Q124 362 140 364Q124 366 122 382Q120 366 104 364Q120 362 122 346Z" fill="#a5f3fc" opacity=".9"/>' +
+        '</svg>'
+    );
+
+  (function ensureFavicon() {
+    if (!document.head || document.head.querySelector('link[rel~="icon"]')) return;
+    const link = document.createElement("link");
+    link.rel = "icon";
+    link.type = "image/svg+xml";
+    link.href = LOVE_FAVICON_SVG;
+    document.head.appendChild(link);
+  })();
+
   let customExporter = null;
 
   const LoveMath = {

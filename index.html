@@ -4,6 +4,9 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         <title>Love — Galería de Escenas Generativas</title>
+        <link rel="icon" href="favicon.ico" sizes="any" />
+        <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="apple-touch-icon.png" />
         <style>
             :root {
                 --bg: #110307;
@@ -113,6 +116,49 @@
             header {
                 text-align: center;
                 margin-bottom: 40px;
+            }
+
+            .brand-mark {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                margin: 0 auto 18px;
+                position: relative;
+            }
+
+            .brand-mark::after {
+                content: "";
+                position: absolute;
+                inset: -12px;
+                border-radius: 28px;
+                background: radial-gradient(
+                    circle,
+                    rgba(244, 114, 182, 0.36) 0%,
+                    rgba(255, 209, 102, 0.14) 48%,
+                    rgba(17, 3, 7, 0) 74%
+                );
+                pointer-events: none;
+                z-index: 0;
+            }
+
+            .brand-mark img {
+                position: relative;
+                z-index: 1;
+                width: 72px;
+                height: 72px;
+                border-radius: 18px;
+                display: block;
+                box-shadow:
+                    0 12px 32px rgba(0, 0, 0, 0.48),
+                    0 0 28px rgba(244, 114, 182, 0.3);
+                transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+            }
+
+            .brand-mark:hover img {
+                transform: translateY(-3px) scale(1.05);
+                box-shadow:
+                    0 16px 38px rgba(0, 0, 0, 0.56),
+                    0 0 38px rgba(244, 114, 182, 0.48);
             }
 
             .eyebrow {
@@ -493,6 +539,11 @@
                     flex-wrap: wrap;
                     gap: 6px 10px;
                 }
+                .brand-mark img {
+                    width: 60px;
+                    height: 60px;
+                    border-radius: 15px;
+                }
             }
         </style>
     </head>
@@ -502,6 +553,10 @@
 
         <main class="container">
             <header>
+                <div class="brand-mark">
+                    <img src="favicon.svg" alt="Emblema de Love" width="72" height="72" />
+                </div>
+                <br />
                 <span class="eyebrow">Love · Creative Coding Gallery</span>
                 <h1>Escenas Generativas &amp; Arte Visual</h1>
                 <p class="subtitle">

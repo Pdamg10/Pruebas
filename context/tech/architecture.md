@@ -7,6 +7,8 @@
 ```text
 Love/
 ├── README.md                         ← Repository overview, catalog, and usage guide
+├── favicon.svg / favicon.ico / apple-touch-icon.png
+│                                     ← Brand emblem (SVG master, multi-res ICO 16–256px, 180px PNG)
 ├── index.html                        ← Root zero-dependency web gallery linking all 19 web scenes
 ├── love_offline.html                 ← Single-file offline portable bundle (all 19 scenes embedded)
 ├── python/

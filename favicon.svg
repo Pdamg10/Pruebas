@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Love — Creative Coding Gallery">
+  <defs>
+    <!-- Fondo aterciopelado oscuro acorde a la galería Love -->
+    <radialGradient id="bgGrad" cx="50%" cy="42%" r="64%">
+      <stop offset="0%" stop-color="#2e091e" />
+      <stop offset="56%" stop-color="#15040e" />
+      <stop offset="100%" stop-color="#090106" />
+    </radialGradient>
+
+    <!-- Borde luminoso sutil del badge -->
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff99cc" stop-opacity="0.65" />
+      <stop offset="50%" stop-color="#c084fc" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#ffd166" stop-opacity="0.6" />
+    </linearGradient>
+
+    <!-- Halo nebular detrás del corazón -->
+    <radialGradient id="auraGrad" cx="50%" cy="52%" r="48%">
+      <stop offset="0%" stop-color="#ff4d94" stop-opacity="0.52" />
+      <stop offset="45%" stop-color="#c026d3" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#110307" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Órbita celestial creativa -->
+    <linearGradient id="orbitGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.12" />
+      <stop offset="35%" stop-color="#f472b6" stop-opacity="0.72" />
+      <stop offset="72%" stop-color="#ffd166" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#67e8f9" stop-opacity="0.16" />
+    </linearGradient>
+
+    <!-- Degradado principal del corazón rubí-rosa -->
+    <linearGradient id="heartGrad" x1="20%" y1="12%" x2="82%" y2="92%">
+      <stop offset="0%" stop-color="#ffa3d4" />
+      <stop offset="32%" stop-color="#ff3b8d" />
+      <stop offset="72%" stop-color="#e11d5a" />
+      <stop offset="100%" stop-color="#9f1239" />
+    </linearGradient>
+
+    <!-- Brillo especular superior del corazón -->
+    <linearGradient id="glossGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58" />
+      <stop offset="60%" stop-color="#ffd6ec" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Halo dorado de la estrella central -->
+    <radialGradient id="starHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.95" />
+      <stop offset="42%" stop-color="#ffd166" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#ffd166" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Estrella central 4 puntas -->
+    <radialGradient id="starFill" cx="50%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="55%" stop-color="#fff0b8" />
+      <stop offset="100%" stop-color="#ffd166" />
+    </radialGradient>
+  </defs>
+
+  <!-- Badge redondeado oscuro -->
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="6" />
+
+  <!-- Aura luminosa central -->
+  <circle cx="256" cy="264" r="215" fill="url(#auraGrad)" />
+
+  <!-- Arco orbital trasero -->
+  <g transform="rotate(-22 256 266)">
+    <ellipse cx="256" cy="266" rx="198" ry="74" fill="none" stroke="url(#orbitGrad)" stroke-width="7" stroke-linecap="round" opacity="0.62" />
+  </g>
+
+  <!-- Sombra suave del corazón -->
+  <path
+    d="M 256 416 C 240 398 206 373 166 338 C 104 285 84 205 125 152 C 166 99 256 118 256 178 C 256 118 346 99 387 152 C 428 205 408 285 346 338 C 306 373 272 398 256 416 Z"
+    fill="#500724"
+    opacity="0.55"
+    transform="translate(0 12)"
+  />
+
+  <!-- Corazón geométrico simétrico -->
+  <path
+    d="M 256 412 C 240 394 208 370 168 336 C 108 284 88 206 128 154 C 168 102 256 120 256 178 C 256 120 344 102 384 154 C 424 206 404 284 344 336 C 304 370 272 394 256 412 Z"
+    fill="url(#heartGrad)"
+    stroke="#ffd4ea"
+    stroke-opacity="0.52"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+
+  <!-- Reflejo cristalino en el lóbulo superior izquierdo -->
+  <path
+    d="M 142 184 C 154 146 196 134 226 156 C 202 152 174 166 158 198 C 150 214 146 232 146 246 C 134 226 134 204 142 184 Z"
+    fill="url(#glossGrad)"
+  />
+
+  <!-- Halo + destello estelar de 4 puntas en el corazón -->
+  <circle cx="256" cy="264" r="76" fill="url(#starHalo)" />
+  <path
+    d="M 256 210 Q 262 258 310 264 Q 262 270 256 318 Q 250 270 202 264 Q 250 258 256 210 Z"
+    fill="url(#starFill)"
+  />
+  <circle cx="256" cy="264" r="11" fill="#ffffff" />
+
+  <!-- Destellos satelitales (constelación & partículas) -->
+  <path
+    d="M 388 100 Q 391 124 415 127 Q 391 130 388 154 Q 385 130 361 127 Q 385 124 388 100 Z"
+    fill="#ffd166"
+  />
+  <path
+    d="M 122 346 Q 124 362 140 364 Q 124 366 122 382 Q 120 366 104 364 Q 120 362 122 346 Z"
+    fill="#a5f3fc"
+    opacity="0.92"
+  />
+  <circle cx="412" cy="330" r="6" fill="#f9a8d4" opacity="0.88" />
+  <circle cx="106" cy="142" r="5" fill="#fde68a" opacity="0.82" />
+</svg>

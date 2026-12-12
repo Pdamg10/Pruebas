@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import json
 import re
@@ -345,6 +346,16 @@ def build_portable(output_path: Path) -> tuple[int, int]:
         f'<span class="eyebrow">Love · Galería Offline ({len(scenes_map)} escenas)</span>',
         1,
     )
+
+    # Incrustar el emblema SVG inline para que el favicon y el logo funcionen 100% offline
+    favicon_svg_path = ROOT / "favicon.svg"
+    if favicon_svg_path.is_file():
+        svg_b64 = base64.b64encode(favicon_svg_path.read_bytes()).decode("ascii")
+        svg_data_uri = f"data:image/svg+xml;base64,{svg_b64}"
+        portable_html = portable_html.replace('href="favicon.svg"', f'href="{svg_data_uri}"')
+        portable_html = portable_html.replace('href="favicon.ico"', f'href="{svg_data_uri}"')
+        portable_html = portable_html.replace('href="apple-touch-icon.png"', f'href="{svg_data_uri}"')
+        portable_html = portable_html.replace('src="favicon.svg"', f'src="{svg_data_uri}"')
 
     if "</style>" not in portable_html or "</body>" not in portable_html:
         raise RuntimeError("Unexpected index.html structure (missing </style> or </body>)")

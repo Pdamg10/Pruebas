@@ -121,10 +121,18 @@ def run_scene_app(
     snapshot_size: tuple[int, int] = (960, 640),
 ) -> None:
     """Lanza un widget PyQt6 o exporta una captura determinista vía `LOVE_SNAPSHOT=<t>:<out.png>`."""
-    from PyQt6.QtGui import QImage, QPainter
+    from pathlib import Path
+
+    from PyQt6.QtGui import QIcon, QImage, QPainter
     from PyQt6.QtWidgets import QApplication
 
     app = QApplication(sys.argv)
+    root_dir = Path(__file__).resolve().parent.parent
+    for icon_name in ("favicon.svg", "favicon.ico", "apple-touch-icon.png"):
+        icon_path = root_dir / icon_name
+        if icon_path.is_file():
+            app.setWindowIcon(QIcon(str(icon_path)))
+            break
     w = widget_factory()
     snap = os.environ.get("LOVE_SNAPSHOT", "").strip()
     if snap and ":" in snap:

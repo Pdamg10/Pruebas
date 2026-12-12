@@ -73,6 +73,7 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 
 ### Artifacts & Tooling Directories
 - `README.md` — Root documentation covering gallery preview, scene catalog, Python commands, MP4 export, and AIEF checks.
+- `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` — Official Love brand emblem (symmetrical ruby-rose heart + golden 4-point star core + celestial orbit on obsidian-wine badge), displayed in `index.html` header, auto-injected into all `web/*.html` scenes by `web/shared/scene-ui.js`, inlined into `love_offline.html` by `scripts/build_portable.py`, and applied as PyQt6 window icon in `python/love_core.py`.
 - `pyrightconfig.json` — Configures portable `extraPaths: ["python"]` for Pyright/Pylance so `python/sunflower.py` resolves `from bloom import ...` cleanly without overriding `--system-site-packages`.
 - `.gitignore` — Excludes `.venv/`, `__pycache__/`, `*.mp4` (`rosa.mp4`), `node_modules/`, `dist/`, logs, IDE files.
 - `rosa.mp4` (`~158.7 MB`, gitignored) — Local MP4 render from `python/rose_3d.py`.
