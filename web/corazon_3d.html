@@ -97,6 +97,49 @@
         ],
       });
 
+      const DIAMOND_PALETTES = {
+        rubi: { name: "Rubí Rosa", rgb: [255, 77, 109], hex: "#ff4d6d" },
+        zafiro: { name: "Zafiro Cian", rgb: [56, 189, 248], hex: "#38bdf8" },
+        amatista: { name: "Amatista", rgb: [192, 132, 252], hex: "#c084fc" },
+        oro: { name: "Oro Rosa", rgb: [251, 191, 36], hex: "#fbbf24" },
+        esmeralda: { name: "Esmeralda", rgb: [52, 211, 153], hex: "#34d399" },
+      };
+      let diamondKey = "rubi";
+      let diamondRgb = DIAMOND_PALETTES.rubi.rgb;
+
+      const titleDiv = document.getElementById("text");
+      window.LoveSceneUI.registerEditor({
+        title: "Corazón 3D — Diamante",
+        subtitle: "Personaliza el título superior y el color de la joya 3D",
+        render(root) {
+          const curTxt = titleDiv ? titleDiv.textContent.trim() : "Te Amo";
+          root.innerHTML = `
+            <div class="love-mini-section">
+              <div class="love-mini-label">Texto superior</div>
+              <input class="love-mini-input" id="c3dTitleInput" type="text" maxlength="36" value="${curTxt.replace(/"/g, "&quot;")}" placeholder="Ej. Te Amo ❤️" />
+            </div>
+            <div class="love-mini-section">
+              <div class="love-mini-label">Color del Diamante</div>
+              <div class="love-mini-grid" id="c3dPalGrid">
+                ${Object.entries(DIAMOND_PALETTES).map(([k, p]) =>
+                  `<button class="love-mini-chip ${k === diamondKey ? "active" : ""}" type="button" data-pal="${k}"><span class="love-mini-dot" style="background:${p.hex};color:${p.hex}"></span>${p.name}</button>`
+                ).join("")}
+              </div>
+            </div>
+          `;
+          root.querySelector("#c3dTitleInput").addEventListener("input", (e) => {
+            if (titleDiv) titleDiv.textContent = e.target.value;
+          });
+          root.querySelectorAll("#c3dPalGrid .love-mini-chip").forEach((b) => {
+            b.addEventListener("click", () => {
+              diamondKey = b.dataset.pal;
+              diamondRgb = (DIAMOND_PALETTES[diamondKey] || DIAMOND_PALETTES.rubi).rgb;
+              root.querySelectorAll("#c3dPalGrid .love-mini-chip").forEach((x) => x.classList.toggle("active", x.dataset.pal === diamondKey));
+            });
+          });
+        },
+      });
+
       function togglePause() {
         paused = !paused;
         ui["btn-pause"].textContent = paused ? "Reanudar" : "Pausar";
@@ -427,8 +470,8 @@
 
         // Halo suave detrás de la joya
         const jewelHalo = ctx.createRadialGradient(cxScreen, cyScreen, 8, cxScreen, cyScreen, Math.min(W, H) * 0.34);
-        jewelHalo.addColorStop(0, "rgba(255, 77, 109, 0.28)");
-        jewelHalo.addColorStop(0.6, "rgba(255, 0, 85, 0.08)");
+        jewelHalo.addColorStop(0, `rgba(${diamondRgb[0]}, ${diamondRgb[1]}, ${diamondRgb[2]}, 0.28)`);
+        jewelHalo.addColorStop(0.6, `rgba(${diamondRgb[0]}, ${diamondRgb[1]}, ${diamondRgb[2]}, 0.08)`);
         jewelHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = jewelHalo;
         ctx.beginPath();
@@ -442,9 +485,9 @@
           const pc = projectedVerts[f.c];
 
           const amb = 0.24;
-          const r = clamp(Math.round(255 * (amb + 0.78 * f.diff) + 255 * f.spec * 0.85), 0, 255);
-          const g = clamp(Math.round(77 * (amb + 0.72 * f.diff) + 255 * f.spec * 0.85), 0, 255);
-          const b = clamp(Math.round(109 * (amb + 0.75 * f.diff) + 255 * f.spec * 0.90), 0, 255);
+          const r = clamp(Math.round(diamondRgb[0] * (amb + 0.78 * f.diff) + 255 * f.spec * 0.85), 0, 255);
+          const g = clamp(Math.round(diamondRgb[1] * (amb + 0.72 * f.diff) + 255 * f.spec * 0.85), 0, 255);
+          const b = clamp(Math.round(diamondRgb[2] * (amb + 0.75 * f.diff) + 255 * f.spec * 0.90), 0, 255);
 
           ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.86)`;
           ctx.strokeStyle = `rgba(255, 215, 232, ${(0.22 + f.spec * 0.55).toFixed(2)})`;

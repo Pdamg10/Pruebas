@@ -111,8 +111,10 @@
       const sparkles = [];
       const bubbles = [];
 
+      let activeMessages = MESSAGES.slice();
+
       function refillDeck() {
-        deck = MESSAGES.slice();
+        deck = activeMessages.slice();
         for (let i = deck.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           const tmp = deck[i];
@@ -546,6 +548,35 @@
         allowImages: false,
         getBaseName: () => "cielo-de-mensajes",
         restart: (opts) => restart(opts),
+      });
+
+      window.LoveSceneUI.registerEditor({
+        title: "Cielo de Mensajes",
+        subtitle: "Personaliza las frases flotantes entre las nubes (una por línea)",
+        render(root) {
+          root.innerHTML = `
+            <div class="love-mini-section">
+              <div class="love-mini-label">Frases flotantes (1 por línea)</div>
+              <textarea class="love-mini-textarea" id="aleatorioMsgs"></textarea>
+            </div>
+            <div class="love-mini-actions">
+              <button class="love-mini-btn" id="aleatorioApply" type="button">✓ Aplicar frases</button>
+              <button class="love-mini-btn ghost" id="aleatorioReset" type="button">↺ Originales</button>
+            </div>
+          `;
+          const ta = root.querySelector("#aleatorioMsgs");
+          ta.value = activeMessages.join("\n");
+          root.querySelector("#aleatorioApply").addEventListener("click", () => {
+            const custom = ta.value.split("\n").map((s) => s.trim()).filter(Boolean);
+            activeMessages = custom.length > 0 ? custom : MESSAGES.slice();
+            restart({ recording: false });
+          });
+          root.querySelector("#aleatorioReset").addEventListener("click", () => {
+            activeMessages = MESSAGES.slice();
+            ta.value = activeMessages.join("\n");
+            restart({ recording: false });
+          });
+        },
       });
 
       canvas.addEventListener("pointerdown", (e) => {

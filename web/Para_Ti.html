@@ -127,8 +127,10 @@
       const bubbles = [];
       const ripples = [];
 
+      let activeMessages = MENSAJES.slice();
+
       function refillDeck() {
-        deck = MENSAJES.slice();
+        deck = activeMessages.slice();
         for (let i = deck.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           const tmp = deck[i];
@@ -650,6 +652,35 @@
         allowImages: false,
         getBaseName: () => "burbujas-de-amor",
         restart: (opts) => restart(opts),
+      });
+
+      window.LoveSceneUI.registerEditor({
+        title: "Burbujas de Amor — Mensajes",
+        subtitle: "Edita las frases que aparecen en las burbujas (una por línea)",
+        render(root) {
+          root.innerHTML = `
+            <div class="love-mini-section">
+              <div class="love-mini-label">Tus mensajes románticos (1 por línea)</div>
+              <textarea class="love-mini-textarea" id="paratiMsgs"></textarea>
+            </div>
+            <div class="love-mini-actions">
+              <button class="love-mini-btn" id="paratiApply" type="button">✓ Aplicar frases</button>
+              <button class="love-mini-btn ghost" id="paratiReset" type="button">↺ Originales</button>
+            </div>
+          `;
+          const ta = root.querySelector("#paratiMsgs");
+          ta.value = activeMessages.join("\n");
+          root.querySelector("#paratiApply").addEventListener("click", () => {
+            const custom = ta.value.split("\n").map((s) => s.trim()).filter(Boolean);
+            activeMessages = custom.length > 0 ? custom : MENSAJES.slice();
+            restart({ recording: false });
+          });
+          root.querySelector("#paratiReset").addEventListener("click", () => {
+            activeMessages = MENSAJES.slice();
+            ta.value = activeMessages.join("\n");
+            restart({ recording: false });
+          });
+        },
       });
 
       canvas.addEventListener("pointermove", (e) => {

@@ -104,8 +104,34 @@
       const totalN = N_PARTICLES.petals + N_PARTICLES.stem + N_PARTICLES.leafLeft + N_PARTICLES.leafRight;
       const pts = new Float32Array(totalN * 3);
       const col = new Float32Array(totalN * 3); // RGB [0..1]
+      const petalShade = new Float32Array(N_PARTICLES.petals);
+      const petalEdge = new Float32Array(N_PARTICLES.petals);
       const startPts = new Float32Array(totalN * 3);
       const delay = new Float32Array(totalN);
+
+      const ROSE_PALETTES = {
+        roja: { name: 'Roja Clásica', rgb: [1.0, 0.06, 0.09], edge: [0.0, 0.05, 0.0], hex: '#f43f5e' },
+        rosa: { name: 'Rosa Pastel', rgb: [1.0, 0.42, 0.68], edge: [0.08, 0.14, 0.12], hex: '#f472b6' },
+        zafiro: { name: 'Azul Zafiro', rgb: [0.14, 0.56, 1.0], edge: [0.10, 0.16, 0.0], hex: '#38bdf8' },
+        amatista: { name: 'Amatista', rgb: [0.72, 0.28, 1.0], edge: [0.12, 0.10, 0.0], hex: '#c084fc' },
+        oro: { name: 'Oro Solar', rgb: [1.0, 0.72, 0.16], edge: [0.06, 0.10, 0.04], hex: '#fbbf24' },
+      };
+      let rosePalKey = 'roja';
+
+      function applyRosePalette(key) {
+        const pal = ROSE_PALETTES[key] || ROSE_PALETTES.roja;
+        rosePalKey = key in ROSE_PALETTES ? key : 'roja';
+        const np = N_PARTICLES.petals;
+        for (let i = 0; i < np; i++) {
+          const o = i * 3;
+          const s = petalShade[i];
+          const e2 = petalEdge[i] * petalEdge[i];
+          col[o] = clamp(pal.rgb[0] * s + pal.edge[0] * e2, 0, 1);
+          col[o + 1] = clamp(pal.rgb[1] * s + pal.edge[1] * e2, 0, 1);
+          col[o + 2] = clamp(pal.rgb[2] * s + pal.edge[2] * e2, 0, 1);
+        }
+        dirty = true;
+      }
 
       function buildRose() {
         let idx = 0;
@@ -142,6 +168,8 @@
           const outer = clamp(th / (20.0 * Math.PI), 0.0, 1.0);
           const edge = Math.pow(r, 0.85);
           const shade = clamp(0.20 + 0.58 * Math.pow(outer, 0.72) + 0.26 * edge + randn() * 0.06, 0.14, 1.0);
+          petalShade[i] = shade;
+          petalEdge[i] = edge;
           // RGB equivalente a BGR (0.09*s, 0.06*s + 0.05*edge^2, 1.0*s)
           col[o] = 1.00 * shade;
           col[o + 1] = 0.06 * shade + 0.05 * edge * edge;
@@ -358,6 +386,8 @@
         paused = false;
         userYawOffset = 0;
         userTiltOffset = 0;
+        dirty = true;
+        renderFrame(0);
         syncHud();
       }
 
@@ -608,6 +638,31 @@
             const hdSurf = createRenderSurface(sz.width, sz.height, 3);
             renderInto(outCtx, sz.width, sz.height, elapsed, hdSurf);
             return out;
+          },
+        });
+      }
+
+      if (window.LoveSceneUI && typeof window.LoveSceneUI.registerEditor === 'function') {
+        window.LoveSceneUI.registerEditor({
+          title: 'Rosa 3D — Color de Pétalos',
+          subtitle: 'Conserva la geometría paramétrica original y cambia el tono de la rosa',
+          render(root) {
+            root.innerHTML = `
+              <div class="love-mini-section">
+                <div class="love-mini-label">Color de la Rosa</div>
+                <div class="love-mini-grid" id="rosePalGrid">
+                  ${Object.entries(ROSE_PALETTES).map(([k, p]) =>
+                    `<button class="love-mini-chip ${k === rosePalKey ? 'active' : ''}" type="button" data-pal="${k}"><span class="love-mini-dot" style="background:${p.hex};color:${p.hex}"></span>${p.name}</button>`
+                  ).join('')}
+                </div>
+              </div>
+            `;
+            root.querySelectorAll('#rosePalGrid .love-mini-chip').forEach((b) => {
+              b.addEventListener('click', () => {
+                applyRosePalette(b.dataset.pal);
+                root.querySelectorAll('#rosePalGrid .love-mini-chip').forEach((x) => x.classList.toggle('active', x.dataset.pal === rosePalKey));
+              });
+            });
           },
         });
       }

@@ -29,9 +29,20 @@
 <body>
     <canvas id="heartCanvas" aria-label="Corazón animado con I Love You"></canvas>
 
+    <script src="shared/scene-ui.js" data-auto-back="false"></script>
     <script>
         const canvas = document.getElementById('heartCanvas');
         const ctx = canvas.getContext('2d', { alpha: false });
+
+        const KOKORO_PALETTES = {
+            rosa: { name: 'Rosa Neón', main: [255, 105, 180], glow: [255, 72, 162], dot: [255, 130, 198], bg0: '#180512', bg1: '#090208', hex: '#ff69b4' },
+            rubi: { name: 'Rubí', main: [255, 64, 96], glow: [225, 29, 72], dot: [253, 164, 175], bg0: '#1a0409', bg1: '#0a0104', hex: '#ff4060' },
+            cian: { name: 'Cian', main: [56, 189, 248], glow: [14, 165, 233], dot: [125, 211, 252], bg0: '#04121f', bg1: '#020710', hex: '#38bdf8' },
+            amatista: { name: 'Amatista', main: [192, 132, 252], glow: [147, 51, 234], dot: [216, 180, 254], bg0: '#120521', bg1: '#06020e', hex: '#c084fc' },
+            oro: { name: 'Oro Estelar', main: [251, 191, 36], glow: [217, 119, 6], dot: [253, 224, 71], bg0: '#181003', bg1: '#090501', hex: '#fbbf24' },
+        };
+        let activePalKey = 'rosa';
+        let activePal = KOKORO_PALETTES.rosa;
 
         let puntos = [];
         const N_PUNTOS = 45;
@@ -116,9 +127,47 @@
         window.addEventListener('resize', resize);
         resize();
 
-        const texto = "I Love You";
+        let texto = "I Love You";
         let frame = 0;
         let paused = false;
+
+        const ui = window.LoveSceneUI.mount({
+            hint: "Toca para chispas · Espacio pausa · R reiniciar",
+            buttons: [
+                { id: 'btn-pause', label: 'Pausar', onClick: () => { paused = !paused; ui['btn-pause'].textContent = paused ? 'Reanudar' : 'Pausar'; } },
+                { id: 'btn-replay', label: '↻ Reiniciar', onClick: () => { frame = 0; paused = false; ui['btn-pause'].textContent = 'Pausar'; } },
+            ],
+        });
+
+        window.LoveSceneUI.registerEditor({
+            title: 'Corazón — Para ti',
+            subtitle: 'Edita la frase del corazón y elige su color neón',
+            render(root) {
+                root.innerHTML = `
+                    <div class="love-mini-section">
+                        <div class="love-mini-label">Frase del corazón</div>
+                        <input class="love-mini-input" id="kokoroTextInput" type="text" maxlength="22" value="I Love You" placeholder="Ej. Te Amo, Para Ti..." />
+                    </div>
+                    <div class="love-mini-section">
+                        <div class="love-mini-label">Color Neón</div>
+                        <div class="love-mini-grid" id="kokoroPalGrid">
+                            ${Object.entries(KOKORO_PALETTES).map(([k, p]) =>
+                                `<button class="love-mini-chip ${k === activePalKey ? 'active' : ''}" type="button" data-pal="${k}"><span class="love-mini-dot" style="background:${p.hex};color:${p.hex}"></span>${p.name}</button>`
+                            ).join('')}
+                        </div>
+                    </div>
+                `;
+                const inp = root.querySelector('#kokoroTextInput');
+                inp.addEventListener('input', (e) => { texto = e.target.value.trim() || 'I Love You'; });
+                root.querySelectorAll('#kokoroPalGrid .love-mini-chip').forEach((b) => {
+                    b.addEventListener('click', () => {
+                        activePalKey = b.dataset.pal;
+                        activePal = KOKORO_PALETTES[activePalKey] || KOKORO_PALETTES.rosa;
+                        root.querySelectorAll('#kokoroPalGrid .love-mini-chip').forEach((x) => x.classList.toggle('active', x.dataset.pal === activePalKey));
+                    });
+                });
+            },
+        });
 
         canvas.addEventListener('pointerdown', (e) => {
             for (let i = 0; i < 14; i++) {
@@ -155,8 +204,8 @@
             // Fondo radial rosa oscuro cubriendo 100% del viewport
             const bgR = Math.max(view.w, view.h) * 0.7;
             const bg = ctx.createRadialGradient(view.w * 0.5, view.h * 0.5, 4, view.w * 0.5, view.h * 0.5, bgR);
-            bg.addColorStop(0, '#180512');
-            bg.addColorStop(0.5, '#090208');
+            bg.addColorStop(0, activePal.bg0);
+            bg.addColorStop(0.5, activePal.bg1);
             bg.addColorStop(1, '#020003');
             ctx.fillStyle = bg;
             ctx.fillRect(0, 0, view.w, view.h);
@@ -169,7 +218,7 @@
                 const tw = 0.35 + 0.65 * Math.abs(Math.sin(frame * 0.06 + d.phase));
                 const a = fade * tw * 0.55;
                 if (a <= 0.02) continue;
-                ctx.fillStyle = `rgba(255, 130, 198, ${a.toFixed(2)})`;
+                ctx.fillStyle = `rgba(${activePal.dot[0]}, ${activePal.dot[1]}, ${activePal.dot[2]}, ${a.toFixed(2)})`;
                 ctx.beginPath();
                 ctx.arc(d.u * view.w + Math.sin(frame * 0.03 + d.phase) * d.drift, vn * view.h, d.r, 0, Math.PI * 2);
                 ctx.fill();
@@ -210,9 +259,9 @@
 
                     ctx.font = `bold ${fontSize}px Arial`;
                     // Doble trazo ligero en vez de shadowBlur por palabra (4x más rápido en CPU/GPU)
-                    ctx.fillStyle = `rgba(255, 72, 162, ${(alpha * 0.28).toFixed(3)})`;
+                    ctx.fillStyle = `rgba(${activePal.glow[0]}, ${activePal.glow[1]}, ${activePal.glow[2]}, ${(alpha * 0.28).toFixed(3)})`;
                     ctx.fillText(texto, puntos[i].x, puntos[i].y + 1.2);
-                    ctx.fillStyle = `rgba(255, 105, 180, ${alpha.toFixed(3)})`;
+                    ctx.fillStyle = `rgba(${activePal.main[0]}, ${activePal.main[1]}, ${activePal.main[2]}, ${alpha.toFixed(3)})`;
                     ctx.fillText(texto, puntos[i].x, puntos[i].y);
                 }
             }
@@ -228,7 +277,7 @@
                     tapSparks.splice(i, 1);
                     continue;
                 }
-                ctx.fillStyle = `rgba(255, 150, 210, ${s.life.toFixed(2)})`;
+                ctx.fillStyle = `rgba(${activePal.dot[0]}, ${activePal.dot[1]}, ${activePal.dot[2]}, ${s.life.toFixed(2)})`;
                 ctx.beginPath();
                 ctx.arc(s.x, s.y, s.r * s.life, 0, Math.PI * 2);
                 ctx.fill();
@@ -241,6 +290,5 @@
 
         animate();
     </script>
-    <script src="shared/scene-ui.js"></script>
 </body>
 </html>

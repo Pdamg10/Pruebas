@@ -1,6 +1,6 @@
 name: love
 display_name: Love
-version: 2.2.0
+version: 2.3.0
 repository:
   remote_origin: https://github.com/Pdamg10/Pruebas.git
   default_branch: main
@@ -36,6 +36,9 @@ architecture:
       path: python
       files:
         - python/sunflower.py
+        - python/lilium_orientalis.py
+        - python/sakura_3d.py
+        - python/snowman_code.py
         - python/heart_star.py
         - python/espiral_flor.py
         - python/lirio_arana.py
@@ -62,8 +65,12 @@ architecture:
     - name: web-gallery-and-scenes
       path: web
       entry: index.html
-      shared_ui: [web/shared/scene-ui.css, web/shared/scene-ui.js]
+      category_pages: [botanica.html, corazones.html, cosmos.html, ascii.html]
+      shared_ui: [web/shared/scene-ui.css, web/shared/scene-ui.js, web/shared/gallery-data.js, web/shared/gallery-ui.css, web/shared/gallery-ui.js]
       files:
+        - web/lilium_orientalis.html
+        - web/sakura_3d.html
+        - web/snowman_code.html
         - web/heart_star.html
         - web/espiral_flor.html
         - web/lirio_arana.html
@@ -84,13 +91,16 @@ architecture:
         - web/Para_Ti.html
         - web/aleatorio.html
       stack: [HTML5, Canvas 2D, Vanilla JS, CSS]
-      purpose: Root gallery (`index.html`) linking 19 standalone browser scenes (including Heart Star Constellation, Rainbow Spiral Flower, editable 3D Red Spider Lily bouquet, 137.5° Procedural Lotus, Neo Galaxy, 3D Z-buffer Rose, and Cyber Page studio).
+      purpose: Root hub (`index.html`) and 4 themed category gallery pages (`botanica.html`, `corazones.html`, `cosmos.html`, `ascii.html`) backed by `web/shared/gallery-data.js` linking all 22 standalone browser scenes.
     - name: cyber-page-app
       path: apps/cyber-page
       stack: [React 19, TypeScript 5.9, Vite 7, Tailwind CSS 3, Radix UI, Framer Motion]
       purpose: Interactive React/Vite mini-app (`BirthdayCard`, `CyberRain`) merged from `Pdamg10/Pruebas`.
 commands:
   run_sunflower: .venv/bin/python python/sunflower.py
+  run_lilium_orientalis: .venv/bin/python python/lilium_orientalis.py
+  run_sakura_3d: .venv/bin/python python/sakura_3d.py
+  run_snowman_code: .venv/bin/python python/snowman_code.py
   run_heart_star: .venv/bin/python python/heart_star.py
   run_espiral_flor: .venv/bin/python python/espiral_flor.py
   run_lirio_arana: .venv/bin/python python/lirio_arana.py

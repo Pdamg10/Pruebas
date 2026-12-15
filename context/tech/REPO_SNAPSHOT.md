@@ -11,11 +11,11 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
   - `Pillow` (`PIL`) `13.0.0`
   - `opencv-python` (`cv2`) `5.1.0`
   - `matplotlib` `3.11.2`
-- **Web & Frontend:** Root `README.md`, zero-dependency gallery `index.html`, 19 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind source in `apps/cyber-page/`.
+- **Web & Frontend:** Root `README.md`, zero-dependency multi-page themed gallery (`index.html` Hub + `botanica.html`, `corazones.html`, `cosmos.html`, `ascii.html` backed by `web/shared/gallery-{data,ui}.js` & `gallery-ui.css`), 22 standalone scenes in `web/`, plus React 19 + Vite 7 + Tailwind source in `apps/cyber-page/`.
 
 ## Organized Source Inventory
 
-### Python Modules (`python/`, 21 files — 2 shared libs + 19 scenes matching `web/` 1:1)
+### Python Modules (`python/`, 24 files — 2 shared libs + 22 scenes matching `web/` 1:1)
 | File | Lines | Primary Classes / Entry | Dependencies |
 |------|-------|-------------------------|--------------|
 | `python/love_core.py` | ~146 | Shared core: `clamp`, `lerp`, `ease_*`, `smoothstep`, `parametric_heart_xy`, `point_in_polygon`, `import_cv2_safe()`, `center_window()`, `run_scene_app()` | `PyQt6` (lazy), `cv2` (lazy) |
@@ -35,20 +35,26 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `python/cyber_page.py` | ~385 | `CyberPageWidget`, `_EditDialog` (Matrix Rain + 6 themes + 5 charsets + card editor) | `PyQt6` |
 | `python/corazon_3d.py` | ~375 | `Corazon3DWidget` (3D faceted diamond heart + NumPy 3D heart/star particles) | `PyQt6`, `numpy` |
 | `python/para_ti.py` | ~355 | `ParaTiWidget` (pastel pink interactive `PULSAR` button, 34 messages, heart bursts) | `PyQt6` |
-| `python/neo_galaxia.py` | ~325 | `NeoGalaxiaWidget` (tilted neon spiral galaxy, 2–6 arms, golden core, cosmic dust, float32 HDR bloom, 6 presets) | `PyQt6`, `numpy` |
+| `python/lilium_orientalis.py` | ~425 | `LiliumOrientalisWidget` (3D 3-lily bouquet + top bud, 4 stages wireframe → radial bloom with freckles/stamens, 6 presets including Amatista & Stargazer) | `PyQt6` |
+| `python/sakura_3d.py` | ~385 | `Sakura3DWidget` (3D fractal sakura tree in 4 phases: Skeleton emerald → Bark & rocks → Blossoms canopy → Petals rain, 6 seasonal palettes) | `PyQt6` |
+| `python/snowman_code.py` | ~375 | `SnowmanCodeWidget` (Snowman code-poem reference locked phrase-by-phrase to `QMediaPlayer` audio clock with `web/assets/snowman_original.mp3` default 15 s clip, Day→Night snow cut, `O` change song auto-trimmed to `15–30 s` via `ffmpeg`, `M`/`[/]`/`T`) | `PyQt6`, `QtMultimedia` |
+| `python/neo_galaxia.py` | ~410 | `NeoGalaxiaWidget` (dual-mode neon spiral galaxy: Mode 1 tilted 3D + Mode 2 `V` Cenital with orbital rings & `NEON GALAXY` header, 6 presets) | `PyQt6`, `numpy` |
 | `python/aleatorio.py` | ~300 | `AleatorioWidget` (parallax clouds, floating hearts, 30 random love bubbles) | `PyQt6` |
 | `python/kokoro.py` | 98 | `FuncAnimation` parametric heart `"I Love You"` | `numpy`, `matplotlib` |
 | `python/sunflower.py` | 17 | Declarative script importing `scene`, `glow` from `bloom` | `numpy`, `bloom` |
 
-### Web Gallery & HTML5 Scenes (`index.html` + `web/`, 20 files)
+### Web Gallery & HTML5 Scenes (`index.html` + 4 Category Pages + `web/`, 27 files)
 | File | Lines | Title | Notes |
 |------|-------|-------|-------|
-| `index.html` | ~1,110 | Love — Galería de Escenas Generativas | Root zero-dependency gallery with ambient bokeh/starlight canvas, gradient hero, per-scene `--card-accent` spotlight cards, filters & scroll persistence (19 scenes) |
+| `index.html` + `{botanica,corazones,cosmos,ascii}.html` | ~28 each | Hub & 4 Categorías Temáticas | Data-driven zero-dep pages sharing `web/shared/gallery-data.js`, `gallery-ui.css`, `gallery-ui.js` (per-category palettes & ambient canvas animations, 22 scenes total) |
+| `web/lilium_orientalis.html` | ~675 | Lilium Orientalis & Stargazer 3D | 3D parametric 3-lily bouquet + bud (wireframe → radial shader fill + freckles + 6 stamens), 6 presets (Amatista & Stargazer), HUD & `Editar` drawer |
+| `web/sakura_3d.html` | ~615 | Code Sakura — Árbol de Cerezo 3D | 3D fractal sakura tree in 4 interactive phases (`Skeleton` → `Bark` → `Blossoms` → `Petals`), pre-rendered blossom sprites, phase bar & 6 seasonal palettes |
+| `web/snowman_code.html` | ~725 | snowman.py — Poema en Código Cinemático | Tilted macro-lens Snowman code cinema locked phrase-by-phrase to Web Audio clock with `web/assets/snowman_original.mp3` (Sia - Snowman chorus, 15 s default / 15–30 s), Day→Night snow cut, custom song upload & interactive waveform trimmer, audio-muxed video export & custom code editor drawer |
 | `web/heart_star.html` | ~935 | Corazón de Estrellas — Constelación Luminosa | Classic 6×7 star-heart constellation (14/28 stars) with 6 cosmic palettes, `96×96` HD faceted star/flare/glow sprites, shooting stars, dual-scale optical bloom & responsive `Editar` drawer |
 | `web/espiral_flor.html` | ~890 | Espiral de Flor — Geometría Luminosa Editable | 180-step Turtle spiral flower on 2× offscreen HD layer with 8 palettes (Rainbow, Ruby, Sapphire, Sakura, Amethyst, Sunset, Aurora, Cyber), Rainbow HSV / 3-tone gradient editor drawer, palette-matched radial backdrop, 96×96 star/bokeh/orbital/pen sparks & dual-scale optical bloom |
 | `web/lirio_arana.html` | ~1,495 | Lirio de Araña — Higanbana 3D | 3-flower / 1-flower 3D luminous Spider Lily bouquet on cylindrical emerald fan stems anchored to bottom edge (12 curled ribbon petals + 10 fountain stamens per flower, misty moon, full-viewport stars/embers, 1/4+1/8-res bloom, 3D drag orbit & color editor drawer) |
 | `web/loto.html` | ~595 | Loto Procedural — 137.5° en 3D | 34 golden-angle 3D lotus petals (`01 seed.place()` → `02 petals.open()` → `03 light.bloom()`), cyan orbital rings, wireframe + bloom, 3D drag orbit & full color/geometry editor drawer |
-| `web/neo_galaxia.html` | ~555 | Neo Galaxia — Espiral Cósmica | Tilted neon spiral galaxy (golden core → magenta → electric blue arms, dust, sparkles, bloom, drag tilt, click supernova & full color/arms/twist editor drawer) |
+| `web/neo_galaxia.html` | ~1,120 | Neo Galaxia — Espiral 3D & Cenital | Dual-mode neon spiral galaxy (`3D` tilted original + `Cenital` mode with orbital rings & `NEON GALAXY` title, `V` toggle & full `Editar` drawer) |
 | `web/rose_3d.html` | ~440 | Bloom — Rosa 3D | Zero-dep 3D Z-buffer Canvas + 1/4-res bloom port of `python/rose_3d.py` |
 | `web/cyber_page.html` | ~1,300 | Cyber Page — Dedicatoria Interactiva | Always-visible dedication over movie-grade Matrix rain, 4-tab top-right `Editar` studio (themes, fonts, frames, custom-word rain), 4-format HD PNG export & standalone share page |
 | `web/corazon_mariposas.html` | 1,038 | Corazón de Mariposas — Morpho Azul & Plata | Zero-dep Canvas 2D |
@@ -65,8 +71,8 @@ Verified snapshot of `/home/phame/Documentos/github/Love` after merging `Pdamg10
 | `web/kokoro.html` | 150 | Para ti ❤️ | Renamed from legacy Kokoro entry page (Zero-dep Canvas 2D) |
 
 ### Shared Web Dashboard (`web/shared/`)
-- `web/shared/scene-ui.css` — Unified top bar (`← Galería` + multi-format `Descargar ▾` popover menu + pulsing video recording indicator) and bottom-right `.controls` / `.btn` dashboard styles themed via `--love-ui-*` CSS variables, with responsive mobile/tablet/landscape rules (fixed full-width download menu on `< 640px`, compact non-colliding top bar & safe-area insets).
-- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, `LoveSceneUI.registerExporter()`, smart gallery back navigation, embedded portable viewer bridge (`data-embedded="true"` via `postMessage`), universal multi-format HD exporter (standalone `.html`, HD `.png`/`.jpg` 97%/`.webp` 96% via Canvas compositor or custom 2K renderer, looping HD `.gif` at 14–15 FPS via perceptual-weighted Median-Cut + 6-6-6 Redmean LUT + Bayer 4×4 dithering + chunked LZW encoder with area-based resolution up to `440k px`, and exact-duration 30 FPS `.mp4`/`.webm` video recording prioritizing H.264 High Profile `avc1.6400xx` at 10–16 Mbps Full HD desktop / 6–9.5 Mbps mobile HD using a non-occluded DOM-mounted canvas, `onstart`-synced `captureStream(0)`/`requestFrame()`, `recorder.start()` without `timeslice`, pure-JS fMP4→flat faststart MP4 remuxer, encoder tail flush, and pure-JS WebM EBML `Duration` patching), and `LoveMath` helpers shared across all 18 `web/*.html` scenes.
+- `web/shared/scene-ui.css` — Unified uncluttered top-corner pills (`← <Categoría>` + `✦ Menú`) and responsive Popup Studio Modal (centered modal on PC/tablet, bottom-sheet with safe-area padding on phone `<= 640px`) themed via `--love-ui-*`, housing `✨ Editar`, `🎮 Controles`, and `⬇ Descargar` inside one window.
+- `web/shared/scene-ui.js` — `LoveSceneUI.mount()`, `LoveSceneUI.registerExporter()`, `LoveSceneUI.registerEditor()`, automatic DOM adoption of `#editorDrawer`/`.phase-bar`/`.controls` into the Popup Studio Modal, smart category-aware back navigation (`SCENE_CATEGORY_MAP`), embedded portable viewer bridge, universal multi-format HD exporter (HTML, PNG/JPG/WebP, GIF89a/LZW, 30 FPS MP4/WebM with optional Web Audio track muxing), and `LoveMath` helpers shared across all 22 `web/*.html` scenes.
 
 ### Frontend Sub-App (`apps/cyber-page/`)
 - `apps/cyber-page/package.json` — React 19 + TypeScript 5.9 + Vite 7 + Tailwind CSS 3 + Radix UI + Framer Motion (`src/pages/Home.tsx`, `src/sections/BirthdayCard.tsx`, `src/sections/CyberRain.tsx`, 53 UI primitives in `src/components/ui/`).

@@ -108,7 +108,7 @@
       position: fixed;
       top: calc(max(16px, env(safe-area-inset-top, 16px)) + 44px);
       right: max(16px, env(safe-area-inset-right, 16px));
-      z-index: 10025;
+      z-index: 10050;
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -655,7 +655,7 @@
     .share-modal {
       position: fixed;
       inset: 0;
-      z-index: 10025;
+      z-index: 10045;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -752,7 +752,7 @@
         gap: 5px;
       }
       .stage {
-        padding: calc(64px + env(safe-area-inset-top, 0px)) 14px calc(58px + env(safe-area-inset-bottom, 0px));
+        padding: calc(56px + env(safe-area-inset-top, 0px)) 14px calc(24px + env(safe-area-inset-bottom, 0px));
       }
       .card {
         padding: 24px 18px;
@@ -1904,37 +1904,64 @@
         const fontFam = FONTS[state.fontStyle] || FONTS.sans;
         const italicPrefix = state.fontStyle === "script" ? "italic " : "";
 
-        const scale = customTarget
-          ? Math.min(W, baseH) / 760
-          : (isWide ? 1.85 : 2.15);
-        const cardW = Math.round(isWide ? W * 0.62 : W * 0.78);
-        const cardPadX = Math.round(cardW * 0.095);
-        const innerMaxW = cardW - cardPadX * 2;
-
         const mCtx = customTarget ? customTarget.ctx : document.createElement("canvas").getContext("2d");
         const eyebrowText = state.eyebrow.trim().toUpperCase();
         const titleText = state.title.trim() || "Para ti";
         const fromText = state.from.trim() ? `— ${state.from.trim()}` : "";
 
-        const titlePx = Math.round(state.titleSize * scale);
-        const titleLineH = Math.round(titlePx * 1.24);
-        mCtx.font = `${italicPrefix}700 ${titlePx}px ${fontFam}`;
-        const titleLines = wrapTextLines(mCtx, titleText, innerMaxW);
+        const cardW = Math.round(isWide ? Math.min(W * 0.64, baseH * 1.15) : W * 0.86);
+        const cardPadX = Math.round(cardW * 0.088);
+        const innerMaxW = Math.max(80, cardW - cardPadX * 2);
 
-        const msgPx = Math.round(state.messageSize * scale);
-        const msgLineH = Math.round(msgPx * 1.66);
-        mCtx.font = `${italicPrefix}400 ${msgPx}px ${fontFam}`;
-        const msgLines = wrapTextLines(mCtx, state.message, innerMaxW);
+        // Escala proporcional exacta (100% dependiente de scale, sin píxeles fijos que descuadren en GIF/móvil)
+        let scale = customTarget
+          ? Math.min(cardW / 520, baseH / 760)
+          : (isWide ? Math.min(cardW / 540, baseH / 620) : cardW / 470);
 
-        const decoH = state.decoType === "none" ? 0 : Math.round(44 * scale);
-        const eyeH = eyebrowText ? Math.round(27 * scale) : 0;
-        const titleH = titleLines.length * titleLineH + Math.round(20 * scale);
-        const msgH = Math.max(1, msgLines.length) * msgLineH;
-        const fromH = fromText ? Math.round(msgPx * 2.2) : 0;
-        const padY = Math.round(44 * scale);
+        let titlePx, titleLineH, titleLines, msgPx, msgLineH, msgLines;
+        let decoH, eyePx, eyeH, titleGap, fromGap, fromPx, padY, cardH;
 
-        const cardH = Math.max(Math.round(baseH * 0.42), padY * 2 + decoH + eyeH + titleH + msgH + fromH);
-        const H = customTarget ? baseH : Math.max(baseH, cardH + 260);
+        function measureLayout(s) {
+          titlePx = Math.max(12, Math.round(state.titleSize * s));
+          titleLineH = Math.round(titlePx * 1.24);
+          mCtx.font = `${italicPrefix}700 ${titlePx}px ${fontFam}`;
+          titleLines = wrapTextLines(mCtx, titleText, innerMaxW);
+
+          msgPx = Math.max(9, Math.round(state.messageSize * s));
+          msgLineH = Math.round(msgPx * 1.64);
+          mCtx.font = `${italicPrefix}400 ${msgPx}px ${fontFam}`;
+          msgLines = wrapTextLines(mCtx, state.message, innerMaxW);
+
+          decoH = state.decoType === "none" ? 0 : Math.round(36 * s);
+          eyePx = Math.max(8, Math.round(12.5 * s));
+          eyeH = eyebrowText ? Math.round(eyePx * 1.85) : 0;
+          titleGap = Math.round(16 * s);
+          fromPx = Math.max(9, Math.round(msgPx * 1.04));
+          fromGap = fromText ? Math.round(msgPx * 1.05) : 0;
+          padY = Math.round(36 * s);
+
+          const titleBlock = titleLines.length * titleLineH;
+          const msgBlock = Math.max(1, msgLines.length) * msgLineH;
+          const fromBlock = fromText ? Math.round(fromPx * 1.3) : 0;
+          const contentH = padY * 2 + decoH + eyeH + titleBlock + titleGap + msgBlock + fromGap + fromBlock;
+          cardH = Math.max(Math.round(baseH * 0.34), contentH);
+        }
+
+        // Auto-ajuste en 2 pasadas para que la tarjeta JAMÁS se salga del encuadre en móvil, GIF o texto largo
+        measureLayout(scale);
+        const maxCardH = Math.round(baseH * 0.86);
+        if (cardH > maxCardH) {
+          scale *= (maxCardH / cardH) * 0.96;
+          measureLayout(scale);
+          if (cardH > maxCardH) {
+            scale *= (maxCardH / cardH) * 0.96;
+            measureLayout(scale);
+          }
+        }
+        const H = customTarget ? baseH : Math.max(baseH, cardH + Math.round(120 * scale));
+        if (customTarget && cardH > Math.round(H * 0.92)) {
+          cardH = Math.round(H * 0.92);
+        }
 
         const canvas = customTarget ? null : document.createElement("canvas");
         if (canvas) {
@@ -1946,13 +1973,19 @@
         if (customTarget && customTarget.liveRain) {
           ctx.fillStyle = "#020306";
           ctx.fillRect(0, 0, W, H);
-          ctx.drawImage(customTarget.liveRain, 0, 0, W, H);
+          // Recorte "cover" preservando relación de aspecto real de la lluvia (cero estiramiento)
+          const rw = customTarget.liveRain.width || W;
+          const rh = customTarget.liveRain.height || H;
+          const cov = Math.max(W / rw, H / rh);
+          const dw = rw * cov;
+          const dh = rh * cov;
+          ctx.drawImage(customTarget.liveRain, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
         } else {
           // 1) Fondo negro cine + aura suave
           ctx.fillStyle = "#020306";
           ctx.fillRect(0, 0, W, H);
 
-          const aura = ctx.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, Math.max(W, H) * 0.54);
+          const aura = ctx.createRadialGradient(W / 2, H / 2, Math.max(20, 60 * scale), W / 2, H / 2, Math.max(W, H) * 0.54);
           aura.addColorStop(0, `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${0.18 * (0.4 + state.cardGlow)})`);
           aura.addColorStop(0.6, `rgba(${rainRgb.r}, ${rainRgb.g}, ${rainRgb.b}, 0.05)`);
           aura.addColorStop(1, "rgba(0,0,0,0)");
@@ -1970,7 +2003,7 @@
 
           const alphaChars = Array.from(getActiveAlphabet());
           const isCustom = state.rainCharset === "custom";
-          const rainFs = Math.max(22, Math.round(state.rainFontSize * 2.0));
+          const rainFs = Math.max(12, Math.round(state.rainFontSize * Math.max(1.0, scale)));
           const cStep = Math.round(rainFs * 1.12);
           const rStep = Math.round(rainFs * 1.18);
           const totalRows = Math.ceil(H / rStep);
@@ -2015,7 +2048,7 @@
               ctx.save();
               if (state.rainGlow) {
                 ctx.shadowColor = state.rainColor;
-                ctx.shadowBlur = 24;
+                ctx.shadowBlur = Math.round(14 * scale);
               }
               ctx.fillStyle = "#ffffff";
               ctx.fillText(ch, x, headRow * rStep);
@@ -2025,57 +2058,55 @@
           ctx.globalAlpha = 1;
         }
 
-        // 3) Tarjeta según estilo elegido
+        // 3) Tarjeta según estilo elegido (100% proporcional a `scale`)
         const cardX = Math.round((W - cardW) / 2);
         const cardY = Math.round((H - cardH) / 2);
-        const rad = Math.round(state.cardRadius * 2.0);
+        const rad = Math.max(4, Math.round(state.cardRadius * scale));
 
         if (state.cardStyle === "floating") {
           const halo = ctx.createRadialGradient(W / 2, H / 2, cardW * 0.1, W / 2, H / 2, Math.max(cardW, cardH) * 0.62);
           halo.addColorStop(0, `rgba(${cardRgb.r}, ${cardRgb.g}, ${cardRgb.b}, 0.72)`);
           halo.addColorStop(1, `rgba(${cardRgb.r}, ${cardRgb.g}, ${cardRgb.b}, 0)`);
           ctx.fillStyle = halo;
-          ctx.fillRect(cardX - 100, cardY - 100, cardW + 200, cardH + 200);
+          const padHalo = Math.round(60 * scale);
+          ctx.fillRect(cardX - padHalo, cardY - padHalo, cardW + padHalo * 2, cardH + padHalo * 2);
         } else {
           ctx.save();
           ctx.shadowColor = `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${0.55 * state.cardGlow})`;
-          ctx.shadowBlur = Math.round(110 * state.cardGlow);
+          ctx.shadowBlur = Math.round(52 * scale * state.cardGlow);
           drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, rad);
           ctx.fillStyle = `rgba(${cardRgb.r}, ${cardRgb.g}, ${cardRgb.b}, ${state.cardOpacity})`;
           ctx.fill();
           ctx.restore();
 
           drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, rad);
-          ctx.lineWidth = state.cardStyle === "neon" ? 5 : 3;
+          ctx.lineWidth = Math.max(1.2, (state.cardStyle === "neon" ? 2.6 : 1.5) * scale);
           ctx.strokeStyle = state.cardStyle === "neon"
             ? state.accentColor
             : `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${state.cardStyle === "minimal" ? 0.34 : 0.56})`;
           ctx.stroke();
 
           if (state.cardStyle === "double") {
-            drawRoundedRectPath(ctx, cardX + 20, cardY + 20, cardW - 40, cardH - 40, Math.max(8, rad - 16));
-            ctx.lineWidth = 2;
+            const ins = Math.max(5, Math.round(10 * scale));
+            drawRoundedRectPath(ctx, cardX + ins, cardY + ins, cardW - ins * 2, cardH - ins * 2, Math.max(4, rad - ins * 0.8));
+            ctx.lineWidth = Math.max(1, 1.2 * scale);
             ctx.strokeStyle = `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, 0.36)`;
             ctx.stroke();
           }
 
           if (state.cardStyle === "cyber") {
-            const m = 34;
-            const cLen = 58;
-            const cRad = 18;
+            const m = Math.max(8, Math.round(16 * scale));
+            const cLen = Math.max(14, Math.round(28 * scale));
+            const cRad = Math.max(4, Math.round(9 * scale));
             ctx.strokeStyle = `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, 0.72)`;
-            ctx.lineWidth = 4;
+            ctx.lineWidth = Math.max(1.5, 2.2 * scale);
             ctx.lineCap = "round";
-            // TL
             ctx.beginPath(); ctx.moveTo(cardX + m, cardY + m + cLen); ctx.lineTo(cardX + m, cardY + m + cRad);
             ctx.quadraticCurveTo(cardX + m, cardY + m, cardX + m + cRad, cardY + m); ctx.lineTo(cardX + m + cLen, cardY + m); ctx.stroke();
-            // TR
             ctx.beginPath(); ctx.moveTo(cardX + cardW - m - cLen, cardY + m); ctx.lineTo(cardX + cardW - m - cRad, cardY + m);
             ctx.quadraticCurveTo(cardX + cardW - m, cardY + m, cardX + cardW - m, cardY + m + cRad); ctx.lineTo(cardX + cardW - m, cardY + m + cLen); ctx.stroke();
-            // BL
             ctx.beginPath(); ctx.moveTo(cardX + m, cardY + cardH - m - cLen); ctx.lineTo(cardX + m, cardY + cardH - m - cRad);
             ctx.quadraticCurveTo(cardX + m, cardY + cardH - m, cardX + m + cRad, cardY + cardH - m); ctx.lineTo(cardX + m + cLen, cardY + cardH - m); ctx.stroke();
-            // BR
             ctx.beginPath(); ctx.moveTo(cardX + cardW - m - cLen, cardY + cardH - m); ctx.lineTo(cardX + cardW - m - cRad, cardY + cardH - m);
             ctx.quadraticCurveTo(cardX + cardW - m, cardY + cardH - m, cardX + cardW - m, cardY + cardH - m - cRad); ctx.lineTo(cardX + cardW - m, cardY + cardH - m - cLen); ctx.stroke();
           }
@@ -2088,25 +2119,30 @@
             ? cardX + cardW - cardPadX
             : W / 2;
 
-        let curY = cardY + padY;
+        // Centrar verticalmente el bloque de contenido real dentro de la tarjeta
+        const realContentH =
+          decoH + eyeH + titleLines.length * titleLineH + titleGap +
+          Math.max(1, msgLines.length) * msgLineH + fromGap + (fromText ? Math.round(fromPx * 1.25) : 0);
+        let curY = cardY + Math.max(padY * 0.7, Math.round((cardH - realContentH) * 0.5));
 
-        // 4) Decoración superior
+        // 4) Decoración superior (100% escalada)
         if (state.decoType !== "none") {
           const count = Math.max(1, Math.min(5, state.decoCount));
-          const gap = 62;
+          const gap = Math.round(30 * scale);
+          const iconSz = Math.max(10, Math.round(20 * scale));
           const totalW = (count - 1) * gap;
           const startX = state.textAlign === "left"
-            ? anchorX + 20
+            ? anchorX + iconSz * 0.5
             : state.textAlign === "right"
-              ? anchorX - totalW - 20
+              ? anchorX - totalW - iconSz * 0.5
               : W / 2 - totalW / 2;
 
           ctx.save();
           ctx.shadowColor = `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${0.7 * state.cardGlow})`;
-          ctx.shadowBlur = 18;
+          ctx.shadowBlur = Math.round(10 * scale);
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.font = `600 44px ${fontFam}`;
+          ctx.font = `600 ${Math.round(21 * scale)}px ${fontFam}`;
           const glyphs = { stars: "✦", sparkles: "✧", infinity: "∞" };
 
           for (let i = 0; i < count; i++) {
@@ -2114,9 +2150,9 @@
             ctx.fillStyle = `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${op.toFixed(2)})`;
             const ix = startX + i * gap;
             if (state.decoType === "hearts") {
-              drawHeartShape(ctx, ix, curY + 22, 42);
+              drawHeartShape(ctx, ix, curY + iconSz * 0.55, iconSz);
             } else {
-              ctx.fillText(glyphs[state.decoType] || "✦", ix, curY + 22);
+              ctx.fillText(glyphs[state.decoType] || "✦", ix, curY + iconSz * 0.55);
             }
           }
           ctx.restore();
@@ -2128,7 +2164,7 @@
 
         // 5) Etiqueta superior opcional
         if (eyebrowText) {
-          ctx.font = `700 24px ${fontFam}`;
+          ctx.font = `700 ${eyePx}px ${fontFam}`;
           ctx.fillStyle = accentMid;
           ctx.fillText(eyebrowText, anchorX, curY);
           curY += eyeH;
@@ -2139,7 +2175,7 @@
         ctx.font = `${italicPrefix}700 ${titlePx}px ${fontFam}`;
         ctx.fillStyle = state.accentColor;
         ctx.shadowColor = `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${0.62 * state.cardGlow})`;
-        ctx.shadowBlur = Math.round(36 * state.cardGlow);
+        ctx.shadowBlur = Math.round(18 * scale * state.cardGlow);
         for (const line of titleLines) {
           ctx.fillText(line, anchorX, curY);
           curY += titleLineH;
@@ -2147,7 +2183,7 @@
         ctx.restore();
 
         // 7) Mensaje
-        curY += 36;
+        curY += titleGap;
         ctx.font = `${italicPrefix}400 ${msgPx}px ${fontFam}`;
         ctx.fillStyle = state.textColor;
         for (const line of msgLines) {
@@ -2157,8 +2193,8 @@
 
         // 8) Firma
         if (fromText) {
-          curY += Math.round(msgPx * 0.9);
-          ctx.font = `italic 500 ${Math.round(msgPx * 1.04)}px ${fontFam}`;
+          curY += fromGap;
+          ctx.font = `italic 500 ${fromPx}px ${fontFam}`;
           ctx.fillStyle = accentMid;
           ctx.fillText(fromText, anchorX, curY);
         }
@@ -2616,10 +2652,15 @@
             syncUI();
           },
           getImageCanvas: () => renderCardToCanvas(),
-          getVideoSize: () => ({
-            width: Math.max(720, Math.min(1920, Math.round(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2)))),
-            height: Math.max(720, Math.min(1920, Math.round(window.innerHeight * Math.min(window.devicePixelRatio || 1, 2)))),
-          }),
+          getVideoSize: () => {
+            const aspect = Math.max(0.42, Math.min(2.4, window.innerWidth / Math.max(1, window.innerHeight)));
+            const longSide = window.innerWidth <= 768 ? 1280 : 1920;
+            let w = aspect >= 1 ? longSide : Math.round(longSide * aspect);
+            let h = aspect >= 1 ? Math.round(longSide / aspect) : longSide;
+            w = Math.max(2, w - (w % 2));
+            h = Math.max(2, h - (h % 2));
+            return { width: w, height: h };
+          },
           drawVideoFrame: (ctx, w, h) => {
             renderCardToCanvas({ ctx, w, h, liveRain: rainCanvas });
           },
