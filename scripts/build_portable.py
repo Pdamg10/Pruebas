@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Build a single self-contained offline HTML gallery (`love_offline.html`).
 
-Bundles `index.html`, all referenced `web/*.html` scenes, and the shared
-`web/shared/scene-ui.{css,js}` assets (deduplicated once) into one portable
-HTML file that works directly on Android/iOS (`content://` / `file://`) with
-zero external files or web server required.
+Bundles the multi-category Hub (`index.html` + `web/shared/gallery-{data,ui}.js`
++ `web/shared/gallery-ui.css`), all 22 `web/*.html` scenes, the shared
+`web/shared/scene-ui.{css,js}` assets (deduplicated once), and any inline local
+scene scripts (e.g. `web/assets/snowman_audio_data.js`) into one portable HTML
+file that works directly on Android/iOS (`content://` / `file://`) with zero
+external files or web server required.
 
 Usage:
     .venv/bin/python scripts/build_portable.py
@@ -15,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import html
 import json
 import re
 from pathlib import Path
@@ -23,10 +24,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = ROOT / "love_offline.html"
 
-CARD_HREF_RE = re.compile(
-    r'(<a\b[^>]*\bclass="card"[^>]*\b)href="(web/[^"]+\.html)"',
+GALLERY_HREF_RE = re.compile(r'href\s*:\s*["\'](web/[^"\']+\.html)["\']')
+GALLERY_CSS_LINK_RE = re.compile(
+    r'<link\b[^>]*href=["\']web/shared/gallery-ui\.css["\'][^>]*/?>',
     re.IGNORECASE,
 )
+GALLERY_DATA_SCRIPT_RE = re.compile(
+    r'<script\b[^>]*src=["\']web/shared/gallery-data\.js["\'][^>]*>\s*</script>',
+    re.IGNORECASE,
+)
+GALLERY_UI_SCRIPT_RE = re.compile(
+    r'<script\b[^>]*src=["\']web/shared/gallery-ui\.js["\'][^>]*>\s*</script>',
+    re.IGNORECASE,
+)
+
 SHARED_CSS_RE = re.compile(
     r'<link\b[^>]*href=["\']shared/scene-ui\.css["\'][^>]*/?>',
     re.IGNORECASE,
@@ -35,9 +46,14 @@ SHARED_JS_RE = re.compile(
     r'<script\b([^>]*?)src=["\']shared/scene-ui\.js["\']([^>]*?)>\s*</script>',
     re.IGNORECASE,
 )
+ASSET_SCRIPT_RE = re.compile(
+    r'<script\b[^>]*src=["\'](assets/[^"\']+\.js)["\'][^>]*>\s*</script>',
+    re.IGNORECASE,
+)
 
 CSS_TOKEN = "__LOVE_INLINE_SHARED_CSS__"
 JS_TOKEN = "__LOVE_INLINE_SHARED_JS__"
+ASSET_TOKEN_PREFIX = "__LOVE_INLINE_ASSET_JS__"
 
 
 def safe_inline_script(js_source: str) -> str:
@@ -56,8 +72,11 @@ def safe_json_for_script(data: object) -> str:
     )
 
 
-def prepare_scene_template(scene_path: Path) -> dict[str, str]:
-    """Return a scene template with shared CSS/JS replaced by dedup tokens."""
+def prepare_scene_template(
+    scene_path: Path,
+    extra_scripts: dict[str, str],
+) -> dict[str, str]:
+    """Return a scene template with shared CSS/JS & asset JS replaced by dedup tokens."""
     source = scene_path.read_text(encoding="utf-8")
     filename = scene_path.name
 
@@ -77,6 +96,17 @@ def prepare_scene_template(scene_path: Path) -> dict[str, str]:
     source, js_count = SHARED_JS_RE.subn(_replace_js, source)
     if js_count == 0:
         raise ValueError(f"No shared/scene-ui.js script tag found in {scene_path}")
+
+    def _replace_asset_js(match: re.Match[str]) -> str:
+        rel_asset = match.group(1)
+        asset_path = scene_path.parent / rel_asset
+        if not asset_path.is_file():
+            raise FileNotFoundError(f"Scene asset script not found: {asset_path}")
+        if rel_asset not in extra_scripts:
+            extra_scripts[rel_asset] = safe_inline_script(asset_path.read_text(encoding="utf-8"))
+        return f"{ASSET_TOKEN_PREFIX}{rel_asset}__"
+
+    source = ASSET_SCRIPT_RE.sub(_replace_asset_js, source)
 
     return {
         "file": filename,
@@ -119,11 +149,13 @@ def build_viewer_script(
     scenes_map: dict[str, dict[str, str]],
     shared_css: str,
     shared_js: str,
+    extra_scripts: dict[str, str],
 ) -> str:
     payload_json = safe_json_for_script(
         {
             "css": shared_css,
             "js": safe_inline_script(shared_js),
+            "extraScripts": extra_scripts,
             "scenes": scenes_map,
         }
     )
@@ -133,11 +165,10 @@ def build_viewer_script(
                 const LOVE_BUNDLE = {payload_json};
                 const viewer = document.getElementById("love-viewer");
                 const frame = document.getElementById("love-stage-frame");
-                const cards = document.querySelectorAll(".card[data-scene]");
 
                 let activeKey = null;
                 let activeBlobUrl = null;
-                let pushedHistory = false;
+                let pushedSceneHistory = false;
                 let closingFromPopstate = false;
                 let popstateFallbackTimer = null;
 
@@ -154,9 +185,18 @@ def build_viewer_script(
                     const extra = entry.attrs ? ` ${{entry.attrs}}` : "";
                     const cssTag = `<style>\\n${{LOVE_BUNDLE.css}}\\n</style>`;
                     const jsTag = `<script${{extra}} ${{modeAttr}}>\\n${{LOVE_BUNDLE.js}}\\n<\\/script>`;
-                    return entry.html
+                    let out = entry.html
                         .replace("{CSS_TOKEN}", () => cssTag)
                         .replace("{JS_TOKEN}", () => jsTag);
+                    const extras = LOVE_BUNDLE.extraScripts || {{}};
+                    Object.keys(extras).forEach((rel) => {{
+                        const token = `{ASSET_TOKEN_PREFIX}${{rel}}__`;
+                        if (out.includes(token)) {{
+                            const tag = `<script>\\n${{extras[rel]}}\\n<\\/script>`;
+                            out = out.replace(token, () => tag);
+                        }}
+                    }});
+                    return out;
                 }}
 
                 function revokeBlob() {{
@@ -175,7 +215,7 @@ def build_viewer_script(
                     document.body.appendChild(a);
                     a.click();
                     a.remove();
-                    setTimeout(() => URL.revokeObjectURL(url), 1500);
+                    setTimeout(() => URL.revokeObjectURL(url), 60000);
                 }}
 
                 function closeViewer(fromPopstate = false) {{
@@ -184,8 +224,8 @@ def build_viewer_script(
                         popstateFallbackTimer = null;
                     }}
                     if (!activeKey) return;
-                    if (!fromPopstate && pushedHistory) {{
-                        pushedHistory = false;
+                    if (!fromPopstate && pushedSceneHistory) {{
+                        pushedSceneHistory = false;
                         closingFromPopstate = true;
                         popstateFallbackTimer = setTimeout(() => {{
                             popstateFallbackTimer = null;
@@ -202,7 +242,7 @@ def build_viewer_script(
                         }}
                         return;
                     }}
-                    pushedHistory = false;
+                    pushedSceneHistory = false;
                     activeKey = null;
                     viewer.hidden = true;
                     if ("srcdoc" in frame) {{
@@ -231,21 +271,44 @@ def build_viewer_script(
                     document.documentElement.style.overflow = "hidden";
                     document.body.style.overflow = "hidden";
                     try {{
-                        window.history.pushState({{ loveOfflineScene: sceneKey }}, "");
-                        pushedHistory = true;
+                        const curPage = window.LoveGallery ? window.LoveGallery.getPage() : "hub";
+                        window.history.pushState({{ loveOfflinePage: curPage, loveOfflineScene: sceneKey }}, "");
+                        pushedSceneHistory = true;
                     }} catch {{
-                        pushedHistory = false;
+                        pushedSceneHistory = false;
                     }}
                 }}
 
-                cards.forEach((card) => {{
-                    card.addEventListener("click", (e) => {{
-                        const key = card.dataset.scene;
-                        if (!key || !LOVE_BUNDLE.scenes[key]) return;
+                function navigateCategory(targetPage, pushHist = true) {{
+                    if (!window.LoveGallery) return;
+                    const cur = window.LoveGallery.getPage();
+                    if (cur === targetPage) return;
+                    window.LoveGallery.setPage(targetPage, true);
+                    if (pushHist) {{
+                        try {{
+                            window.history.pushState({{ loveOfflinePage: targetPage }}, "");
+                        }} catch {{
+                            // ignorar en orígenes restringidos
+                        }}
+                    }}
+                }}
+
+                // Delegación global de clicks: categorías (SPA instantánea) y escenas (visor fullscreen)
+                document.addEventListener("click", (e) => {{
+                    const targetEl = e.target && e.target.closest ? e.target.closest("a[data-page-target], a.card[data-scene]") : null;
+                    if (!targetEl) return;
+                    const pageTarget = targetEl.dataset.pageTarget;
+                    if (pageTarget) {{
                         e.preventDefault();
-                        const heading = card.querySelector("h2");
-                        openScene(key, heading ? heading.textContent.trim() : key);
-                    }});
+                        navigateCategory(pageTarget, true);
+                        return;
+                    }}
+                    const sceneKey = targetEl.dataset.scene;
+                    if (sceneKey && LOVE_BUNDLE.scenes[sceneKey]) {{
+                        e.preventDefault();
+                        const heading = targetEl.querySelector("h2");
+                        openScene(sceneKey, heading ? heading.textContent.trim() : sceneKey);
+                    }}
                 }});
 
                 function triggerDataUrlDownload(dataUrl, filename) {{
@@ -296,15 +359,20 @@ def build_viewer_script(
                     }}
                 }});
 
-                window.addEventListener("popstate", () => {{
+                window.addEventListener("popstate", (e) => {{
                     if (closingFromPopstate) {{
                         closingFromPopstate = false;
                         closeViewer(true);
                         return;
                     }}
                     if (activeKey) {{
-                        pushedHistory = false;
+                        pushedSceneHistory = false;
                         closeViewer(true);
+                        return;
+                    }}
+                    const targetPage = (e.state && e.state.loveOfflinePage) || "hub";
+                    if (window.LoveGallery) {{
+                        window.LoveGallery.setPage(targetPage, false);
                     }}
                 }});
 
@@ -319,50 +387,75 @@ def build_viewer_script(
 
 
 def build_portable(output_path: Path) -> tuple[int, int]:
-    index_path = ROOT / "index.html"
+    index_html = (ROOT / "index.html").read_text(encoding="utf-8")
+    gallery_css = (ROOT / "web" / "shared" / "gallery-ui.css").read_text(encoding="utf-8")
+    gallery_data_js = (ROOT / "web" / "shared" / "gallery-data.js").read_text(encoding="utf-8")
+    gallery_ui_js = (ROOT / "web" / "shared" / "gallery-ui.js").read_text(encoding="utf-8")
     shared_css = (ROOT / "web" / "shared" / "scene-ui.css").read_text(encoding="utf-8")
     shared_js = (ROOT / "web" / "shared" / "scene-ui.js").read_text(encoding="utf-8")
-    index_html = index_path.read_text(encoding="utf-8")
+
+    # Descubrir todas las escenas declaradas en web/shared/gallery-data.js
+    scene_hrefs: list[str] = []
+    for rel_href in GALLERY_HREF_RE.findall(gallery_data_js):
+        if rel_href not in scene_hrefs:
+            scene_hrefs.append(rel_href)
+    if not scene_hrefs:
+        raise RuntimeError("No web/*.html scenes found in web/shared/gallery-data.js")
 
     scenes_map: dict[str, dict[str, str]] = {}
-
-    def _rewrite_card_href(match: re.Match[str]) -> str:
-        prefix = match.group(1)
-        rel_href = match.group(2)
+    extra_scripts: dict[str, str] = {}
+    for rel_href in scene_hrefs:
         scene_path = ROOT / rel_href
         if not scene_path.is_file():
-            raise FileNotFoundError(f"Scene referenced in index.html not found: {rel_href}")
-        if rel_href not in scenes_map:
-            scenes_map[rel_href] = prepare_scene_template(scene_path)
-        slug = html.escape(scene_path.stem, quote=True)
-        return f'{prefix}href="#scene-{slug}" data-scene="{rel_href}"'
-
-    portable_html = CARD_HREF_RE.sub(_rewrite_card_href, index_html)
-    if not scenes_map:
-        raise RuntimeError("No web/*.html cards found in index.html")
-
-    portable_html = portable_html.replace(
-        '<span class="eyebrow">Love · Creative Coding Gallery</span>',
-        f'<span class="eyebrow">Love · Galería Offline ({len(scenes_map)} escenas)</span>',
-        1,
-    )
+            raise FileNotFoundError(f"Scene referenced in gallery-data.js not found: {rel_href}")
+        scenes_map[rel_href] = prepare_scene_template(scene_path, extra_scripts)
 
     # Incrustar el emblema SVG inline para que el favicon y el logo funcionen 100% offline
+    svg_data_uri = ""
     favicon_svg_path = ROOT / "favicon.svg"
     if favicon_svg_path.is_file():
         svg_b64 = base64.b64encode(favicon_svg_path.read_bytes()).decode("ascii")
         svg_data_uri = f"data:image/svg+xml;base64,{svg_b64}"
+
+    portable_html = index_html
+    if svg_data_uri:
         portable_html = portable_html.replace('href="favicon.svg"', f'href="{svg_data_uri}"')
         portable_html = portable_html.replace('href="favicon.ico"', f'href="{svg_data_uri}"')
         portable_html = portable_html.replace('href="apple-touch-icon.png"', f'href="{svg_data_uri}"')
-        portable_html = portable_html.replace('src="favicon.svg"', f'src="{svg_data_uri}"')
 
-    if "</style>" not in portable_html or "</body>" not in portable_html:
-        raise RuntimeError("Unexpected index.html structure (missing </style> or </body>)")
+    # Inyectar CSS de galería + CSS del visor fullscreen inline
+    inline_css = f"<style>\n{gallery_css}\n{VIEWER_CSS}\n</style>"
+    portable_html, css_n = GALLERY_CSS_LINK_RE.subn(lambda _: inline_css, portable_html, count=1)
+    if css_n == 0:
+        raise RuntimeError("Missing web/shared/gallery-ui.css link in index.html")
 
-    portable_html = portable_html.replace("</style>", f"{VIEWER_CSS}        </style>", 1)
-    viewer_block = f"{VIEWER_HTML}{build_viewer_script(scenes_map, shared_css, shared_js)}"
-    portable_html = portable_html.replace("</body>", f"{viewer_block}    </body>", 1)
+    # Inyectar banderas de modo offline + datos + motor de galería inline
+    offline_boot = (
+        "<script>\n"
+        f"window.LOVE_OFFLINE_MODE = true;\n"
+        f"window.LOVE_FAVICON_URI = {json.dumps(svg_data_uri)};\n"
+        "</script>\n"
+        f"<script>\n{safe_inline_script(gallery_data_js)}\n</script>"
+    )
+    portable_html, data_n = GALLERY_DATA_SCRIPT_RE.subn(lambda _: offline_boot, portable_html, count=1)
+    if data_n == 0:
+        raise RuntimeError("Missing web/shared/gallery-data.js script in index.html")
+
+    inline_ui = f"<script>\n{safe_inline_script(gallery_ui_js)}\n</script>"
+    portable_html, ui_n = GALLERY_UI_SCRIPT_RE.subn(lambda _: inline_ui, portable_html, count=1)
+    if ui_n == 0:
+        raise RuntimeError("Missing web/shared/gallery-ui.js script in index.html")
+
+    # Actualizar pie de página para reflejar ✦ Menú y formato MP4
+    portable_html = portable_html.replace(
+        "usa <strong>Descargar ▾</strong> para exportar en HTML, imagen HD, GIF o Video",
+        "toca <strong>✦ Menú</strong> para editar, controlar y descargar en HTML, PNG/JPG/WebP, GIF o MP4",
+    )
+
+    viewer_block = f"{VIEWER_HTML}{build_viewer_script(scenes_map, shared_css, shared_js, extra_scripts)}"
+    if "</body>" not in portable_html:
+        raise RuntimeError("Unexpected index.html structure (missing </body>)")
+    portable_html = portable_html.replace("</body>", f"{viewer_block}  </body>", 1)
 
     output_path.write_text(portable_html, encoding="utf-8")
     return len(scenes_map), output_path.stat().st_size

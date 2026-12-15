@@ -4,18 +4,27 @@
 
   const categories = window.LOVE_CATEGORIES || [];
   const scenes = window.LOVE_SCENES || [];
-  const pageMode = (document.body && document.body.dataset.page) || "hub";
-  const currentCat = categories.find((c) => c.id === pageMode) || null;
+  let pageMode = (document.body && document.body.dataset.page) || "hub";
+  let currentCat = categories.find((c) => c.id === pageMode) || null;
+  let activeAmbientMode = currentCat ? currentCat.ambientMode : "hub";
+
+  const HUB_DEFAULT_THEME = {
+    "--bg": "#06050c",
+    "--accent": "#ff4d6d",
+    "--accent-2": "#c084fc",
+    "--accent-3": "#ffd166",
+    "--glow-1": "rgba(255, 77, 109, 0.22)",
+    "--glow-2": "rgba(192, 132, 252, 0.2)",
+    "--glow-3": "rgba(255, 209, 102, 0.14)",
+  };
 
   function applyThemeVars(theme) {
-    if (!theme) return;
+    const target = theme || HUB_DEFAULT_THEME;
     const root = document.documentElement.style;
-    Object.keys(theme).forEach((k) => root.setProperty(k, theme[k]));
+    Object.keys(target).forEach((k) => root.setProperty(k, target[k]));
   }
 
-  if (currentCat) {
-    applyThemeVars(currentCat.theme);
-  }
+  applyThemeVars(currentCat ? currentCat.theme : HUB_DEFAULT_THEME);
 
   function countFor(catId) {
     return scenes.filter((s) => s.category === catId).length;
@@ -33,10 +42,10 @@
     const wrap = document.getElementById("topNavWrap");
     if (!wrap) return;
     const items = [
-      `<a class="nav-pill ${pageMode === "hub" ? "active" : ""}" href="index.html">✦ Inicio <span class="nav-count">${scenes.length}</span></a>`,
+      `<a class="nav-pill ${pageMode === "hub" ? "active" : ""}" href="index.html" data-page-target="hub">✦ Inicio <span class="nav-count">${scenes.length}</span></a>`,
       ...categories.map(
         (cat) =>
-          `<a class="nav-pill ${pageMode === cat.id ? "active" : ""}" href="${cat.page}">${cat.icon} ${esc(cat.shortName)} <span class="nav-count">${countFor(cat.id)}</span></a>`
+          `<a class="nav-pill ${pageMode === cat.id ? "active" : ""}" href="${cat.page}" data-page-target="${cat.id}">${cat.icon} ${esc(cat.shortName)} <span class="nav-count">${countFor(cat.id)}</span></a>`
       ),
     ];
     wrap.innerHTML = `<nav class="top-nav" aria-label="Categorías de la galería">${items.join("")}</nav>`;
@@ -47,15 +56,20 @@
     const content = document.getElementById("pageContent");
     if (!header || !content) return;
 
+    const faviconSrc = window.LOVE_FAVICON_URI || "favicon.svg";
+    const eyebrowText = window.LOVE_OFFLINE_MODE
+      ? `Love · Galería Offline (${scenes.length} escenas)`
+      : "Love · Creative Coding Gallery";
+
     header.innerHTML = `
       <div class="brand-mark">
-        <img src="favicon.svg" alt="Emblema de Love" width="68" height="68" />
+        <img src="${faviconSrc}" alt="Emblema de Love" width="68" height="68" />
       </div>
       <br />
-      <span class="eyebrow">Love · Creative Coding Gallery</span>
+      <span class="eyebrow">${eyebrowText}</span>
       <h1>Escenas Generativas &amp; Arte Visual</h1>
       <p class="subtitle">
-        Explora la colección organizada por temáticas. Cada sección tiene su propia atmósfera visual y todas las escenas se pueden descargar en HTML, imagen HD, GIF o Video.
+        Explora la colección organizada por temáticas. Cada sección tiene su propia atmósfera visual y todas las escenas se pueden descargar en HTML, imagen HD, GIF o Video MP4.
       </p>
       <div class="hero-stats" aria-label="Resumen de la colección">
         <span class="stat-pill"><strong>${scenes.length}</strong> escenas</span>
@@ -75,7 +89,7 @@
           .join("");
         const more = list.length > 5 ? `<span class="preview-chip">+${list.length - 5} más</span>` : "";
         return `
-          <a class="cat-card" href="${cat.page}" style="--cat-accent: ${cat.accent}; animation-delay: ${idx * 70}ms">
+          <a class="cat-card" href="${cat.page}" data-page-target="${cat.id}" style="--cat-accent: ${cat.accent}; animation-delay: ${idx * 70}ms">
             <div>
               <div class="cat-card-top">
                 <span class="cat-card-icon">${cat.icon}</span>
@@ -126,7 +140,7 @@
           .map((b) => `<span class="badge badge-${b.kind || "canvas"}">${esc(b.text)}</span>`)
           .join("");
         return `
-          <a class="card" href="${scene.href}" style="--card-accent: ${scene.accent}; animation-delay: ${Math.min(idx * 45, 360)}ms">
+          <a class="card" href="${scene.href}" data-scene="${esc(scene.href)}" style="--card-accent: ${scene.accent}; animation-delay: ${Math.min(idx * 45, 360)}ms">
             <div>
               <div class="card-top">
                 <span class="card-icon">${scene.icon}</span>
@@ -178,8 +192,8 @@
     }
   }
 
-  // Fondo ambiental animado acorde a cada categoría
-  function startAmbient(mode) {
+  // Fondo ambiental animado acorde a cada categoría (soporta cambio en vivo en modo offline)
+  function startAmbient() {
     const canvas = document.getElementById("ambientCanvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -198,13 +212,12 @@
     resize();
 
     const asciiChars = ["✦", "·", "*", "~", "♥", "°", "+"];
-    const count = mode === "cosmos" ? 85 : 46;
-    const parts = Array.from({ length: count }, (_, i) => ({
+    const parts = Array.from({ length: 72 }, (_, i) => ({
       x: Math.random() * (w || 1280),
       y: Math.random() * (h || 800),
       r: 1.2 + Math.random() * 3.4,
       vx: (Math.random() - 0.5) * 18,
-      vy: mode === "botanica" ? 10 + Math.random() * 18 : -(8 + Math.random() * 16),
+      vy: 10 + Math.random() * 16,
       phase: Math.random() * Math.PI * 2,
       spin: (Math.random() - 0.5) * 1.4,
       angle: Math.random() * Math.PI * 2,
@@ -236,14 +249,17 @@
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const t = now * 0.001;
+      const mode = activeAmbientMode;
+      const activeCount = mode === "cosmos" ? parts.length : 46;
+      const dirY = mode === "botanica" ? 1 : -1;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      for (let i = 0; i < parts.length; i++) {
+      for (let i = 0; i < activeCount; i++) {
         const p = parts[i];
         p.x += (p.vx + Math.sin(t * 0.9 + p.phase) * 10) * dt;
-        p.y += p.vy * dt;
+        p.y += p.vy * dirY * dt;
         p.angle += p.spin * dt;
 
         if (p.y < -24) { p.y = h + 20; p.x = Math.random() * w; }
@@ -318,15 +334,34 @@
     requestAnimationFrame(tick);
   }
 
-  renderTopNav();
-  if (currentCat) {
-    renderCategory(currentCat);
-    startAmbient(currentCat.ambientMode);
-  } else {
-    renderHub();
-    startAmbient("hub");
+  function renderCurrentPage(scrollToTop = false) {
+    currentCat = categories.find((c) => c.id === pageMode) || null;
+    activeAmbientMode = currentCat ? currentCat.ambientMode : "hub";
+    if (document.body) document.body.dataset.page = pageMode;
+    applyThemeVars(currentCat ? currentCat.theme : HUB_DEFAULT_THEME);
+    renderTopNav();
+    if (currentCat) {
+      renderCategory(currentCat);
+      document.title = `Love — ${currentCat.name}`;
+    } else {
+      renderHub();
+      document.title = "Love — Galería de Escenas Generativas";
+    }
+    attachSpotlight();
+    if (scrollToTop) window.scrollTo(0, 0);
   }
-  attachSpotlight();
+
+  window.LoveGallery = {
+    getPage: () => pageMode,
+    setPage(nextMode, scrollToTop = true) {
+      const target = categories.some((c) => c.id === nextMode) ? nextMode : "hub";
+      pageMode = target;
+      renderCurrentPage(scrollToTop);
+    },
+  };
+
+  renderCurrentPage(false);
+  startAmbient();
   restoreScroll();
   window.addEventListener("scroll", saveScroll, { passive: true });
   window.addEventListener("pagehide", saveScroll);
