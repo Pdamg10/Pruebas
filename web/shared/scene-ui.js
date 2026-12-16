@@ -831,7 +831,7 @@
             const decodeTime =
               tfdtVer === 1 ? readUint64BE(dv, tfdt.dataStart + 4) : dv.getUint32(tfdt.dataStart + 4, false);
             const gap = decodeTime - tr.accumulatedTicks;
-            if (gap > 0 && gap <= tr.mdhdTimescale * 5) {
+            if (gap > 0 && gap <= tr.mdhdTimescale * 0.25) {
               tr.samples[tr.samples.length - 1].duration += gap;
               tr.accumulatedTicks += gap;
             }
@@ -925,33 +925,101 @@
         }
       }
 
-      // Calibración Android MediaCodec solo cuando es video sin audio (para no alterar velocidad/pitch del audio)
+      // Regularización de fluidez temporal en video:
+      // - Video sin audio (isSingleVideo): convierte VFR ruidoso (r_fps 30000/1 con picos por GC/encoder) en CFR limpio exacto.
+      // - Video con audio (ej. snowman_code): suaviza micro-tirones en los PTS preservando sincronía exacta con la pista de audio (±45 ms).
       const isSingleVideo = activeTracks.length === 1 && activeTracks[0].isVideo;
       let maxMovieTicks = 1;
       let totalAllSampleBytes = 0;
+
+      function applyUniformCfr(samples, targetTicks) {
+        const n = samples.length;
+        if (n === 0 || targetTicks <= 0) return 0;
+        const base = Math.max(1, Math.floor(targetTicks / n));
+        let rem = Math.max(0, targetTicks - base * n);
+        let accErr = 0;
+        let sum = 0;
+        for (let i = 0; i < n; i++) {
+          let d = base;
+          accErr += rem;
+          if (accErr >= n) {
+            d += 1;
+            accErr -= n;
+          }
+          samples[i].duration = d;
+          sum += d;
+        }
+        const diff = targetTicks - sum;
+        if (diff !== 0 && samples[n - 1].duration + diff >= 1) {
+          samples[n - 1].duration += diff;
+          sum += diff;
+        }
+        return sum;
+      }
+
+      function smoothAudioSyncedVideoStts(samples, totalTicks, timescale) {
+        const n = samples.length;
+        if (n < 6 || totalTicks <= n || timescale <= 0) return totalTicks;
+        const origPts = new Float64Array(n + 1);
+        for (let i = 0; i < n; i++) origPts[i + 1] = origPts[i] + samples[i].duration;
+
+        // Si CFR uniforme se mantiene dentro de ±65 ms de todos los PTS originales (imperceptible en sincronía voz/video),
+        // usar CFR puro para eliminar por completo r_fps=30000/1 y cualquier advertencia VFR en reproductores/WhatsApp.
+        let maxCfrDrift = 0;
+        for (let i = 1; i < n; i++) {
+          const uniformPts = (i * totalTicks) / n;
+          const d = Math.abs(origPts[i] - uniformPts);
+          if (d > maxCfrDrift) maxCfrDrift = d;
+        }
+        if (maxCfrDrift <= timescale * 0.065) {
+          return applyUniformCfr(samples, totalTicks);
+        }
+
+        const pts = new Float64Array(origPts);
+        const maxDrift = Math.max(1, timescale * 0.045); // Máx ±45 ms respecto al reloj de audio
+        const avgDelta = totalTicks / n;
+        const minDelta = Math.max(1, Math.floor(avgDelta * 0.45));
+
+        for (let pass = 0; pass < 8; pass++) {
+          for (let i = 1; i < n; i++) {
+            const smoothed = 0.5 * (pts[i - 1] + pts[i + 1]);
+            const clamped = LoveMath.clamp(smoothed, origPts[i] - maxDrift, origPts[i] + maxDrift);
+            const lo = pts[i - 1] + minDelta;
+            const hi = pts[i + 1] - minDelta;
+            pts[i] = lo <= hi ? LoveMath.clamp(clamped, lo, hi) : (pts[i - 1] + pts[i + 1]) * 0.5;
+          }
+        }
+
+        let prevInt = 0;
+        let sum = 0;
+        for (let i = 0; i < n; i++) {
+          const nextInt = i === n - 1 ? totalTicks : Math.max(prevInt + 1, Math.min(totalTicks - (n - 1 - i), Math.round(pts[i + 1])));
+          const d = Math.max(1, nextInt - prevInt);
+          samples[i].duration = d;
+          prevInt += d;
+          sum += d;
+        }
+        return sum;
+      }
 
       for (let t = 0; t < activeTracks.length; t++) {
         const tr = activeTracks[t];
         tr.finalTrackId = t + 1;
         let totalMediaTicks = tr.accumulatedTicks;
-        if (isSingleVideo && expectedDurationMs > 0 && tr.samples.length >= 10) {
-          const actualMediaMs = (totalMediaTicks / tr.mdhdTimescale) * 1000;
-          if (actualMediaMs > 0 && (actualMediaMs < expectedDurationMs * 0.93 || actualMediaMs > expectedDurationMs * 1.15)) {
-            const targetTicks = Math.max(tr.samples.length, Math.round((expectedDurationMs / 1000) * tr.mdhdTimescale));
-            const ratio = LoveMath.clamp(targetTicks / totalMediaTicks, 0.5, 3.5);
-            let scaledSum = 0;
-            for (let i = 0; i < tr.samples.length; i++) {
-              const d = Math.max(1, Math.round(tr.samples[i].duration * ratio));
-              tr.samples[i].duration = d;
-              scaledSum += d;
+        if (isSingleVideo && tr.samples.length >= 10) {
+          let targetTicks = totalMediaTicks;
+          if (expectedDurationMs > 0) {
+            const actualMediaMs = (totalMediaTicks / tr.mdhdTimescale) * 1000;
+            const expectedTicks = Math.max(tr.samples.length, Math.round((expectedDurationMs / 1000) * tr.mdhdTimescale));
+            // Si MediaCodec/Chromium comprimió o alargó los timestamps >3%, calibrar a la duración real grabada
+            if (actualMediaMs > 0 && (actualMediaMs < expectedDurationMs * 0.97 || actualMediaMs > expectedDurationMs * 1.04)) {
+              const ratio = LoveMath.clamp(expectedTicks / totalMediaTicks, 0.5, 3.0);
+              targetTicks = Math.max(tr.samples.length, Math.round(totalMediaTicks * ratio));
             }
-            const delta = targetTicks - scaledSum;
-            if (delta !== 0 && tr.samples[tr.samples.length - 1].duration + delta >= 1) {
-              tr.samples[tr.samples.length - 1].duration += delta;
-              scaledSum += delta;
-            }
-            totalMediaTicks = scaledSum;
           }
+          totalMediaTicks = applyUniformCfr(tr.samples, targetTicks);
+        } else if (tr.isVideo && !isSingleVideo && tr.samples.length >= 10) {
+          totalMediaTicks = smoothAudioSyncedVideoStts(tr.samples, totalMediaTicks, tr.mdhdTimescale);
         }
         tr.totalMediaTicks = totalMediaTicks;
         tr.totalMovieTicks = Math.max(1, Math.round((totalMediaTicks / tr.mdhdTimescale) * mvhdTimescale));
@@ -1991,14 +2059,14 @@
           targetH = 1080;
         }
 
-        // Presupuesto HD calibrado por área de píxeles (evita aplastar pantallas portrait a ~440px):
-        // - Móvil: hasta 1440px lado largo / 1.15M px (~676x1440 o 810x1440) @ 6-9 Mbps
-        // - Escritorio: Full HD real hasta 1920px / 2.1M px (1920x1080 o 1080x1920) @ 10-16 Mbps
+        // Presupuesto HD calibrado por área de píxeles y fluidez real-time (sin ahogar el encoder H.264):
+        // - Móvil: hasta 1280px lado largo / 0.95M px @ 4.5-7.5 Mbps (30 FPS)
+        // - Escritorio: Full HD real hasta 1920px / 2.1M px (1920x1080 o 1080x1920) @ 6.5-12 Mbps (60 FPS)
         const isCompactMobile =
           window.innerWidth <= 768 ||
           (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
-        const maxLongDim = isCompactMobile ? 1440 : 1920;
-        const maxArea = isCompactMobile ? 1150000 : 2100000;
+        const maxLongDim = isCompactMobile ? 1280 : 1920;
+        const maxArea = isCompactMobile ? 950000 : 2100000;
         if (targetW > maxLongDim || targetH > maxLongDim) {
           const ratio = Math.min(maxLongDim / targetW, maxLongDim / targetH);
           targetW = Math.round(targetW * ratio);
@@ -2014,43 +2082,80 @@
 
         const targetArea = targetW * targetH;
         const targetBitrate = isCompactMobile
-          ? Math.round(LoveMath.clamp(targetArea * 7.2, 6000000, 9500000))
-          : Math.round(LoveMath.clamp(targetArea * 7.8, 10000000, 16000000));
+          ? Math.round(LoveMath.clamp(targetArea * 5.2, 4200000, 7500000))
+          : Math.round(LoveMath.clamp(targetArea * 5.6, 6500000, 12000000));
 
-        // Montar recCanvas en el DOM (1x1 px a 0.4% opacidad por encima del canvas para evitar occlusion culling en GPU)
-        // Evita el recorte de timestamps/duración que sufre captureStream() en canvas desconectados u ocluidos en Chromium
-        const recCanvas = document.createElement("canvas");
-        recCanvas.width = targetW;
-        recCanvas.height = targetH;
-        recCanvas.setAttribute("aria-hidden", "true");
-        recCanvas.style.cssText =
-          "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:2147483000;";
-        document.body.appendChild(recCanvas);
-
-        const recCtx = recCanvas.getContext("2d", { alpha: false });
-        recCtx.imageSmoothingEnabled = true;
-        recCtx.imageSmoothingQuality = "high";
-        const bg = getSceneBgColor();
-        const targetFps = 30;
+        const targetFps = isCompactMobile ? 30 : 60;
         const frameIntervalMs = 1000 / targetFps;
         const targetMs = durationSec > 0 ? durationSec * 1000 : 0;
 
-        function paintRecCanvas() {
-          if (hasCustom) {
-            customExporter.drawVideoFrame(recCtx, targetW, targetH);
-          } else {
-            recCtx.fillStyle = bg;
-            recCtx.fillRect(0, 0, targetW, targetH);
-            recCtx.drawImage(src, 0, 0, targetW, targetH);
-            drawOverlayTextIfPresent(recCtx, targetW, targetH);
+        const overlayTitleEl = document.getElementById("text");
+        const hasOverlayText = Boolean(overlayTitleEl && overlayTitleEl.textContent.trim());
+        let isOpaqueSrc = false;
+        if (src) {
+          try {
+            const sctx = src.getContext("2d");
+            const attrs = sctx && typeof sctx.getContextAttributes === "function" ? sctx.getContextAttributes() : null;
+            isOpaqueSrc = Boolean(attrs && attrs.alpha === false);
+          } catch {
+            isOpaqueSrc = false;
           }
         }
 
-        // Pintar el cuadro t=0 real antes de abrir el stream para alinear PTS=0 con el inicio de la escena
-        paintRecCanvas();
+        // Captura directa cero-copia sobre el canvas visible de la escena cuando coincide con el presupuesto HD:
+        // elimina drawImage + fillRect + readback en el hilo principal y permite 60 FPS fluidos nativos desde el compositor GPU.
+        const canDirectCapture = Boolean(
+          !hasCustom &&
+          !hasOverlayText &&
+          src &&
+          isOpaqueSrc &&
+          src.width >= 2 &&
+          src.height >= 2 &&
+          src.width % 2 === 0 &&
+          src.height % 2 === 0 &&
+          src.width <= maxLongDim &&
+          src.height <= maxLongDim &&
+          src.width * src.height <= maxArea
+        );
 
-        // Si la escena provee pista de audio (ej. snowman_code.html), obtenerla primero para elegir captureStream continuo (30 FPS)
-        // En Chromium, mezclar captureStream(0) + Web Audio puede desincronizar o descartar audio en el muxer
+        let recCanvas = null;
+        let recCtx = null;
+        const bg = getSceneBgColor();
+
+        function paintRecCanvas() {
+          if (!recCtx) return;
+          if (hasCustom) {
+            customExporter.drawVideoFrame(recCtx, targetW, targetH);
+          } else {
+            if (!isOpaqueSrc) {
+              recCtx.fillStyle = bg;
+              recCtx.fillRect(0, 0, targetW, targetH);
+            }
+            recCtx.drawImage(src, 0, 0, targetW, targetH);
+            if (hasOverlayText) {
+              drawOverlayTextIfPresent(recCtx, targetW, targetH);
+            }
+          }
+        }
+
+        if (!canDirectCapture) {
+          // Montar recCanvas en el DOM (2x2 px a 1% opacidad por encima del canvas para evitar occlusion culling en GPU)
+          recCanvas = document.createElement("canvas");
+          recCanvas.width = targetW;
+          recCanvas.height = targetH;
+          recCanvas.setAttribute("aria-hidden", "true");
+          recCanvas.style.cssText =
+            "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:2147483000;";
+          document.body.appendChild(recCanvas);
+
+          recCtx = recCanvas.getContext("2d", { alpha: false });
+          recCtx.imageSmoothingEnabled = true;
+          recCtx.imageSmoothingQuality = "medium";
+          // Pintar el cuadro t=0 real antes de abrir el stream para alinear PTS=0 con el inicio de la escena
+          paintRecCanvas();
+        }
+
+        // Si la escena provee pista de audio (ej. snowman_code.html), obtenerla antes de crear el MediaStream
         let hasAudioTrack = false;
         let cleanupAudioRecording = null;
         let audioTracks = [];
@@ -2071,13 +2176,21 @@
           }
         }
 
-        let videoStream = recCanvas.captureStream(0);
-        let videoTrack = videoStream.getVideoTracks()[0] || null;
-        let useManualFrame = Boolean(videoTrack && typeof videoTrack.requestFrame === "function");
-        if (!useManualFrame) {
-          videoStream.getTracks().forEach((t) => t.stop());
-          videoStream = recCanvas.captureStream(targetFps);
+        let videoStream = null;
+        let videoTrack = null;
+        let useManualFrame = false;
+        if (canDirectCapture) {
+          videoStream = src.captureStream(targetFps);
           videoTrack = videoStream.getVideoTracks()[0] || null;
+        } else {
+          videoStream = recCanvas.captureStream(0);
+          videoTrack = videoStream.getVideoTracks()[0] || null;
+          useManualFrame = Boolean(videoTrack && typeof videoTrack.requestFrame === "function");
+          if (!useManualFrame) {
+            videoStream.getTracks().forEach((t) => t.stop());
+            videoStream = recCanvas.captureStream(targetFps);
+            videoTrack = videoStream.getVideoTracks()[0] || null;
+          }
         }
 
         const stream = new MediaStream([...videoStream.getVideoTracks(), ...audioTracks]);
@@ -2120,12 +2233,13 @@
         let finishTimerId = 0;
         let recordingStartedAt = 0;
         let recordedDurationMs = 0;
-        let lastPushAt = -Infinity;
+        let nextPushAt = 0;
         let finishing = false;
         let stoppedManually = false;
         let cleaned = false;
 
         function pushFrame() {
+          if (canDirectCapture) return;
           paintRecCanvas();
           if (useManualFrame && videoTrack && typeof videoTrack.requestFrame === "function") {
             videoTrack.requestFrame();
@@ -2146,7 +2260,7 @@
           if (customExporter && typeof customExporter.onRecordingEnd === "function") {
             try { customExporter.onRecordingEnd(); } catch {}
           }
-          if (recCanvas.parentNode) recCanvas.remove();
+          if (recCanvas && recCanvas.parentNode) recCanvas.remove();
           activeVideoStop = null;
           btn.classList.remove("recording");
         }
@@ -2172,24 +2286,24 @@
 
           btn.innerHTML = "<span>⚙ Guardando…</span>";
           // Flush final para vaciar el pipeline del encoder (en Android MediaCodec necesita margen extra)
-          const tailMs = isManual ? 140 : isCompactMobile ? 220 : 160;
-          const stopDelayMs = isCompactMobile ? 160 : 100;
+          const tailMs = isManual ? 120 : isCompactMobile ? 200 : 120;
+          const stopDelayMs = isCompactMobile ? 140 : 80;
           const flushEndAt = performance.now() + tailMs;
 
           function pumpTail() {
             if (cleaned) return;
             const now = performance.now();
             if (now < flushEndAt) {
-              if (now - lastPushAt >= frameIntervalMs * 0.85) {
+              if (!canDirectCapture && now >= nextPushAt) {
                 pushFrame();
-                lastPushAt = now;
+                nextPushAt = now + frameIntervalMs;
               }
-              finishTimerId = setTimeout(pumpTail, 34);
+              finishTimerId = setTimeout(pumpTail, canDirectCapture ? 40 : Math.max(16, Math.round(frameIntervalMs)));
               return;
             }
             cancelAnimationFrame(recRafId);
             clearInterval(recHeartbeatId);
-            pushFrame();
+            if (!canDirectCapture) pushFrame();
             recordedDurationMs = Math.max(recordedDurationMs, performance.now() - recordingStartedAt);
             if (recorder.state === "recording") {
               finishTimerId = setTimeout(() => {
@@ -2232,17 +2346,29 @@
             try { customExporter.onRecordingStart(); } catch {}
           }
           recordingStartedAt = performance.now();
-          pushFrame();
-          lastPushAt = recordingStartedAt;
+          if (!canDirectCapture) pushFrame();
+          nextPushAt = recordingStartedAt + frameIntervalMs;
           updateRecLabel();
 
+          // Cadencia sincronizada con vsync:
+          // - Direct capture: el compositor GPU entrega todos los frames sin copiar en JS; rAF solo vigila duración.
+          // - recCanvas 60 FPS: empuja en cada rAF (cero saltos por jitter de fase).
+          // - recCanvas 30 FPS: acumulador de paso fijo sin deriva (nextPushAt += frameIntervalMs).
+          const pushEveryRaf = !canDirectCapture && targetFps >= 55;
           function step() {
             if (cleaned || finishing) return;
             const now = performance.now();
             const elapsed = now - recordingStartedAt;
-            if (now - lastPushAt >= frameIntervalMs * 0.9) {
-              pushFrame();
-              lastPushAt = now;
+            if (!canDirectCapture) {
+              if (pushEveryRaf) {
+                pushFrame();
+              } else if (now + 2 >= nextPushAt) {
+                pushFrame();
+                nextPushAt += frameIntervalMs;
+                if (now - nextPushAt > frameIntervalMs * 2) {
+                  nextPushAt = now + frameIntervalMs;
+                }
+              }
             }
             if (targetMs > 0 && elapsed >= targetMs) {
               requestGracefulStop(false);
@@ -2252,19 +2378,13 @@
           }
           recRafId = requestAnimationFrame(step);
 
-          // Respaldo por temporizador si rAF se ralentiza en escenas muy pesadas
+          // Temporizador de seguridad únicamente para detener si rAF se pausa (nunca inyecta frames fuera de fase)
           recHeartbeatId = setInterval(() => {
             if (cleaned || finishing) return;
-            const now = performance.now();
-            if (targetMs > 0 && now - recordingStartedAt >= targetMs) {
+            if (targetMs > 0 && performance.now() - recordingStartedAt >= targetMs) {
               requestGracefulStop(false);
-              return;
             }
-            if (now - lastPushAt >= frameIntervalMs * 1.45) {
-              pushFrame();
-              lastPushAt = now;
-            }
-          }, 50);
+          }, 120);
         };
 
         recorder.onstop = async () => {
@@ -2541,7 +2661,7 @@
             if (prefClipSec >= 15 && prefClipSec <= 30) {
               addMenuItem("🎵", `Video sincronizado · ${prefClipSec} s (.mp4)`, `Reinicia y graba ${prefClipSec} s exactos${audioNote}`, () => startVideoRecording(prefClipSec));
             }
-            addMenuItem("🎬", `Video corto · 8 s (.mp4)`, `Reinicia y graba 8 s en 30 FPS${audioNote}`, () => startVideoRecording(8));
+            addMenuItem("🎬", `Video corto · 8 s (.mp4)`, `Reinicia y graba 8 s fluidos en HD${audioNote}`, () => startVideoRecording(8));
             addMenuItem("🎞", `Video completo · 15 s (.mp4)`, `Reinicia y graba 15 s completos${audioNote}`, () => startVideoRecording(15));
             addMenuItem("⏺", `Grabar libre (.mp4)`, `Reinicia ahora y detén cuando quieras${audioNote}`, () => startVideoRecording(0));
 
